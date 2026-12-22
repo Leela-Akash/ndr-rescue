@@ -1,0 +1,23 @@
+server:
+  # Render injects PORT (default 10000). Bind to all interfaces for Docker.
+  port: ${PORT:10000}
+  address: 0.0.0.0
+  tomcat:
+    threads:
+      max: 16
+      min-spare: 2
+    accept-count: 20
+    max-connections: 200
+  shutdown: graceful
+
+spring:
+  main:
+    banner-mode: "off"
+  jmx:
+    enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+logging:
+  level:
+    root: INFO

@@ -1,0 +1,36 @@
+# Performance measurements
+
+Go / no-go limits from `docs/PLAN.md` section 6: cold start at most 120 s (no-go above 180 s), warm `/health` p95 at most 300 ms, RSS at most 420 MB, no OOM restart.
+
+## 22 Dec 2026 - skeleton (Spring Boot 3.5.16, Java 21, only `/health`)
+
+Image `ndr-rescue:final`, 235 MB, Alpine JRE 21. Run with `docker run --memory=512m --memory-swap=512m --cpus=0.1`. Host: Windows 11, Docker Desktop (WSL2), 12 CPUs. "Start" is `docker run` to first `/health` 200, polled every 250 ms from the host. Warm latency is 100 sequential requests from the host, so it includes the Docker port-forward.
+
+| Run | Start to first 200 | Spring "Started in" | Memory idle | Memory after 100 requests | Warm p50 | Warm p95 |
+|---|---|---|---|---|---|---|
+| 1 | 50.3 s | 41.2 s | 97 MiB | 101 MiB | 19.0 ms | 60.4 ms |
+| 2 | 46.7 s | 37.3 s | 96 MiB | 100 MiB | 17.5 ms | 29.5 ms |
+| 3 | 43.9 s | 34.3 s | 96 MiB | 98 MiB | 7.0 ms | 31.4 ms |
+
+No OOM kill and no restart in any run. Local verdict against the limits: start 44 to 50 s (limit 120 s), memory about 100 MiB (limit 420 MB), warm p95 30 to 60 ms (limit 300 ms): **pass**.
+
+### Variants tried (same limits, one run each unless noted)
+
+| Variant | Start to first 200 | Spring "Started in" | Verdict |
+|---|---|---|---|
+| Baseline, fat jar through `JarLauncher` | 44.8 s | 35.5 s | reference |
+| AppCDS archive (verified mapped with `-Xshare:on`) | 48.2 s | 36.5 s | no gain |
+| AppCDS + `lazy-initialization=true` | 29.7 s | 22.7 s | faster, but moves cost to the first request and hides startup errors; not adopted |
+| AppCDS + `CICompilerCount=1` | 40.8 s | 31.3 s | no gain |
+| AppCDS baseline re-run | 35.2 s | 26.4 s | same config as the 48.2 s run |
+
+The same configuration ranged from 35 s to 48 s, so differences under about 10 s are noise. AppCDS and the single JIT thread were dropped. Lazy initialisation is the only lever that might matter; it is re-measured once the real app exists.
+
+### Caveats
+
+- A skeleton is much smaller than the final app (Flyway, Hikari, HTTP clients, Jackson, static React files). Startup grows with bean count, so the same measurement is repeated at the end of each day's work and the final app is measured on Render before submission.
+- Docker's 0.1 CPU limit and Render's 0.1 CPU are similar in intent but are not the same machine; the Render numbers below are the ones that count.
+
+## Render (Singapore, free) - skeleton
+
+(to be filled in after the deploy)

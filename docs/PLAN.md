@@ -1,6 +1,6 @@
-# NDR Rescue - build plan (revision 3, 22 Dec 2026)
+# NDR Rescue - build plan (revision 4, 22 Dec 2026)
 
-Revision 3 replaces revision 2 (commit 2ac085b). Reason: Google Cloud billing is blocked (error OR_BACR2_59), so hosting moves from Cloud Run to **Render free web service (Singapore)**. Cloud Run, Cloud Scheduler, OIDC and the GCP budget alert are removed.
+Revision 4 = revision 3 plus the approval decisions (section 12) and the working rules (section 13). Revision 3 replaced revision 2 (commit 2ac085b). Reason: Google Cloud billing is blocked (error OR_BACR2_59), so hosting moves from Cloud Run to **Render free web service (Singapore)**. Cloud Run, Cloud Scheduler, OIDC and the GCP budget alert are removed.
 
 Submit: **Sat 26 Dec 2026, evening** (portal says 27 Dec 11:59 PM, rules page says 26 Dec; we use the earlier date).
 Live link must stay up until 31 Jan 2027. Solo build, public repo, commits across the days.
@@ -24,8 +24,8 @@ Live link must stay up until 31 Jan 2027. Solo build, public repo, commits acros
 - React + Vite + TypeScript, built in the Docker image and served as static files by the same Spring Boot process (one origin, no CORS).
 - PostgreSQL on Neon free, `aws-ap-southeast-1` (Singapore).
 - **Hosting: Render free web service, region Singapore, Docker deploy from the public GitHub repo.** Auto-Deploy set to **Off**; we deploy by hand.
-- **Scheduling: external cron service, cron-job.org** (free): ping `GET /health` every 10 min and `POST /internal/tick` every 15 min with a secret header. UptimeRobot (free, 5-min GET of `/health`, no secret) is an optional second pinger so one service failing does not let Render sleep.
-- **LLM: Claude Haiku 5.5 (`claude-haiku-5-5`) over plain HTTP** (Spring `RestClient`, no SDK) with `output_config.format` JSON-schema output. Plain HTTP gives exact control of timeouts and retries, a verbatim `llm_audit` record of what was sent, and keeps memory and startup low. No Gemini (its paid tier needs the same blocked billing). No provider bake-off: the 200-conversation tuning split is used to tune prompts and lexicons.
+- **Scheduling: external cron service, cron-job.org** (free): ping `GET /health` every 10 min and `POST /internal/tick` every 15 min with a secret header. UptimeRobot (free, 5-min GET of `/health`, no secret) is the approved second pinger, so one service failing does not let Render sleep.
+- **LLM: Claude Haiku 5.5 (`claude-haiku-5-5`) over plain HTTP** (Spring `RestClient`, no SDK) with `output_config.format` JSON-schema output. Plain HTTP gives exact control of timeouts and retries, a verbatim `llm_audit` record of what was sent, and keeps memory and startup low. The provider is switchable by the env variable `LLM_PROVIDER` (`anthropic` | `groq` | `gemini` | `rules`) behind one `LlmClient` interface, so a billing failure is a config change, not a code change. Gemini's paid tier is not used (same blocked billing). No provider bake-off: the 200-conversation tuning split is used to tune prompts and lexicons.
 - Docker everywhere: the same image runs locally, on Render, and on any later host. Config is environment variables only, no Render-specific code.
 - Local dev: `docker compose` with Postgres 17 (Docker Desktop must be started), so Neon CU-hours are not spent on development.
 
@@ -153,7 +153,7 @@ Console login: one seeded desk user and one admin from environment variables; te
 4. Neon: create the project in Singapore, note the minimum CU and the reset date, put the connection string in `.env` and on Render.
 5. LLM: buy the $5 of Anthropic API credits and put the key in `.env` and on Render. If the purchase fails, see open items.
 6. cron-job.org: create the account and two jobs (see section 3). I generate `TICK_SECRET` into `.env`; you paste it into Render and into the tick job's header. Turn on failure e-mails for both jobs.
-7. Optional: UptimeRobot, one HTTP monitor on `/health`, 5 min.
+7. UptimeRobot (approved): one HTTP monitor on `/health`, 5 min, e-mail alert on.
 
 ## 10. Local environment notes
 
@@ -167,7 +167,23 @@ Console login: one seeded desk user and one admin from environment variables; te
 - **cron-job.org auto-disables a job after more than 25 consecutive failures.** A long outage could silently stop the pings. Failure e-mails must be on, and the optional UptimeRobot monitor is the independent backstop.
 - **Free-hours margin in January is 6 h**, and the effect of deploy overlap on hours is not documented.
 - **OOM behaviour on Render free is not documented**, and 0.1 CPU may make JVM startup slow. This is the main technical risk, so the measurements come first on Wednesday.
-- **Anthropic purchase.** The minimum credit purchase was not found in the docs. If buying credits fails, the system runs on the rules fallback (lower accuracy, still safe). Gemini's free tier (no billing) would be a masked-text-only emergency option, but Google says it uses free-tier prompts to improve its products and may have humans read them, so it needs your explicit OK first.
-- Whether to commit `pack/` (the dataset) to the public repo. Default: do not, keep `eval/split.json` with ids only, and say in the README where to place the pack.
-- Whether the LLM may ever write free text (default: no, templates only).
+- **Anthropic purchase.** The minimum credit purchase was not found in the docs. Fallback order is fixed in section 12 (Anthropic, then Groq, then Gemini free, then rules only).
 - Reminder delay (default 60 min, hand-off to the desk after another 60 min, both per brand, applied at the next tick).
+
+## 12. Decisions approved on 22 Dec (revision 3 review)
+
+1. **cron-job.org** with the secret in the `X-Tick-Secret` header is accepted.
+2. **UptimeRobot** is added as the second pinger (5-minute `GET /health`, no secret).
+3. **LLM fallback order, all by `LLM_PROVIDER`, masked text only for every provider:**
+   1. Anthropic Haiku 5.5, if the credit purchase works.
+   2. Groq with your own key, **only if its current free limit is enough** (to verify at that time: requests per day and per minute, tokens per day, and whether the free tier trains on prompts). Not yet checked; no Groq key is in `.env` yet.
+   3. Gemini free tier, if Groq is not enough.
+   4. Rules only, as the last resort.
+4. **`pack/` is never committed.** The README says where to place it. `eval/split.json` holds ids only. **Customer replies are templates only**, never LLM-written text.
+
+## 13. Working rules (added 22 Dec)
+
+1. **Milestone check-in.** After each milestone I ask you 3 walkthrough-style questions about the code, one at a time. If you cannot answer, I explain with a simple analogy or simplify the code before moving on.
+2. **`docs/AI_USAGE.md`** is updated at every milestone: where AI helped, what we checked, what was wrong, and how we fixed it.
+3. **Before every push** I check that no secret and no `pack/` file is tracked: `git ls-files` for `.env*`, `pack/`, key-shaped strings, and the TMS key and tick secret values searched in the tracked files and in the history; the push does not happen if any check fails. Pushes only happen when you say so.
+4. **Measurements** are recorded in `docs/PERF.md`.
