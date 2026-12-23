@@ -3,11 +3,11 @@ package com.ndrrescue.write;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ndrrescue.tms.TmsClient;
 import com.ndrrescue.tms.TmsException;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -28,11 +28,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class DecisionService {
 
-    public enum Result { BOOKED, UNCONFIRMED, REJECTED, OPTED_OUT }
+    /** DONE means the TMS shows it. */
+    public enum Result { DONE, UNCONFIRMED, REJECTED, OPTED_OUT }
 
     private static final Logger log = LoggerFactory.getLogger(DecisionService.class);
+    private static final String OPEN = "status IN ('PENDING', 'UNKNOWN')";
 
-    private record Decision(UUID id, UUID conversationId, String keyHash, String keyEnc, String awb, String body) {
+    private record Decision(UUID id, UUID conversationId, String keyHash, String keyEnc, String awb,
+                            WriteKind kind, String body) {
     }
 
     private final JdbcClient db;
@@ -49,46 +52,85 @@ public class DecisionService {
         this.json = json;
     }
 
-    public Result reattempt(UUID conversationId, String apiKey, String awb, LocalDate date, String slot,
-                            Instant deadline) {
+    public Result write(UUID conversationId, String apiKey, String awb, WriteKind kind, ObjectNode request,
+                        Instant deadline) {
         String keyHash = vault.hash(apiKey);
-        // An older unfinished write must be settled first, or its retry could undo this one.
-        for (Decision older : unsettled(keyHash, awb)) {
-            if (send(older, apiKey, deadline) == Result.UNCONFIRMED) {
-                return Result.UNCONFIRMED;
+        if (kind == WriteKind.OPT_OUT) {
+            // STOP never waits behind an older write: those are dropped, not retried.
+            db.sql("UPDATE decisions SET status = 'SUPERSEDED', updated_at = now() "
+                            + "WHERE key_hash = ? AND awb = ? AND " + OPEN)
+                    .params(keyHash, awb)
+                    .update();
+        } else {
+            // An older unfinished write must be settled first, or its retry could undo this one.
+            for (Decision older : unsettled(keyHash, awb)) {
+                if (send(older, apiKey, deadline) == Result.UNCONFIRMED) {
+                    return Result.UNCONFIRMED;
+                }
+            }
+            // We did exactly this before. Send nothing only if the TMS still shows it: the desk, a
+            // return or a later change may have undone it since.
+            if (wroteBefore(keyHash, awb, kind, request)) {
+                switch (check(apiKey, awb, kind, request, deadline)) {
+                    case YES -> {
+                        saveDone(conversationId, kind, request.toString());
+                        return Result.DONE;
+                    }
+                    case UNKNOWN -> {
+                        return Result.UNCONFIRMED;
+                    }
+                    case NO -> log.info("An earlier {} no longer holds, writing again", kind);
+                }
             }
         }
-        // Asked again for what is already booked (maybe by that older write): nothing to send.
-        if (isLatestBooking(keyHash, awb, date, slot)) {
-            saveBooking(conversationId, date, slot);
-            return Result.BOOKED;
-        }
         UUID id = UUID.randomUUID();
-        String body = json.createObjectNode()
-                .put("date", date.toString())
-                .put("slot", slot)
-                .put("note", reference(id))
-                .toString();
+        ObjectNode withReference = request.deepCopy();
+        if (kind == WriteKind.REATTEMPT) {
+            withReference.put("note", reference(id));
+        } else if (kind == WriteKind.RTO) {
+            withReference.put("reason", request.path("reason").asText() + " " + reference(id));
+        }
+        String body = withReference.toString();
         try {
-            db.sql("INSERT INTO decisions (id, conversation_id, key_hash, awb, body, status) "
-                            + "VALUES (?, ?, ?, ?, ?, 'PENDING')")
-                    .params(id, conversationId, keyHash, awb, body)
+            db.sql("INSERT INTO decisions (id, conversation_id, key_hash, awb, kind, body, status) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, 'PENDING')")
+                    .params(id, conversationId, keyHash, awb, kind.name(), body)
                     .update();
         } catch (DuplicateKeyException e) {
             return Result.UNCONFIRMED; // another request is writing this shipment right now
         }
         retryNeeded.set(true); // stays set if anything fails before the decision is settled
-        return send(new Decision(id, conversationId, keyHash, null, awb, body), apiKey, deadline);
+        return send(new Decision(id, conversationId, keyHash, null, awb, kind, body), apiKey, deadline);
+    }
+
+    public enum Check { YES, NO, UNKNOWN }
+
+    /** Asks the TMS whether the shipment is still in the state a write asked for. */
+    public Check check(String apiKey, String awb, WriteKind kind, JsonNode request, Instant deadline) {
+        try {
+            return kind.holds(tms.shipment(apiKey, awb, deadline), request) ? Check.YES : Check.NO;
+        } catch (TmsException e) {
+            log.warn("Could not check a {} with the TMS: {}", kind, e.getMessage());
+            return Check.UNKNOWN;
+        }
+    }
+
+    /** True once the customer's STOP is on record here, even if the TMS has not taken it yet. */
+    public boolean stopRequested(String apiKey, String awb) {
+        return db.sql("SELECT count(*) FROM decisions WHERE key_hash = ? AND awb = ? AND kind = 'OPT_OUT'")
+                .params(vault.hash(apiKey), awb)
+                .query(Integer.class)
+                .single() > 0;
     }
 
     /** Finishes writes that a restart or an outage left open. */
     @EventListener(ApplicationReadyEvent.class)
     public void recover() {
-        resend(open("d.status IN ('PENDING', 'UNKNOWN')"));
+        resend(open("d." + OPEN));
     }
 
     private List<Decision> open(String condition) {
-        return db.sql("SELECT d.id, d.conversation_id, d.key_hash, c.key_enc, d.awb, d.body "
+        return db.sql("SELECT d.id, d.conversation_id, d.key_hash, c.key_enc, d.awb, d.kind, d.body "
                         + "FROM decisions d JOIN conversations c ON c.id = d.conversation_id "
                         + "WHERE " + condition + " ORDER BY d.created_at")
                 .query(Decision.class)
@@ -116,7 +158,7 @@ public class DecisionService {
             // A young PENDING row is being sent by a request right now, so it is left alone.
             resend(open("(d.status = 'UNKNOWN' OR (d.status = 'PENDING' "
                     + "AND d.updated_at < now() - interval '60 seconds'))"));
-            checked = db.sql("SELECT count(*) FROM decisions WHERE status IN ('PENDING', 'UNKNOWN')")
+            checked = db.sql("SELECT count(*) FROM decisions WHERE " + OPEN)
                     .query(Integer.class).single() == 0;
         } finally {
             if (!checked) {
@@ -125,21 +167,31 @@ public class DecisionService {
         }
     }
 
-    private boolean isLatestBooking(String keyHash, String awb, LocalDate date, String slot) {
-        return db.sql("SELECT body FROM decisions WHERE key_hash = ? AND awb = ? AND status = 'SUCCEEDED' "
-                        + "ORDER BY updated_at DESC LIMIT 1")
-                .params(keyHash, awb)
+    private boolean wroteBefore(String keyHash, String awb, WriteKind kind, ObjectNode request) {
+        return db.sql("SELECT body FROM decisions WHERE key_hash = ? AND awb = ? AND kind = ? "
+                        + "AND status = 'SUCCEEDED' ORDER BY updated_at DESC LIMIT 1")
+                .params(keyHash, awb, kind.name())
                 .query(String.class)
                 .optional()
                 .map(this::read)
-                .filter(body -> body.path("date").asText().equals(date.toString())
-                        && body.path("slot").asText().equals(slot))
+                .filter(earlier -> sameRequest(kind, earlier, request))
                 .isPresent();
     }
 
+    private static boolean sameRequest(WriteKind kind, JsonNode earlier, JsonNode request) {
+        return switch (kind) {
+            case REATTEMPT -> earlier.path("date").equals(request.path("date"))
+                    && earlier.path("slot").equals(request.path("slot"));
+            case ADDRESS -> earlier.path("line1").equals(request.path("line1"))
+                    && earlier.path("landmark").equals(request.path("landmark"))
+                    && earlier.path("pincode").equals(request.path("pincode"));
+            case PAYMENT, RTO, OPT_OUT -> true;
+        };
+    }
+
     private List<Decision> unsettled(String keyHash, String awb) {
-        return db.sql("SELECT id, conversation_id, key_hash, NULL AS key_enc, awb, body FROM decisions "
-                        + "WHERE key_hash = ? AND awb = ? AND status IN ('PENDING', 'UNKNOWN')")
+        return db.sql("SELECT id, conversation_id, key_hash, NULL AS key_enc, awb, kind, body FROM decisions "
+                        + "WHERE key_hash = ? AND awb = ? AND " + OPEN)
                 .params(keyHash, awb)
                 .query(Decision.class)
                 .list();
@@ -147,22 +199,28 @@ public class DecisionService {
 
     private Result send(Decision decision, String apiKey, Instant deadline) {
         try {
-            tms.reattempt(apiKey, decision.awb(), decision.body(), decision.id().toString(), deadline);
-            return finish(decision, "SUCCEEDED", Result.BOOKED);
+            tms.write(apiKey, decision.awb(), decision.kind().path(), decision.body(), decision.id().toString(),
+                    deadline);
+            return finish(decision, "SUCCEEDED", Result.DONE);
         } catch (TmsException e) {
             if (!e.retryable()) {
                 return finish(decision, "FAILED", "OPTED_OUT".equals(e.code()) ? Result.OPTED_OUT : Result.REJECTED);
             }
             // We got no usable answer. The write may still have happened: look before giving up.
-            return isOnTimeline(decision, apiKey, deadline)
-                    ? finish(decision, "SUCCEEDED", Result.BOOKED)
+            return isOnShipment(decision, apiKey, deadline)
+                    ? finish(decision, "SUCCEEDED", Result.DONE)
                     : finish(decision, "UNKNOWN", Result.UNCONFIRMED);
         }
     }
 
-    private boolean isOnTimeline(Decision decision, String apiKey, Instant deadline) {
+    /** Our reference on the timeline proves it; writes without a note are proved by the new state. */
+    private boolean isOnShipment(Decision decision, String apiKey, Instant deadline) {
         try {
-            for (JsonNode event : tms.shipment(apiKey, decision.awb(), deadline).path("timeline")) {
+            JsonNode shipment = tms.shipment(apiKey, decision.awb(), deadline);
+            if (decision.kind() != WriteKind.REATTEMPT && decision.kind() != WriteKind.RTO) {
+                return decision.kind().holds(shipment, read(decision.body()));
+            }
+            for (JsonNode event : shipment.path("timeline")) {
                 if (event.path("detail").asText().contains(reference(decision.id()))) {
                     return true;
                 }
@@ -175,28 +233,32 @@ public class DecisionService {
 
     private Result finish(Decision decision, String status, Result result) {
         // Only an open decision changes: a late answer can never reopen a settled one.
-        int changed = db.sql("UPDATE decisions SET status = ?, updated_at = now() "
-                        + "WHERE id = ? AND status IN ('PENDING', 'UNKNOWN')")
+        int changed = db.sql("UPDATE decisions SET status = ?, updated_at = now() WHERE id = ? AND " + OPEN)
                 .params(status, decision.id())
                 .update();
         if (changed == 0) {
             return result;
         }
+        // The event names the write only: addresses do not belong in the timeline or the logs.
         db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, ?, ?)")
-                .params(decision.keyHash(), decision.awb(), "WRITE_" + status, decision.body())
+                .params(decision.keyHash(), decision.awb(), "WRITE_" + status, decision.kind().name())
                 .update();
         if (status.equals("SUCCEEDED")) {
-            JsonNode body = read(decision.body());
-            saveBooking(decision.conversationId(), LocalDate.parse(body.get("date").asText()),
-                    body.get("slot").asText());
+            saveDone(decision.conversationId(), decision.kind(), decision.body());
         }
         return result;
     }
 
-    private void saveBooking(UUID conversationId, LocalDate date, String slot) {
-        db.sql("UPDATE conversations SET booked_date = ?, booked_slot = ? WHERE id = ?")
-                .params(date, slot, conversationId)
+    private void saveDone(UUID conversationId, WriteKind kind, String body) {
+        db.sql("UPDATE conversations SET done_kind = ?, done_body = ? WHERE id = ?")
+                .params(kind.name(), body, conversationId)
                 .update();
+        if (kind == WriteKind.REATTEMPT) {
+            JsonNode request = read(body);
+            db.sql("UPDATE conversations SET booked_date = ?::date, booked_slot = ? WHERE id = ?")
+                    .params(request.path("date").asText(), request.path("slot").asText(), conversationId)
+                    .update();
+        }
     }
 
     private JsonNode read(String body) {

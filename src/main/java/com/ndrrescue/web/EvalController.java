@@ -6,7 +6,6 @@ import com.ndrrescue.tms.TmsException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
@@ -33,7 +32,8 @@ class EvalController {
             @JsonProperty("tms_api_key") @NotBlank @Pattern(regexp = "[\\x21-\\x7E]{1,200}") String tmsApiKey) {
     }
 
-    record MessageRequest(@NotBlank @Size(max = 1000) String text) {
+    /** Any text is accepted, also none: the customer gets an answer, never a validation error. */
+    record MessageRequest(String text) {
     }
 
     record Message(String text) {
@@ -72,8 +72,8 @@ class EvalController {
     }
 
     @PostMapping("/{id}/messages")
-    MessagesResponse message(@PathVariable UUID id, @Valid @RequestBody MessageRequest request) {
-        return limited(() -> conversations.handle(id, request.text()))
+    MessagesResponse message(@PathVariable UUID id, @RequestBody MessageRequest request) {
+        return limited(() -> conversations.handle(id, request.text() == null ? "" : request.text()))
                 .map(replies -> new MessagesResponse(wrap(replies)))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such conversation"));
     }

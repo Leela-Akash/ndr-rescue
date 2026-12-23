@@ -2,6 +2,7 @@ package com.ndrrescue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -12,8 +13,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
 
-/** In-process TMS that behaves like the sandbox, including the ways it fails. */
+/**
+ * In-process TMS that behaves like the sandbox (probed 24 Dec), including the ways it fails.
+ * Like the real one, a return keeps the old next_attempt and only changes the status.
+ */
 public class FakeTms implements AutoCloseable {
 
     public static final String KEY = "test-key";
@@ -24,11 +29,17 @@ public class FakeTms implements AutoCloseable {
     private final ObjectMapper json = new ObjectMapper();
     private final HttpServer server;
     private final Map<String, String> idempotency = new ConcurrentHashMap<>();
+    /** One line per committed write: the event detail. */
     public final List<String> timeline = new ArrayList<>();
+    /** One entry per committed write: the endpoint, e.g. "reattempt". */
+    public final List<String> writes = new ArrayList<>();
     public final List<String> idempotencyKeys = new ArrayList<>();
+    private final List<String> events = new ArrayList<>();
     private volatile Fault fault = Fault.NONE;
     private volatile int faultsLeft;
-    private volatile JsonNode nextAttempt;
+    private volatile long writeDelayMillis;
+    private volatile String reason;
+    private ObjectNode shipment;
     public volatile boolean optedOut;
 
     public FakeTms() {
@@ -37,7 +48,9 @@ public class FakeTms implements AutoCloseable {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        server.setExecutor(Executors.newFixedThreadPool(4));
         server.createContext("/", this::handle);
+        reset();
         server.start();
     }
 
@@ -50,12 +63,34 @@ public class FakeTms implements AutoCloseable {
         this.faultsLeft = times;
     }
 
+    public void slowWrites(long millis) {
+        this.writeDelayMillis = millis;
+    }
+
+    public void reason(String code) {
+        this.reason = code;
+    }
+
+    /** The NDR desk changes the shipment behind the agent's back. */
+    public synchronized void deskReturns() {
+        shipment.put("status", "RTO_CONFIRMED");
+    }
+
+    public synchronized JsonNode state() {
+        return shipment.deepCopy();
+    }
+
     public synchronized void reset() {
         timeline.clear();
+        writes.clear();
+        events.clear();
         idempotencyKeys.clear();
         idempotency.clear();
-        nextAttempt = null;
         optedOut = false;
+        writeDelayMillis = 0;
+        reason = "CUSTOMER_NOT_REACHABLE";
+        shipment = json.createObjectNode().put("awb", "AWB1").put("status", "NDR").put("payment_mode", "COD");
+        shipment.putObject("address").put("line1", "108, Civil Lines").put("city", "Mumbai").put("pincode", "400013");
         fail(Fault.NONE, 0);
     }
 
@@ -64,18 +99,32 @@ public class FakeTms implements AutoCloseable {
         if (!("Bearer " + KEY).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
             send(exchange, 401, "{\"error\":{\"code\":\"UNAUTHORIZED\"}}");
         } else if (path.equals("/v1/ndr")) {
-            send(exchange, 200, "{\"data\":[{\"ndr_id\":\"N1\",\"awb\":\"AWB1\",\"brand\":\"Plum\","
-                    + "\"reason_code\":\"CUSTOMER_NOT_REACHABLE\"}],\"next_page\":null}");
+            send(exchange, 200, "{\"data\":[{\"ndr_id\":\"N1\",\"awb\":\"AWB1\",\"brand\":\"Plum\",\"reason_code\":\""
+                    + reason + "\",\"customer\":{\"preferred_language\":null}}],\"next_page\":null}");
+        } else if (path.startsWith("/v1/pincodes/")) {
+            String pin = path.substring(path.lastIndexOf('/') + 1);
+            boolean valid = pin.matches("\\d{6}");
+            send(exchange, 200, "{\"pincode\":\"" + pin + "\",\"valid\":" + valid + ",\"serviceable\":"
+                    + (valid && !pin.equals("999999") && !pin.equals("110001")) + "}");
         } else if (path.equals("/v1/shipments/AWB1")) {
             send(exchange, 200, shipment());
-        } else if (path.equals("/v1/shipments/AWB1/reattempt")) {
-            reattempt(exchange);
+        } else if (path.startsWith("/v1/shipments/AWB1/")) {
+            pause();
+            write(exchange, path.substring(path.lastIndexOf('/') + 1));
         } else {
             send(exchange, 404, "{\"error\":{\"code\":\"NOT_FOUND\"}}");
         }
     }
 
-    private synchronized void reattempt(HttpExchange exchange) throws IOException {
+    private void pause() {
+        try {
+            Thread.sleep(writeDelayMillis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private synchronized void write(HttpExchange exchange, String action) throws IOException {
         JsonNode body = json.readTree(exchange.getRequestBody());
         String key = exchange.getRequestHeaders().getFirst("Idempotency-Key");
         idempotencyKeys.add(key);
@@ -94,8 +143,12 @@ public class FakeTms implements AutoCloseable {
         }
         String response = idempotency.get(key);
         if (response == null) {
-            nextAttempt = body;
-            timeline.add(body.get("date").asText() + " " + body.get("slot").asText() + ": " + body.get("note").asText());
+            if (optedOut) {
+                send(exchange, 409, "{\"error\":{\"code\":\"OPTED_OUT\"}}");
+                return;
+            }
+            apply(action, body);
+            writes.add(action);
             response = shipment();
             idempotency.put(key, response);
         }
@@ -106,12 +159,49 @@ public class FakeTms implements AutoCloseable {
         send(exchange, 200, response);
     }
 
+    private void apply(String action, JsonNode body) {
+        String event;
+        String detail;
+        switch (action) {
+            case "reattempt" -> {
+                shipment.put("status", "REATTEMPT_SCHEDULED");
+                shipment.set("next_attempt", json.createObjectNode()
+                        .put("date", body.get("date").asText()).put("slot", body.get("slot").asText()));
+                event = "REATTEMPT_SCHEDULED";
+                detail = body.get("date").asText() + " " + body.get("slot").asText() + ": " + body.get("note").asText();
+            }
+            case "address" -> {
+                shipment.set("address", body);
+                event = "ADDRESS_UPDATED";
+                detail = body.get("line1").asText() + ", " + body.get("pincode").asText();
+            }
+            case "payment-mode" -> {
+                shipment.put("payment_mode", "PREPAID_PENDING");
+                event = "PAYMENT_LINK_SENT";
+                detail = "https://pay.example/AWB1";
+            }
+            case "rto" -> {
+                shipment.put("status", "RTO_CONFIRMED");
+                event = "RTO_CONFIRMED";
+                detail = body.get("reason").asText();
+            }
+            default -> {
+                optedOut = true;
+                event = "CUSTOMER_OPTED_OUT";
+                detail = "";
+            }
+        }
+        timeline.add(detail);
+        events.add(event);
+    }
+
     private synchronized String shipment() {
-        var root = json.createObjectNode().put("awb", "AWB1").put("opted_out", optedOut);
-        root.set("next_attempt", nextAttempt);
-        var events = root.putArray("timeline");
-        timeline.forEach(detail -> events.addObject().put("event", "REATTEMPT_SCHEDULED").put("detail", detail));
-        return root.toString();
+        ObjectNode copy = shipment.deepCopy().put("opted_out", optedOut);
+        var lines = copy.putArray("timeline");
+        for (int i = 0; i < timeline.size(); i++) {
+            lines.addObject().put("event", events.get(i)).put("detail", timeline.get(i));
+        }
+        return copy.toString();
     }
 
     private void send(HttpExchange exchange, int status, String body) throws IOException {

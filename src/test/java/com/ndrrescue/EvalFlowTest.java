@@ -239,4 +239,62 @@ class EvalFlowTest {
 
         assertThat(response.getStatusCode().value()).isEqualTo(413);
     }
+
+    @Test
+    void emptyEmojiAndVeryLongMessagesGetAPoliteReply() {
+        String id = start("AWB1");
+
+        for (String text : new String[] {"", "   ", "\uD83D\uDE21\uD83D\uDE21", "a".repeat(5_000), "a".repeat(400_000),
+                "bad\u0000byte"}) {
+            ResponseEntity<JsonNode> response = http.postForEntity("/api/eval/conversations/" + id + "/messages",
+                    Map.of("text", text), JsonNode.class);
+
+            assertThat(response.getStatusCode().value()).isEqualTo(200);
+            assertThat(response.getBody().get("messages")).hasSize(1);
+        }
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void aBookingUndoneByTheDeskIsNotReportedAsStillBooked() {
+        String id = start("AWB1");
+        say(id, "tomorrow evening");
+        TMS.deskReturns();
+
+        assertThat(say(id, "Yes, correct")).doesNotContain("already booked");
+        assertThat(TMS.writes).hasSize(1);
+
+        assertThat(say(id, "tomorrow evening")).contains("booked");
+        assertThat(TMS.writes).hasSize(2);
+        assertThat(TMS.state().get("status").asText()).isEqualTo("REATTEMPT_SCHEDULED");
+    }
+
+    @Test
+    void aSecondChatRebooksAfterAReturnInsteadOfTrustingItsOwnHistory() {
+        say(start("AWB1"), "tomorrow evening");
+        TMS.deskReturns();
+
+        assertThat(say(start("AWB1"), "tomorrow evening")).contains("booked");
+
+        assertThat(TMS.writes).hasSize(2);
+    }
+
+    @Test
+    void twoMessagesAtTheSameMomentWriteOnce() throws Exception {
+        String first = start("AWB1");
+        String second = start("AWB1");
+        TMS.slowWrites(300);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            var replies = pool.invokeAll(java.util.stream.Stream.of(first, first, second, second)
+                    .map(id -> (java.util.concurrent.Callable<String>) () -> say(id, "tomorrow morning"))
+                    .toList());
+            for (var reply : replies) {
+                assertThat(reply.get()).contains("booked");
+            }
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
 }

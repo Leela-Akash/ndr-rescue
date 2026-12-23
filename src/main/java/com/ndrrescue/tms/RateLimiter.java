@@ -1,8 +1,12 @@
 package com.ndrrescue.tms;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,8 +35,8 @@ class RateLimiter {
         if (calls.size() > MAX_KEYS) {
             forgetIdle(now); // anyone can send made-up keys, so the map must not grow for ever
         }
-        // Keyed by a hash: the key itself is not kept in memory longer than needed.
-        Deque<Long> times = calls.computeIfAbsent(Integer.toHexString(key.hashCode()), k -> new ArrayDeque<>());
+        // Keyed by SHA-256: the key itself is not kept, and two tenants can never share a window.
+        Deque<Long> times = calls.computeIfAbsent(sha256(key), k -> new ArrayDeque<>());
         synchronized (times) {
             while (!times.isEmpty() && now - times.peekFirst() >= WINDOW) {
                 times.pollFirst();
@@ -42,6 +46,15 @@ class RateLimiter {
                 return 0;
             }
             return WINDOW - (now - times.peekFirst());
+        }
+    }
+
+    private static String sha256(String key) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 

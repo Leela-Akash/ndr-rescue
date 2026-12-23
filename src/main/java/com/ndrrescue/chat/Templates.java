@@ -17,6 +17,9 @@ final class Templates {
     static final String REJECTED = "I could not book that. Our team will contact you.";
     static final String OPTED_OUT = "You have opted out, so we will not message you again.";
 
+    static final String CANNOT_CHECK = "I cannot check your booking right now. Our team will confirm it.";
+    static final String CLARIFY = "Sorry, I did not get that. Tell me a day and morning, afternoon or evening.";
+
     private Templates() {
     }
 
@@ -43,6 +46,11 @@ final class Templates {
 
     static String alreadyBooked(LocalDate date, String slot) {
         return "Your delivery is already booked for " + date.format(DAY) + ", " + slot + ". Thank you.";
+    }
+
+    static String changedSince(List<LocalDate> openDays) {
+        return "That booking is no longer active. We can deliver on " + list(openDays)
+                + ". Reply with a day and time to book again.";
     }
 
     static String notAvailable(LocalDate date, List<LocalDate> openDays) {

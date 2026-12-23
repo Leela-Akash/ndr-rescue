@@ -1,9 +1,12 @@
 package com.ndrrescue.chat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ndrrescue.tms.TmsClient;
 import com.ndrrescue.write.DecisionService;
 import com.ndrrescue.write.KeyVault;
+import com.ndrrescue.write.WriteKind;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -24,6 +27,7 @@ public class ConversationService {
     /** Longest a customer message may take, TMS write and retries included. */
     private static final Duration BUDGET = Duration.ofSeconds(25);
     private static final int DAYS_AHEAD = 3;
+    private static final int MAX_TEXT = 4_000;
 
     public record Started(UUID conversationId, List<String> messages) {
     }
@@ -37,15 +41,18 @@ public class ConversationService {
     private final DecisionService decisions;
     private final KeyVault vault;
     private final Clock clock;
-    /** Two messages for one chat are handled one after the other. */
+    private final ObjectMapper json;
+    /** Messages about one shipment, from any chat, are handled one after the other. */
     private final ReentrantLock[] locks = new ReentrantLock[64];
 
-    ConversationService(JdbcClient db, TmsClient tms, DecisionService decisions, KeyVault vault, Clock clock) {
+    ConversationService(JdbcClient db, TmsClient tms, DecisionService decisions, KeyVault vault, Clock clock,
+                        ObjectMapper json) {
         this.db = db;
         this.tms = tms;
         this.decisions = decisions;
         this.vault = vault;
         this.clock = clock;
+        this.json = json;
         for (int i = 0; i < locks.length; i++) {
             locks[i] = new ReentrantLock();
         }
@@ -58,7 +65,8 @@ public class ConversationService {
         if (ndr.isMissingNode()) {
             return Optional.empty();
         }
-        boolean optedOut = tms.shipment(apiKey, awb, deadline).path("opted_out").asBoolean();
+        boolean optedOut = tms.shipment(apiKey, awb, deadline).path("opted_out").asBoolean()
+                || decisions.stopRequested(apiKey, awb);
         UUID id = UUID.randomUUID();
         String keyHash = vault.hash(apiKey);
         String brand = ndr.path("brand").asText();
@@ -80,21 +88,31 @@ public class ConversationService {
 
     /** Returns the replies, or empty if there is no such conversation. */
     public Optional<List<String>> handle(UUID id, String text) {
-        ReentrantLock lock = locks[Math.floorMod(id.hashCode(), locks.length)];
+        Optional<Conversation> found = find(id);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        String shipment = found.get().keyHash() + "|" + found.get().awb();
+        ReentrantLock lock = locks[Math.floorMod(shipment.hashCode(), locks.length)];
         lock.lock();
         try {
-            return find(id).map(conversation -> {
-                save(id, "IN", text);
-                if (conversation.optedOut()) {
-                    return List.<String>of();
-                }
-                String reply = reply(conversation, text);
-                save(id, "OUT", reply);
-                return List.of(reply);
-            });
+            Conversation chat = find(id).orElseThrow(); // read again: it may have changed while we waited
+            save(id, "IN", stored(text));
+            if (chat.optedOut()) {
+                return Optional.of(List.of());
+            }
+            String reply = reply(chat, stored(text));
+            save(id, "OUT", reply);
+            return Optional.of(List.of(reply));
         } finally {
             lock.unlock();
         }
+    }
+
+    /** Postgres cannot hold a zero byte, and nothing sensible needs more than this. */
+    private static String stored(String text) {
+        String clean = text.replace("\u0000", "");
+        return clean.length() <= MAX_TEXT ? clean : clean.substring(0, MAX_TEXT);
     }
 
     private String reply(Conversation chat, String text) {
@@ -111,11 +129,10 @@ public class ConversationService {
 
         boolean nothingNew = said.date() == null && said.slot() == null && !dateRefused && !slotRefused
                 && chat.draftDate() == null; // a draft date means a change still waiting to be confirmed
-        if (chat.bookedDate() != null && (nothingNew
-                || (chat.bookedDate().equals(date) && chat.bookedSlot().equals(slot) && chat.draftDate() == null))) {
-            return said.ambiguous()
-                    ? Templates.askDay(openDays(today))
-                    : Templates.alreadyBooked(chat.bookedDate(), chat.bookedSlot());
+        // A bare "yes" after a booking writes nothing. A restated day goes on to the write service,
+        // which asks the TMS whether the earlier booking still stands.
+        if (chat.bookedDate() != null && nothingNew) {
+            return said.ambiguous() ? Templates.askDay(openDays(today)) : confirmBooking(chat, today);
         }
         if (said.ambiguous()) {
             return Templates.askDay(openDays(today));
@@ -135,8 +152,9 @@ public class ConversationService {
             saveDraft(chat.id(), date, null);
             return Templates.slotPassed(slot);
         }
-        DecisionService.Result result = decisions.reattempt(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(),
-                date, slot, Instant.now().plus(BUDGET));
+        ObjectNode request = json.createObjectNode().put("date", date.toString()).put("slot", slot);
+        DecisionService.Result result = decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(),
+                WriteKind.REATTEMPT, request, Instant.now().plus(BUDGET));
         if (result != DecisionService.Result.UNCONFIRMED) {
             saveDraft(chat.id(), null, null);
         }
@@ -144,10 +162,23 @@ public class ConversationService {
             markOptedOut(chat.id());
         }
         return switch (result) {
-            case BOOKED -> Templates.booked(date, slot);
+            case DONE -> Templates.booked(date, slot);
             case UNCONFIRMED -> Templates.NOT_CONFIRMED;
             case REJECTED -> Templates.REJECTED;
             case OPTED_OUT -> Templates.OPTED_OUT;
+        };
+    }
+
+    /** "Yes, correct" after a booking: say it is booked only if the TMS still says so. */
+    private String confirmBooking(Conversation chat, LocalDate today) {
+        ObjectNode request = json.createObjectNode()
+                .put("date", chat.bookedDate().toString())
+                .put("slot", chat.bookedSlot());
+        return switch (decisions.check(vault.decrypt(chat.keyEnc()), chat.awb(), WriteKind.REATTEMPT, request,
+                Instant.now().plus(BUDGET))) {
+            case YES -> Templates.alreadyBooked(chat.bookedDate(), chat.bookedSlot());
+            case NO -> Templates.changedSince(openDays(today));
+            case UNKNOWN -> Templates.CANNOT_CHECK;
         };
     }
 

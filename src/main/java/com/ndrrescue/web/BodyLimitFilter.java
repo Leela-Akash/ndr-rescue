@@ -9,17 +9,23 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Refuses request bodies over 8 KB before anything parses them, so a huge JSON cannot exhaust
- * the 200 MB heap. It counts the bytes itself because a chunked request has no Content-Length.
+ * Stops huge request bodies before anything parses them, so they cannot exhaust the 200 MB heap.
+ * It counts the bytes itself because a chunked request has no Content-Length.
+ * A customer message may be long, so it gets more room and, beyond that, a polite 200.
  */
 @Component
 class BodyLimitFilter extends OncePerRequestFilter {
 
     static final int MAX_BYTES = 8 * 1024;
+    static final int MAX_MESSAGE_BYTES = 256 * 1024;
+    private static final String TOO_LONG =
+            "{\"messages\":[{\"text\":\"That message is too long for me. Please send it in a few short lines.\"}]}";
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -29,9 +35,17 @@ class BodyLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        byte[] body = request.getInputStream().readNBytes(MAX_BYTES + 1);
-        if (body.length > MAX_BYTES) {
-            response.setStatus(413);
+        boolean customerMessage = request.getRequestURI().endsWith("/messages");
+        int limit = customerMessage ? MAX_MESSAGE_BYTES : MAX_BYTES;
+        byte[] body = request.getInputStream().readNBytes(limit + 1);
+        if (body.length > limit) {
+            if (customerMessage) {
+                request.getInputStream().transferTo(OutputStream.nullOutputStream()); // read it all, then answer
+                response.setContentType("application/json");
+                response.getOutputStream().write(TOO_LONG.getBytes(StandardCharsets.UTF_8));
+            } else {
+                response.setStatus(413);
+            }
             return;
         }
         chain.doFilter(new HttpServletRequestWrapper(request) {

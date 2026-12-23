@@ -50,8 +50,14 @@ public class TmsClient {
         return call(apiKey, "/v1/shipments/" + encode(awb), null, null, deadline);
     }
 
-    public JsonNode reattempt(String apiKey, String awb, String body, String idempotencyKey, Instant deadline) {
-        return call(apiKey, "/v1/shipments/" + encode(awb) + "/reattempt", body, idempotencyKey, deadline);
+    public JsonNode pincode(String apiKey, String pincode, Instant deadline) {
+        return call(apiKey, "/v1/pincodes/" + encode(pincode), null, null, deadline);
+    }
+
+    /** action is the last part of the path: reattempt, address, payment-mode, rto or opt-out. */
+    public JsonNode write(String apiKey, String awb, String action, String body, String idempotencyKey,
+                          Instant deadline) {
+        return call(apiKey, "/v1/shipments/" + encode(awb) + "/" + action, body, idempotencyKey, deadline);
     }
 
     private static String encode(String value) {
