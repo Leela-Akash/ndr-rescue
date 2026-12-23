@@ -5,3 +5,6 @@ node_modules/
 target/
 dist/
 *.log
+
+# pilot pack (customer data) is never committed
+pack/
