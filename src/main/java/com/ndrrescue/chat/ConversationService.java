@@ -92,21 +92,46 @@ public class ConversationService {
         if (found.isEmpty()) {
             return Optional.empty();
         }
+        boolean stop = Rules.stop(text);
+        if (stop && !found.get().optedOut()) {
+            // Recorded before we queue for the shipment, so a message still being handled stays silent.
+            markShipmentOptedOut(found.get());
+        }
         String shipment = found.get().keyHash() + "|" + found.get().awb();
         ReentrantLock lock = locks[Math.floorMod(shipment.hashCode(), locks.length)];
         lock.lock();
         try {
             Conversation chat = find(id).orElseThrow(); // read again: it may have changed while we waited
             save(id, "IN", stored(text));
-            if (chat.optedOut()) {
+            String reply;
+            if (stop && !found.get().optedOut()) {
+                reply = optOut(chat);
+            } else if (chat.optedOut()) {
                 return Optional.of(List.of());
+            } else {
+                reply = reply(chat, stored(text));
+                if (find(id).orElseThrow().optedOut() && !reply.equals(Templates.OPTED_OUT)) {
+                    return Optional.of(List.of()); // STOP arrived while we were working
+                }
             }
-            String reply = reply(chat, stored(text));
             save(id, "OUT", reply);
             return Optional.of(List.of(reply));
         } finally {
             lock.unlock();
         }
+    }
+
+    private void markShipmentOptedOut(Conversation chat) {
+        db.sql("UPDATE conversations SET opted_out = true WHERE key_hash = ? AND awb = ?")
+                .params(chat.keyHash(), chat.awb())
+                .update();
+    }
+
+    /** One short confirmation, then silence. The TMS call is retried until it gets through. */
+    private String optOut(Conversation chat) {
+        decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(), WriteKind.OPT_OUT,
+                json.createObjectNode(), Instant.now().plus(BUDGET));
+        return Templates.OPTED_OUT;
     }
 
     /** Postgres cannot hold a zero byte, and nothing sensible needs more than this. */

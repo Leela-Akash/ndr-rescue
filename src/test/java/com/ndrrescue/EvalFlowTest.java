@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -296,5 +297,66 @@ class EvalFlowTest {
             pool.shutdown();
         }
         assertThat(TMS.writes).containsExactly("reattempt");
+    }
+
+    List<String> send(String id, String text) {
+        JsonNode body = http.postForObject("/api/eval/conversations/" + id + "/messages",
+                Map.of("text", text), JsonNode.class);
+        return body.get("messages").findValuesAsText("text");
+    }
+
+    String status(String kind) {
+        return db.sql("SELECT status FROM decisions WHERE kind = ?").param(kind).query(String.class).single();
+    }
+
+    @Test
+    void stopOptsOutAndNothingIsEverSentAgain() {
+        String id = start("AWB1");
+
+        assertThat(say(id, "STOP")).contains("will not");
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+        assertThat(send(id, "tomorrow morning")).isEmpty();
+        JsonNode again = http.postForObject("/api/eval/conversations",
+                Map.of("awb", "AWB1", "tms_api_key", FakeTms.KEY), JsonNode.class);
+        assertThat(again.get("messages")).isEmpty();
+        assertThat(TMS.writes).hasSize(1);
+    }
+
+    @Test
+    void stopWinsOverAWriteThatIsStillPending() {
+        String id = start("AWB1");
+        TMS.fail(FakeTms.Fault.ERROR_BEFORE_COMMIT, 4);
+        say(id, "tomorrow morning");
+        assertThat(status("REATTEMPT")).isEqualTo("UNKNOWN");
+
+        say(id, "please stop messaging me");
+        decisions.retryUnfinished();
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+        assertThat(status("REATTEMPT")).isEqualTo("SUPERSEDED");
+    }
+
+    @Test
+    void stopSilencesAtOnceAndReachesTheTmsLaterIfItIsDown() {
+        String id = start("AWB1");
+        TMS.fail(FakeTms.Fault.ERROR_BEFORE_COMMIT, 4);
+
+        assertThat(say(id, "Stop")).contains("will not");
+        assertThat(send(id, "hello")).isEmpty();
+        assertThat(TMS.writes).isEmpty();
+
+        decisions.retryUnfinished();
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @Test
+    void beingToldToStopWastingTimeIsNotAnOptOut() {
+        String id = start("AWB1");
+
+        say(id, "stop wasting my time");
+
+        assertThat(TMS.writes).isEmpty();
+        assertThat(say(id, "ok, tomorrow morning")).contains("booked");
     }
 }
