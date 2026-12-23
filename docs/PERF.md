@@ -34,3 +34,19 @@ The same configuration ranged from 35 s to 48 s, so differences under about 10 s
 ## Render (Singapore, free) - skeleton
 
 (to be filled in after the deploy)
+
+## 23 Dec 2026 - phase A app (database, TMS client, eval endpoints)
+
+Image 240 MB, `--memory=512m --cpus=0.1`, Postgres in a second local container.
+
+| Measure | Result |
+|---|---|
+| `docker run` to first `/health` 200 (3 runs) | 47.9 s, 49.6 s, 48.8 s |
+| Memory idle / after traffic | 134 MiB / 144 MiB |
+| OOM kills, restarts | none |
+| First eval start (cold JVM, real sandbox) | 5.0 s |
+| Reschedule message with TMS write | 0.55 s |
+| Repeat "yes" | 20 ms |
+| `/health` p50 / p95 | 2 ms / 94 ms |
+
+Render numbers are still to be measured.

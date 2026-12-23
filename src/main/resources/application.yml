@@ -10,6 +10,14 @@ server:
     max-connections: 200
   shutdown: graceful
 
+app:
+  database-url: ${DATABASE_URL:}
+  secret: ${APP_SECRET:}
+  eval-enabled: ${EVAL_ENABLED:false}
+  tms:
+    base-url: ${TMS_BASE_URL:https://d2fx6o52qv8n2b.cloudfront.net}
+    backoff-ms: 500
+
 spring:
   main:
     banner-mode: "off"

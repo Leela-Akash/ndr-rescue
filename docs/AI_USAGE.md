@@ -22,3 +22,12 @@ Where AI (Claude Code) helped, what we checked, what was wrong, and how it was f
 ## 23 Dec 2026 - Render deploy
 
 (filled in as the work happens)
+
+## 23 Dec 2026 - phase A build
+
+| Where AI helped | What we checked | What was wrong | How it was fixed |
+|---|---|---|---|
+| Wrote the TMS client, decision ledger, English reschedule, eval endpoints and tests | Fake TMS that commits a write then drops the reply; real sandbox timeline shows one booking | All tests shared one key, so the rate limiter ran out; unconfirmed writes were retried only on restart | Limit made configurable; a retry job that leaves the database alone unless a write is waiting |
+| Separate Java review agent | Read each finding against the code; wrote failing tests first | Repeating a choice after an unconfirmed write could book twice; "not tomorrow" then "morning" still booked; opted-out customers still got replies | Compare with the latest booking; remember refused days; store the opt-out |
+| Separate security review agent | Read each finding against the code | No cap on busy threads or body size; non-ASCII key could reach the logs | 12-request cap, 8 KB filter, ASCII-only key pattern |
+| Wrote the measurement script | Compared its number with the app's own start log | It reported a 355 s start: `curl` could not write to `/dev/null` with path conversion off | Re-measured three times: 48 to 50 s |

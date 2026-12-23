@@ -1,0 +1,242 @@
+package com.ndrrescue;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.ndrrescue.write.DecisionService;
+import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.Map;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/** The two grader endpoints end to end, against a real Postgres and a fake TMS. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(EvalFlowTest.FixedClock.class)
+class EvalFlowTest {
+
+    static final FakeTms TMS = new FakeTms();
+    static final EmbeddedPostgres DB = start();
+
+    /** Thursday 24 Dec 2026, 10:00 IST: +3 days is Sunday the 27th. */
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock testClock() {
+            return Clock.fixed(Instant.parse("2026-12-24T04:30:00Z"), ZoneId.of("Asia/Kolkata"));
+        }
+    }
+
+    static EmbeddedPostgres start() {
+        try {
+            return EmbeddedPostgres.start();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("app.database-url", () -> DB.getJdbcUrl("postgres", "postgres"));
+        registry.add("app.tms.base-url", TMS::url);
+        registry.add("app.tms.backoff-ms", () -> 5);
+        registry.add("app.tms.calls-per-minute", () -> 10_000);
+        registry.add("app.tms.retry-every-ms", () -> 3_600_000);
+        registry.add("app.eval-enabled", () -> true);
+        registry.add("app.secret", () -> "test-secret-that-is-long-enough-000");
+    }
+
+    @AfterAll
+    static void stop() throws IOException {
+        TMS.close();
+    }
+
+    @Autowired TestRestTemplate http;
+    @Autowired JdbcClient db;
+    @Autowired DecisionService decisions;
+
+    @BeforeEach
+    void clean() {
+        TMS.reset();
+        db.sql("TRUNCATE conversations, messages, decisions, events").update();
+    }
+
+    String start(String awb) {
+        JsonNode body = http.postForObject("/api/eval/conversations",
+                Map.of("awb", awb, "tms_api_key", FakeTms.KEY), JsonNode.class);
+        assertThat(body.get("messages").get(0).get("text").asText()).contains("deliver");
+        return body.get("conversation_id").asText();
+    }
+
+    String say(String id, String text) {
+        JsonNode body = http.postForObject("/api/eval/conversations/" + id + "/messages",
+                Map.of("text", text), JsonNode.class);
+        return body.get("messages").get(0).get("text").asText();
+    }
+
+    String decisionStatus() {
+        return db.sql("SELECT status FROM decisions").query(String.class).single();
+    }
+
+    @Test
+    void booksExactlyOnceAndALaterYesDoesNotWriteAgain() {
+        String id = start("AWB1");
+
+        assertThat(say(id, "Please deliver tomorrow evening")).contains("booked", "25 Dec", "evening");
+        assertThat(say(id, "Yes, correct")).contains("already booked");
+
+        assertThat(TMS.timeline).hasSize(1).first().asString().startsWith("2026-12-25 evening");
+        assertThat(decisionStatus()).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    void lostResponseIsRetriedWithTheSameKeyAndBooksOnce() {
+        String id = start("AWB1");
+        TMS.fail(FakeTms.Fault.DROP_AFTER_COMMIT, 1);
+
+        assertThat(say(id, "tomorrow morning")).contains("booked");
+
+        assertThat(TMS.timeline).hasSize(1);
+        assertThat(TMS.idempotencyKeys).hasSizeGreaterThan(1).containsOnly(TMS.idempotencyKeys.get(0));
+    }
+
+    @Test
+    void serverErrorsAndRateLimitsAreRetried() {
+        String id = start("AWB1");
+        TMS.fail(FakeTms.Fault.ERROR_BEFORE_COMMIT, 2);
+        assertThat(say(id, "tomorrow morning")).contains("booked");
+
+        TMS.fail(FakeTms.Fault.RATE_LIMIT, 1);
+        assertThat(say(id, "No, evening")).contains("booked", "evening");
+
+        assertThat(TMS.timeline).hasSize(2);
+    }
+
+    @Test
+    void neverSaysBookedWhenTheWriteCannotBeConfirmedAndRecoveryFinishesIt() {
+        String id = start("AWB1");
+        TMS.fail(FakeTms.Fault.ERROR_BEFORE_COMMIT, 100);
+
+        assertThat(say(id, "tomorrow morning")).contains("not confirmed");
+        assertThat(decisionStatus()).isEqualTo("UNKNOWN");
+        assertThat(TMS.timeline).isEmpty();
+
+        TMS.fail(FakeTms.Fault.NONE, 0);
+        decisions.retryUnfinished(); // the minute job; recover() also runs after a restart
+
+        assertThat(decisionStatus()).isEqualTo("SUCCEEDED");
+        assertThat(TMS.timeline).hasSize(1);
+    }
+
+    @Test
+    void sundayIsRefusedAndNothingIsWritten() {
+        String id = start("AWB1");
+
+        assertThat(say(id, "Come on Sunday morning")).contains("Sunday");
+
+        assertThat(TMS.timeline).isEmpty();
+    }
+
+    @Test
+    void unclearMessageAsksInsteadOfWriting() {
+        String id = start("AWB1");
+
+        say(id, "don't come tomorrow");
+        assertThat(say(id, "morning")).contains("Which day");
+        assertThat(say(id, "tomorrow")).contains("booked", "morning");
+
+        assertThat(TMS.timeline).hasSize(1);
+    }
+
+    @Test
+    void repeatingAChoiceAfterAnUnconfirmedWriteBooksItOnce() {
+        String id = start("AWB1");
+        TMS.fail(FakeTms.Fault.ERROR_BEFORE_COMMIT, 4);
+        assertThat(say(id, "tomorrow morning")).contains("not confirmed");
+
+        assertThat(say(id, "tomorrow morning")).contains("booked");
+
+        assertThat(TMS.timeline).hasSize(1);
+    }
+
+    @Test
+    void theSameSlotAskedInASecondChatIsNotBookedTwice() {
+        say(start("AWB1"), "tomorrow morning");
+
+        assertThat(say(start("AWB1"), "tomorrow morning")).contains("booked");
+
+        assertThat(TMS.timeline).hasSize(1);
+    }
+
+    @Test
+    void aRefusedDayIsNeverBookedFromAnEarlierMessage() {
+        String id = start("AWB1");
+        say(id, "tomorrow");
+        say(id, "not tomorrow");
+
+        assertThat(say(id, "morning")).contains("Which day");
+
+        assertThat(TMS.timeline).isEmpty();
+    }
+
+    @Test
+    void anOptedOutCustomerGetsNoRepliesAndNoWrites() {
+        TMS.optedOut = true;
+        JsonNode started = http.postForObject("/api/eval/conversations",
+                Map.of("awb", "AWB1", "tms_api_key", FakeTms.KEY), JsonNode.class);
+        String id = started.get("conversation_id").asText();
+
+        JsonNode reply = http.postForObject("/api/eval/conversations/" + id + "/messages",
+                Map.of("text", "tomorrow morning"), JsonNode.class);
+
+        assertThat(started.get("messages")).isEmpty();
+        assertThat(reply.get("messages")).isEmpty();
+        assertThat(TMS.timeline).isEmpty();
+    }
+
+    @Test
+    void wrongKeyAndUnknownConversationAreRejected() {
+        ResponseEntity<String> wrongKey = http.postForEntity("/api/eval/conversations",
+                Map.of("awb", "AWB1", "tms_api_key", "nope"), String.class);
+        ResponseEntity<String> missing = http.postForEntity(
+                "/api/eval/conversations/00000000-0000-0000-0000-000000000000/messages",
+                Map.of("text", "hi"), String.class);
+
+        assertThat(wrongKey.getStatusCode().value()).isEqualTo(401);
+        assertThat(missing.getStatusCode().value()).isEqualTo(404);
+        assertThat(db.sql("SELECT count(*) FROM conversations").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void theTmsKeyIsNotStoredInPlainText() {
+        start("AWB1");
+
+        String stored = db.sql("SELECT key_enc || key_hash FROM conversations").query(String.class).single();
+
+        assertThat(stored).doesNotContain(FakeTms.KEY);
+    }
+
+    @Test
+    void aHugeBodyIsRefusedBeforeItIsParsed() {
+        ResponseEntity<String> response = http.postForEntity("/api/eval/conversations",
+                Map.of("awb", "AWB1", "tms_api_key", "k".repeat(20_000)), String.class);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(413);
+    }
+}
