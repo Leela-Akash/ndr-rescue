@@ -67,5 +67,7 @@ The 23.7 s request: not reproduced, and that build had no timing logs. A local r
 
 On build `17f3e87`, one more round: 12/12 in 105 s, median 343 ms, slowest 2.4 s.
 
+On build `134138b`: 12/12 in 65 s, median 339 ms, slowest 53 s.
+
 The slow request in each round is the one that waits for the next TMS minute. Round 2 broke off with a connection
 reset on the testing PC; that request never reached the server log, so two fresh rounds were run.
