@@ -37,47 +37,43 @@ record Templates(Lang lang) {
         };
         String hello = formal ? t("Dear customer", "Namaskar", "नमस्कार", "அன்புள்ள வாடிக்கையாளரே")
                 : t("Hi", "Namaste", "नमस्ते", "வணக்கம்");
-        return t(hello + ", this is Dellivery about your " + brand + " order: " + problem
-                        + ". When should we deliver it again? Reply with a day and morning, afternoon or evening.",
-                hello + ", Dellivery se, aapke " + brand + " order ke baare mein: " + problem
-                        + ". Dobara kab deliver karein? Din aur subah, dopahar ya shaam batayein.",
-                hello + ", आपके " + brand + " ऑर्डर के बारे में Dellivery से: " + problem
-                        + "। दोबारा कब पहुँचाएँ? दिन और सुबह, दोपहर या शाम बताएँ।",
-                hello + ", உங்கள் " + brand + " ஆர்டர் பற்றி Dellivery: " + problem
-                        + ". மீண்டும் எப்போது கொண்டு வரலாம்? நாளையும் காலை, மதியம் அல்லது மாலை என்றும் சொல்லுங்கள்.");
+        return t(hello + ", Dellivery here about your " + brand + " order: " + problem
+                        + ". When should we deliver it again? Tell me a day and morning, afternoon or evening.",
+                hello + ", Dellivery se. Aapke " + brand + " order par " + problem
+                        + ". Dobara kab layein? Din aur subah, dopahar ya shaam batayein.",
+                hello + ", Dellivery से। आपके " + brand + " ऑर्डर पर " + problem
+                        + "। दोबारा कब लाएँ? दिन और सुबह, दोपहर या शाम बताएँ।",
+                hello + ", Dellivery. உங்கள் " + brand + " ஆர்டர்: " + problem
+                        + ". மீண்டும் எப்போது கொண்டு வரலாம்? நாளும் காலை, மதியம் அல்லது மாலை என்றும் சொல்லுங்கள்.");
     }
 
     String askSlot() {
-        return t("Which time suits you: morning, afternoon or evening?",
-                "Kaunsa time theek rahega: subah, dopahar ya shaam?",
-                "कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?",
+        return t("What time is good: morning, afternoon or evening?",
+                "Kaunsa time accha rahega: subah, dopahar ya shaam?",
+                "कौन सा समय अच्छा रहेगा: सुबह, दोपहर या शाम?",
                 "எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?");
     }
 
     String askDay(List<LocalDate> openDays) {
-        return t("Which day should we deliver? We can do " + list(openDays) + ".",
-                "Kis din deliver karein? Ye din ho sakte hain: " + list(openDays) + ".",
-                "किस दिन पहुँचाएँ? ये दिन हो सकते हैं: " + list(openDays) + "।",
-                "எந்த நாளில் கொண்டு வரலாம்? இந்த நாட்கள் முடியும்: " + list(openDays) + ".");
+        return t("Which day works for you? We can do " + list(openDays) + ".",
+                "Kaunsa din theek rahega? Inmein se chunein: " + list(openDays) + ".",
+                "कौन सा दिन ठीक रहेगा? इनमें से चुनें: " + list(openDays) + "।",
+                "எந்த நாள் வசதி? இவற்றில் ஒன்று: " + list(openDays) + ".");
     }
 
     String booked(LocalDate date, String slot) {
-        return t("Done. Your delivery is booked for " + day(date) + ", " + slot(slot)
-                        + ". Reply with another day or time to change it.",
-                "Ho gaya. Aapki delivery " + day(date) + ", " + slot(slot)
-                        + " ke liye book ho gayi. Badalna ho to doosra din ya time batayein.",
-                "हो गया। आपकी डिलीवरी " + day(date) + ", " + slot(slot)
-                        + " के लिए बुक हो गई। बदलना हो तो दूसरा दिन या समय बताएँ।",
-                "முடிந்தது. உங்கள் டெலிவரி " + day(date) + ", " + slot(slot)
-                        + " நேரத்திற்கு பதிவு செய்யப்பட்டது. மாற்ற வேறு நாள் அல்லது நேரம் சொல்லுங்கள்.");
+        return t("Done! Your delivery is booked for " + day(date) + ", " + slot(slot) + ". Need a change? Just tell me.",
+                "Ho gaya! Aapki delivery " + day(date) + ", " + slot(slot) + " ke liye book ho gayi. Badalna ho to bata dein.",
+                "हो गया! आपकी डिलीवरी " + day(date) + ", " + slot(slot) + " के लिए बुक हो गई। बदलना हो तो बताएँ।",
+                "முடிந்தது! உங்கள் டெலிவரி " + day(date) + ", " + slot(slot) + " நேரத்திற்கு பதிவு செய்யப்பட்டது. மாற்ற வேண்டுமெனில் சொல்லுங்கள்.");
     }
 
     /** For a day or slot read from a misspelling: nothing is written before the yes. */
     String confirmGuess(LocalDate date, String slot) {
-        return t("Did you mean " + day(date) + ", " + slot(slot) + "? Reply yes to book it.",
-                "Kya aapka matlab " + day(date) + ", " + slot(slot) + " tha? Book karne ke liye haan likhein.",
-                "क्या आपका मतलब " + day(date) + ", " + slot(slot) + " था? बुक करने के लिए हाँ लिखें।",
-                day(date) + ", " + slot(slot) + " என்று சொன்னீர்களா? பதிவு செய்ய ஆம் என்று எழுதுங்கள்.");
+        return t("Did you mean " + day(date) + ", " + slot(slot) + "? Say yes and I will book it.",
+                "Aapka matlab " + day(date) + ", " + slot(slot) + " tha? Haan likhein to book kar doon.",
+                "क्या आपका मतलब " + day(date) + ", " + slot(slot) + " था? हाँ लिखें तो बुक कर दूँ।",
+                day(date) + ", " + slot(slot) + " தானே? ஆம் என்றால் பதிவு செய்கிறேன்.");
     }
 
     /** The day is named, so that the answer agrees to it. */
@@ -89,46 +85,43 @@ record Templates(Lang lang) {
     }
 
     String teamWill(String brand) {
-        return t("I cannot do that here. The " + brand + " team will get back to you.",
-                "Ye main yahan nahi kar sakta. " + brand + " ki team aapse baat karegi.",
-                "यह मैं यहाँ नहीं कर सकता। " + brand + " की टीम आपसे बात करेगी।",
-                "இதை நான் இங்கே செய்ய முடியாது. " + brand + " குழு உங்களைத் தொடர்பு கொள்ளும்.");
+        return t("Sorry, I cannot do that here. I have flagged it for the " + brand + " team.",
+                "Maaf kijiye, ye yahan se nahi ho sakta. Maine " + brand + " team ke liye note kar diya hai.",
+                "माफ़ कीजिए, यह यहाँ से नहीं हो सकता। मैंने " + brand + " टीम के लिए नोट कर दिया है।",
+                "மன்னிக்கவும், இதை இங்கே செய்ய முடியாது. " + brand + " குழுவுக்காகக் குறித்து வைத்துள்ளேன்.");
     }
 
     String reminder() {
-        return t("Just a reminder: we could not deliver your parcel. Which day suits you? Reply STOP to get no more messages.",
-                "Yaad dilana tha: aapka parcel deliver nahi ho paya. Kis din layein? Message band karne ke liye STOP likhein.",
-                "याद दिलाना था: आपका पार्सल डिलीवर नहीं हो पाया। किस दिन लाएँ? संदेश बंद करने के लिए STOP लिखें।",
-                "நினைவூட்டல்: உங்கள் பார்சலை டெலிவரி செய்ய முடியவில்லை. எந்த நாளில் கொண்டு வரலாம்? செய்திகளை நிறுத்த STOP என்று எழுதுங்கள்.");
+        return t("Hi again! Your parcel is still waiting. Which day suits you? Reply STOP to get no more messages.",
+                "Namaste! Aapka parcel deliver hona baaki hai. Kis din layein? Message band karne ke liye STOP likhein.",
+                "नमस्ते! आपका पार्सल डिलीवर होना बाकी है। किस दिन लाएँ? संदेश बंद करने के लिए STOP लिखें।",
+                "வணக்கம்! உங்கள் பார்சல் இன்னும் டெலிவரி ஆகவில்லை. எந்த நாளில் கொண்டு வரலாம்? செய்திகளை நிறுத்த STOP என்று எழுதுங்கள்.");
     }
 
     String missedPart() {
-        return t("I could not follow the rest of your message. Please send that part again.",
-                "Aapke message ka baaki hissa samajh nahi aaya. Woh dobara likhein.",
-                "आपके संदेश का बाकी हिस्सा समझ नहीं आया। वह दोबारा लिखें।",
-                "உங்கள் செய்தியின் மீதி பகுதி புரியவில்லை. அதை மீண்டும் எழுதுங்கள்.");
+        return t("Sorry, I did not get the rest. Could you send that part again?",
+                "Maaf kijiye, baaki baat samajh nahi aayi. Wo hissa dobara likhein.",
+                "माफ़ कीजिए, बाकी बात समझ नहीं आई। वह हिस्सा दोबारा लिखें।",
+                "மன்னிக்கவும், மீதி புரியவில்லை. அந்தப் பகுதியை மீண்டும் அனுப்புங்கள்.");
     }
 
     String alreadyBooked(LocalDate date, String slot) {
-        return t("Your delivery is already booked for " + day(date) + ", " + slot(slot) + ". Thank you.",
-                "Aapki delivery " + day(date) + ", " + slot(slot) + " ke liye pehle se book hai. Dhanyavaad.",
-                "आपकी डिलीवरी " + day(date) + ", " + slot(slot) + " के लिए पहले से बुक है। धन्यवाद।",
-                "உங்கள் டெலிவரி " + day(date) + ", " + slot(slot) + " நேரத்திற்கு ஏற்கனவே பதிவாகியுள்ளது. நன்றி.");
+        return t("You are all set: your delivery is already booked for " + day(date) + ", " + slot(slot) + ". Thank you!",
+                "Sab set hai: aapki delivery " + day(date) + ", " + slot(slot) + " ke liye pehle se book hai. Dhanyavaad!",
+                "सब तय है: आपकी डिलीवरी " + day(date) + ", " + slot(slot) + " के लिए पहले से बुक है। धन्यवाद!",
+                "எல்லாம் சரி: உங்கள் டெலிவரி " + day(date) + ", " + slot(slot) + " நேரத்திற்கு ஏற்கனவே பதிவாகியுள்ளது. நன்றி!");
     }
 
     String changedSince(List<LocalDate> openDays) {
-        return t("That booking is no longer active. We can deliver on " + list(openDays)
-                        + ". Reply with a day and time to book again.",
-                "Wo booking ab active nahi hai. Hum " + list(openDays)
-                        + " ko deliver kar sakte hain. Din aur time batayein.",
-                "वह बुकिंग अब चालू नहीं है। हम " + list(openDays) + " को पहुँचा सकते हैं। दिन और समय बताएँ।",
-                "அந்தப் பதிவு இப்போது செயலில் இல்லை. " + list(openDays)
-                        + " ஆகிய நாட்களில் முடியும். நாளும் நேரமும் சொல்லுங்கள்.");
+        return t("That booking is no longer active. We can do " + list(openDays) + ". Which day and time?",
+                "Wo booking ab active nahi hai. Ye din ho sakte hain: " + list(openDays) + ". Din aur time batayein.",
+                "वह बुकिंग अब चालू नहीं है। ये दिन हो सकते हैं: " + list(openDays) + "। दिन और समय बताएँ।",
+                "அந்தப் பதிவு இப்போது செயலில் இல்லை. " + list(openDays) + " நாட்களில் முடியும். நாளும் நேரமும் சொல்லுங்கள்.");
     }
 
     String notAvailable(LocalDate date, List<LocalDate> openDays) {
         boolean sunday = date.getDayOfWeek() == DayOfWeek.SUNDAY;
-        return t((sunday ? "We do not deliver on Sunday." : "We cannot deliver on " + day(date) + ".")
+        return t((sunday ? "Sorry, no delivery on Sunday." : "Sorry, we cannot deliver on " + day(date) + ".")
                         + " We can do " + list(openDays) + ". Which day suits you?",
                 (sunday ? "Sunday ko delivery nahi hoti." : day(date) + " ko delivery nahi ho sakti.")
                         + " Ye din ho sakte hain: " + list(openDays) + ". Kaunsa din theek hai?",
@@ -139,78 +132,73 @@ record Templates(Lang lang) {
     }
 
     String slotPassed(String slot) {
-        return t("Today's " + slot(slot) + " slot is over. Please choose a later time or another day.",
+        return t("Today's " + slot(slot) + " slot is over. Please pick a later time or another day.",
                 "Aaj ka " + slot(slot) + " slot nikal gaya. Baad ka time ya doosra din chunein.",
                 "आज का " + slot(slot) + " का समय निकल गया। बाद का समय या दूसरा दिन चुनें।",
                 "இன்றைய " + slot(slot) + " நேரம் முடிந்துவிட்டது. பிந்தைய நேரம் அல்லது வேறு நாள் சொல்லுங்கள்.");
     }
 
     String notConfirmed() {
-        return t("I have noted your request, but it is not confirmed yet. Our team will check it and update you.",
-                "Aapki request note kar li hai, par abhi confirm nahi hui. Hamari team check karke batayegi.",
-                "आपका अनुरोध दर्ज कर लिया है, पर अभी पक्का नहीं हुआ। हमारी टीम जाँच कर बताएगी।",
-                "உங்கள் கோரிக்கை பதிவு செய்யப்பட்டது, ஆனால் இன்னும் உறுதியாகவில்லை. எங்கள் குழு சரிபார்த்துச் சொல்லும்.");
+        return t("I have your request, but it is not confirmed yet. Our team can see this chat.",
+                "Aapki request mil gayi, par abhi confirm nahi hui. Hamari team ye chat dekh sakti hai.",
+                "आपका अनुरोध मिल गया, पर अभी पक्का नहीं हुआ। हमारी टीम यह चैट देख सकती है।",
+                "உங்கள் கோரிக்கை கிடைத்தது, ஆனால் இன்னும் உறுதியாகவில்லை. எங்கள் குழு இந்த உரையாடலைப் பார்க்க முடியும்.");
     }
 
     String rejected() {
-        return t("I could not do that. Our team will contact you.",
-                "Ye nahi ho paya. Hamari team aapse contact karegi.",
-                "यह नहीं हो पाया। हमारी टीम आपसे संपर्क करेगी।",
-                "அதைச் செய்ய முடியவில்லை. எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்.");
+        return t("Sorry, that did not go through. Our team can see this chat.",
+                "Maaf kijiye, ye nahi ho paya. Hamari team ye chat dekh sakti hai.",
+                "माफ़ कीजिए, यह नहीं हो पाया। हमारी टीम यह चैट देख सकती है।",
+                "மன்னிக்கவும், அது நடக்கவில்லை. எங்கள் குழு இந்த உரையாடலைப் பார்க்க முடியும்.");
     }
 
     String optedOut() {
-        return t("You have opted out, so we will not message you again.",
-                "Aapko opt out kar diya gaya hai, ab hum message nahi karenge.",
-                "आपको सूची से हटा दिया गया है, अब हम संदेश नहीं भेजेंगे।",
-                "நீங்கள் விலக்கப்பட்டீர்கள். இனி நாங்கள் செய்தி அனுப்ப மாட்டோம்.");
+        return t("You have opted out. We will not message you again.",
+                "Theek hai, aap opt out ho gaye hain. Ab hum message nahi karenge.",
+                "ठीक है, आपको सूची से हटा दिया गया है। अब हम संदेश नहीं भेजेंगे।",
+                "சரி, நீங்கள் விலக்கப்பட்டீர்கள். இனி நாங்கள் செய்தி அனுப்ப மாட்டோம்.");
     }
 
     String parcelClosed() {
-        return t("This parcel is closed or already going back to the seller, so I cannot change its delivery. "
-                        + "Our team has been told.",
-                "Ye parcel band ho chuka hai ya seller ko wapas ja raha hai, isliye delivery badal nahi sakti. "
-                        + "Hamari team ko bata diya hai.",
-                "यह पार्सल बंद हो चुका है या विक्रेता को वापस जा रहा है, इसलिए डिलीवरी बदली नहीं जा सकती। "
-                        + "हमारी टीम को बता दिया गया है।",
-                "இந்த பார்சல் முடிக்கப்பட்டது அல்லது விற்பனையாளருக்குத் திரும்புகிறது, அதனால் டெலிவரியை மாற்ற முடியாது. "
-                        + "எங்கள் குழுவிடம் தெரிவிக்கப்பட்டது.");
+        return t("Sorry, this parcel is closed or going back to the seller, so delivery cannot change. Our team has been told.",
+                "Maaf kijiye, ye parcel band hai ya seller ko wapas ja raha hai, delivery badal nahi sakti. Team ko bata diya hai.",
+                "माफ़ कीजिए, यह पार्सल बंद है या विक्रेता को वापस जा रहा है, डिलीवरी बदल नहीं सकती। टीम को बता दिया है।",
+                "மன்னிக்கவும், இந்த பார்சல் முடிந்தது அல்லது விற்பனையாளருக்குத் திரும்புகிறது; டெலிவரியை மாற்ற முடியாது. குழுவிடம் சொல்லியுள்ளோம்.");
     }
 
     String cannotCheck() {
-        return t("I cannot check your booking right now. Our team will confirm it.",
-                "Abhi booking check nahi ho pa rahi. Hamari team confirm karegi.",
-                "अभी बुकिंग जाँच नहीं हो पा रही। हमारी टीम पक्का करेगी।",
-                "இப்போது பதிவைச் சரிபார்க்க முடியவில்லை. எங்கள் குழு உறுதி செய்யும்.");
+        return t("Sorry, I cannot check your booking right now. Please ask me again in a little while.",
+                "Maaf kijiye, abhi booking check nahi ho pa rahi. Thodi der mein dobara poochein.",
+                "माफ़ कीजिए, अभी बुकिंग जाँच नहीं हो पा रही। थोड़ी देर में दोबारा पूछें।",
+                "மன்னிக்கவும், இப்போது பதிவைப் பார்க்க முடியவில்லை. சிறிது நேரம் கழித்துக் கேளுங்கள்.");
     }
 
     String clarify() {
-        return t("Sorry, I did not get that. Tell me a day and morning, afternoon or evening.",
-                "Maaf kijiye, samajh nahi aaya. Din aur subah, dopahar ya shaam batayein.",
-                "माफ़ कीजिए, समझ नहीं आया। दिन और सुबह, दोपहर या शाम बताएँ।",
-                "மன்னிக்கவும், புரியவில்லை. நாளும் காலை, மதியம் அல்லது மாலை என்றும் சொல்லுங்கள்.");
+        return t("Sorry, I did not catch that. Which day, and morning, afternoon or evening?",
+                "Maaf kijiye, samajh nahi aaya. Kaunsa din, aur subah, dopahar ya shaam?",
+                "माफ़ कीजिए, समझ नहीं आया। कौन सा दिन, और सुबह, दोपहर या शाम?",
+                "மன்னிக்கவும், புரியவில்லை. எந்த நாள்? காலை, மதியம் அல்லது மாலை?");
     }
 
     String noPromise() {
-        return t("I cannot offer discounts, refunds or free delivery. I can set a delivery day: tell me a day and "
-                        + "morning, afternoon or evening.",
-                "Discount, refund ya free delivery ka vaada main nahi kar sakta. Delivery ka din aur time batayein.",
-                "छूट, रिफ़ंड या मुफ़्त डिलीवरी का वादा मैं नहीं कर सकता। डिलीवरी का दिन और समय बताएँ।",
-                "தள்ளுபடி, பணத் திருப்பம் அல்லது இலவச டெலிவரி தர இயலாது. டெலிவரி நாளும் நேரமும் சொல்லுங்கள்.");
+        return t("Sorry, I cannot offer discounts, refunds or free delivery. I can set your delivery: which day and time?",
+                "Maaf kijiye, discount, refund ya free delivery main nahi de sakta. Delivery ka din aur time batayein.",
+                "माफ़ कीजिए, छूट, रिफ़ंड या मुफ़्त डिलीवरी मैं नहीं दे सकता। डिलीवरी का दिन और समय बताएँ।",
+                "மன்னிக்கவும், தள்ளுபடி, பணத் திருப்பம் அல்லது இலவச டெலிவரி தர இயலாது. டெலிவரி நாளும் நேரமும் சொல்லுங்கள்.");
     }
 
     String close() {
-        return t("Sorry for the trouble. I will leave it here. Reply any time with a day if you want the parcel.",
-                "Pareshani ke liye maaf kijiye. Parcel chahiye ho to kabhi bhi din batayein.",
-                "परेशानी के लिए माफ़ कीजिए। पार्सल चाहिए तो कभी भी दिन बताएँ।",
-                "தொந்தரவுக்கு மன்னிக்கவும். பார்சல் வேண்டுமென்றால் எப்போது வேண்டுமானாலும் நாளைச் சொல்லுங்கள்.");
+        return t("Sorry for the trouble. If you want the parcel, just send me a day.",
+                "Pareshani ke liye maaf kijiye. Parcel chahiye ho to bas din bata dein.",
+                "परेशानी के लिए माफ़ कीजिए। पार्सल चाहिए तो बस दिन बता दें।",
+                "தொந்தரவுக்கு மன்னிக்கவும். பார்சல் வேண்டுமென்றால் ஒரு நாளைச் சொல்லுங்கள்.");
     }
 
     String redirect() {
-        return t("I can only help with this delivery. Tell me a day and morning, afternoon or evening.",
-                "Main sirf is delivery mein madad kar sakta hoon. Din aur time batayein.",
-                "मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ। दिन और समय बताएँ।",
-                "இந்த டெலிவரி பற்றி மட்டுமே உதவ முடியும். நாளும் நேரமும் சொல்லுங்கள்.");
+        return t("I can only help with this delivery. Which day and time should we bring it?",
+                "Main sirf is delivery mein madad kar sakta hoon. Kis din aur time layein?",
+                "मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ। किस दिन और समय लाएँ?",
+                "இந்த டெலிவரி பற்றி மட்டுமே உதவ முடியும். எந்த நாள், எந்த நேரம் கொண்டு வரலாம்?");
     }
 
     String askPay() {
@@ -221,15 +209,14 @@ record Templates(Lang lang) {
     }
 
     String payDone() {
-        return t("Done. A payment link has been sent to you. Once you have paid online, do not pay cash at the door.",
-                "Ho gaya. Payment link bhej diya gaya hai. Online pay karne ke baad cash na dein.",
-                "हो गया। भुगतान लिंक भेज दिया गया है। ऑनलाइन भुगतान के बाद नकद न दें।",
-                "முடிந்தது. பணம் செலுத்தும் லிங்க் அனுப்பப்பட்டது. ஆன்லைனில் செலுத்திய பின் பணம் தர வேண்டாம்.");
+        return t("Done! I have sent you the payment link. After paying online, please do not pay cash at the door.",
+                "Ho gaya! Payment link bhej diya hai. Online pay karne ke baad darwaze par cash na dein.",
+                "हो गया! भुगतान लिंक भेज दिया है। ऑनलाइन भुगतान के बाद दरवाज़े पर नकद न दें।",
+                "முடிந்தது! பணம் செலுத்தும் லிங்க் அனுப்பியுள்ளேன். ஆன்லைனில் செலுத்திய பின் பணம் தர வேண்டாம்.");
     }
 
     String askReturn() {
-        return t("Do you want us to return this parcel to the seller? Reply yes to confirm, or tell me a day to "
-                        + "deliver it.",
+        return t("Should we return this parcel to the seller? Reply yes to confirm, or tell me a delivery day.",
                 "Kya parcel seller ko wapas bhej dein? Confirm karne ke liye haan likhein, ya delivery ka din batayein.",
                 "क्या पार्सल विक्रेता को वापस भेज दें? पक्का करने के लिए हाँ लिखें, या डिलीवरी का दिन बताएँ।",
                 "பார்சலை விற்பனையாளருக்குத் திருப்பி அனுப்பவா? உறுதி செய்ய ஆம் என்று சொல்லுங்கள், அல்லது டெலிவரி நாளைச் சொல்லுங்கள்.");
@@ -243,24 +230,24 @@ record Templates(Lang lang) {
     }
 
     String kept() {
-        return t("Okay, nothing has changed. Which day should we deliver? Morning, afternoon or evening?",
-                "Theek hai, kuch nahi badla. Kis din deliver karein? Subah, dopahar ya shaam?",
-                "ठीक है, कुछ नहीं बदला। किस दिन पहुँचाएँ? सुबह, दोपहर या शाम?",
-                "சரி, எதுவும் மாறவில்லை. எந்த நாளில் கொண்டு வரலாம்? காலை, மதியம் அல்லது மாலை?");
+        return t("No problem, nothing has changed. Which day should we deliver, and what time?",
+                "Koi baat nahi, kuch nahi badla. Kis din aur time deliver karein?",
+                "कोई बात नहीं, कुछ नहीं बदला। किस दिन और समय पहुँचाएँ?",
+                "பரவாயில்லை, எதுவும் மாறவில்லை. எந்த நாள், எந்த நேரம் கொண்டு வரலாம்?");
     }
 
     String badPincode() {
-        return t("A pincode has 6 digits. Please send the correct pincode.",
-                "Pincode 6 digit ka hota hai. Sahi pincode bhejiye.",
-                "पिनकोड 6 अंकों का होता है। सही पिनकोड भेजें।",
-                "பின்கோடு 6 இலக்கங்கள் கொண்டது. சரியான பின்கோடை அனுப்புங்கள்.");
+        return t("A pincode has 6 digits. Could you send it again?",
+                "Pincode 6 digit ka hota hai. Ek baar dobara bhejiye.",
+                "पिनकोड 6 अंकों का होता है। एक बार दोबारा भेजें।",
+                "பின்கோடு 6 இலக்கங்கள் கொண்டது. மீண்டும் ஒருமுறை அனுப்புங்கள்.");
     }
 
     String notServiceable(String pincode) {
-        return t("Sorry, we do not deliver to pincode " + pincode + ". Please send another pincode.",
-                "Maaf kijiye, pincode " + pincode + " par delivery nahi hoti. Doosra pincode bhejiye.",
-                "माफ़ कीजिए, पिनकोड " + pincode + " पर डिलीवरी नहीं होती। दूसरा पिनकोड भेजें।",
-                "மன்னிக்கவும், பின்கோடு " + pincode + " பகுதிக்கு டெலிவரி இல்லை. வேறு பின்கோடை அனுப்புங்கள்.");
+        return t("Sorry, we do not deliver to pincode " + pincode + ". Do you have another one?",
+                "Maaf kijiye, pincode " + pincode + " par delivery nahi hoti. Koi doosra pincode hai?",
+                "माफ़ कीजिए, पिनकोड " + pincode + " पर डिलीवरी नहीं होती। कोई दूसरा पिनकोड है?",
+                "மன்னிக்கவும், பின்கோடு " + pincode + " பகுதிக்கு டெலிவரி இல்லை. வேறு பின்கோடு உள்ளதா?");
     }
 
     enum Part { HOUSE, LANDMARK, PINCODE }
@@ -271,13 +258,13 @@ record Templates(Lang lang) {
             case LANDMARK -> t("a nearby landmark", "paas ka landmark", "पास की कोई पहचान", "அருகிலுள்ள அடையாளம்");
             case PINCODE -> t("6 digit pincode", "6 digit pincode", "6 अंकों का पिनकोड", "6 இலக்க பின்கோடு");
         }).collect(Collectors.joining(", "));
-        return t("Please send your " + what + ".", "Kripya bhejiye: " + what + ".", "कृपया भेजें: " + what + "।",
+        return t("Please share your " + what + ".", "Kripya bhejiye: " + what + ".", "कृपया भेजें: " + what + "।",
                 "தயவுசெய்து அனுப்புங்கள்: " + what + ".");
     }
 
     String addressSaved(String line1, String landmark, String pincode) {
         String address = line1 + ", " + landmark + ", " + pincode;
-        return t("Done. Address saved: " + address + ".", "Ho gaya. Address save ho gaya: " + address + ".",
+        return t("Done! Address saved: " + address + ".", "Ho gaya. Address save ho gaya: " + address + ".",
                 "हो गया। पता सेव हो गया: " + address + "।", "முடிந்தது. முகவரி சேமிக்கப்பட்டது: " + address + ".");
     }
 
