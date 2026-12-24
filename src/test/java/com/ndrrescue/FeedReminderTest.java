@@ -1,10 +1,12 @@
 package com.ndrrescue;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ndrrescue.chat.ConversationService;
 import com.ndrrescue.chat.Reminders;
 import com.ndrrescue.feed.FeedPoller;
+import com.ndrrescue.tms.TmsException;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
@@ -96,6 +98,22 @@ class FeedReminderTest {
         TMS.ndrPages = List.of(
                 "{\"data\":[{\"awb\":\"AWB1\",\"attempted_at\":\"" + fresh + "\"}],\"total\":51}",
                 "{\"data\":[],\"total\":51}");
+        feed.poll();
+
+        assertThat(count("SELECT count(*) FROM conversations WHERE source = 'FEED'")).isEqualTo(1);
+    }
+
+    @Test
+    void aFailedReadOfTheNewPageDoesNotDropTheOldOne() {
+        TMS.ndrPages = List.of("{\"data\":[],\"total\":49}");
+        feed.poll();
+
+        String fresh = Instant.now().minus(Duration.ofMinutes(5)).toString();
+        String grown = "{\"data\":[{\"awb\":\"AWB1\",\"attempted_at\":\"" + fresh + "\"}],\"total\":51}";
+        TMS.ndrPages = List.of(grown); // page 2 cannot be read
+        assertThatThrownBy(feed::poll).isInstanceOf(TmsException.class);
+
+        TMS.ndrPages = List.of(grown, "{\"data\":[],\"total\":51}");
         feed.poll();
 
         assertThat(count("SELECT count(*) FROM conversations WHERE source = 'FEED'")).isEqualTo(1);

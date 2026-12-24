@@ -7,9 +7,7 @@ import com.ndrrescue.write.KeyVault;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,29 +75,37 @@ public class FeedPoller {
         Instant now = Instant.now();
         Instant deadline = now.plus(Duration.ofSeconds(25));
         // Usually one call: the page read last time, which also says whether there are more pages now.
-        JsonNode page = tms.ndrPage(apiKey, lastPage, PER_PAGE, deadline);
-        List<JsonNode> found = new ArrayList<>();
-        page.path("data").forEach(found::add);
+        int number = lastPage;
+        JsonNode page = tms.ndrPage(apiKey, number, PER_PAGE, deadline);
         int newest = Math.max(1, (page.path("total").asInt() + PER_PAGE - 1) / PER_PAGE);
-        if (newest != lastPage) {
-            // Keep the page just read: it may have gained entries before the list grew past it.
-            lastPage = newest;
-            tms.ndrPage(apiKey, lastPage, PER_PAGE, deadline).path("data").forEach(found::add);
-        }
         int started = 0;
-        for (JsonNode ndr : found) {
-            String awb = ndr.path("awb").asText();
-            Instant attempted = time(ndr.path("attempted_at").asText());
-            if (attempted == null || attempted.isBefore(now.minus(FRESH)) || attempted.isAfter(now.minus(settle))
-                    || seen.contains(awb) || started >= MAX_PER_ROUND) {
-                continue;
+        int unfinished = 0; // the first page that still has someone to contact
+        while (true) {
+            for (JsonNode ndr : page.path("data")) {
+                String awb = ndr.path("awb").asText();
+                Instant attempted = time(ndr.path("attempted_at").asText());
+                if (attempted == null || attempted.isBefore(now.minus(FRESH)) || seen.contains(awb)) {
+                    continue;
+                }
+                if (attempted.isAfter(now.minus(settle)) || started >= MAX_PER_ROUND) {
+                    unfinished = unfinished == 0 ? number : unfinished;
+                    continue;
+                }
+                if (!known(awb)) {
+                    conversations.start(apiKey, awb, "FEED");
+                    started++;
+                }
+                seen.add(awb);
             }
-            if (!known(awb)) {
-                conversations.start(apiKey, awb, "FEED");
-                started++;
+            if (number >= newest) {
+                break;
             }
-            seen.add(awb);
+            // The list grew. After a long gap only the last pages can still hold fresh failures.
+            number = Math.max(number + 1, newest - 1);
+            page = tms.ndrPage(apiKey, number, PER_PAGE, deadline);
         }
+        // Moved on only now, so a failed read or a full round is picked up again next time.
+        lastPage = unfinished == 0 ? newest : unfinished;
         while (seen.size() > 1_000) {
             seen.remove(seen.iterator().next());
         }
