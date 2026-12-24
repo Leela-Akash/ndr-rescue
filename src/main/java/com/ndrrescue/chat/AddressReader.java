@@ -39,10 +39,12 @@ final class AddressReader {
     private static final Pattern COMPLAINT = Pattern.compile(
             "wrong|missing|galat|गलत|தவறு|change|update|not correct|sorry|moved", CI);
     private static final List<Pattern> LANDMARKS = List.of(
-            Pattern.compile("\\b(?:landmark(?: is)?:?|near(?: to)?|opposite|opp\\.?|behind|beside|next to)\\s+([^,.;।\\n]+)", CI),
-            Pattern.compile("([^,.;।\\n]+?)\\s+(?:ke paas|ke pass|ke samne|ke saamne|ke peeche|ke piche|ke bagal(?: mein| me)?"
-                    + "|के पास|के सामने|के पीछे|के बगल में|के नज़दीक|के करीब"
-                    + "|அருகில்|அருகே|எதிரில்|எதிரே|பக்கத்தில்|பின்னால்|பின்புறம்)", CI));
+            // "near" is dropped; "opposite" or "behind" is kept, or the courier looks on the wrong side.
+            Pattern.compile("\\b(?:land ?ma?rk(?: is)?:?|near(?: to)?)\\s+(?:near\\s+)?([^,.;।\\n]+)"
+                    + "|\\b((?:opposite|opp\\.?|behind|beside|next to)\\s+[^,.;।\\n]+)", CI),
+            Pattern.compile("([^,.;।\\n]+?)\\s+(?:ke paas|ke pass|के पास|के नज़दीक|के करीब|அருகில்|அருகே|பக்கத்தில்)"
+                    + "|([^,.;।\\n]+?\\s+(?:ke samne|ke saamne|ke peeche|ke piche|ke bagal(?: mein| me)?"
+                    + "|के सामने|के पीछे|के बगल में|எதிரில்|எதிரே|பின்னால்|பின்புறம்))", CI));
     private static final Pattern NOT_ADDRESS = Pattern.compile(
             "\\b(deliver|delivery|come|send|tomorrow|today|tmrw|morning|afternoon|evening|please|pay|kal|parso|aaj|subah|"
                     + "dopahar|shaam)\\b|कल|परसों|आज|सुबह|दोपहर|शाम|நாளை|இன்று|காலை|மதியம்|மாலை", CI);
@@ -65,7 +67,7 @@ final class AddressReader {
         for (Pattern pattern : LANDMARKS) {
             Matcher match = pattern.matcher(remaining);
             if (match.find()) {
-                landmark = tidy(match.group(1));
+                landmark = tidy(match.group(1) != null ? match.group(1) : match.group(2));
                 remaining = remaining.substring(0, match.start()) + "," + remaining.substring(match.end());
                 break;
             }

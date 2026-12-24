@@ -837,10 +837,10 @@ class EvalFlowTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "Door No 4, Rose Street, opposite bus stand, 600020 | Door No 4, Rose Street | bus stand",
-        "पता बदलिए: मकान नंबर 12, गांधी मार्ग, शिव मंदिर के पीछे, 411021 | मकान नंबर 12, गांधी मार्ग | शिव मंदिर",
-        "नया पता: प्लॉट 7, नेहरू नगर, पानी की टंकी के बगल में, 411021 | प्लॉट 7, नेहरू नगर | पानी की टंकी",
-        "முகவரியை மாத்துங்க: எண் 18, காமராஜ் தெரு, முருகன் கோவில் எதிரில், 600020 | எண் 18, காமராஜ் தெரு | முருகன் கோவில்",
+        "Door No 4, Rose Street, opposite bus stand, 600020 | Door No 4, Rose Street | opposite bus stand",
+        "पता बदलिए: मकान नंबर 12, गांधी मार्ग, शिव मंदिर के पीछे, 411021 | मकान नंबर 12, गांधी मार्ग | शिव मंदिर के पीछे",
+        "नया पता: प्लॉट 7, नेहरू नगर, पानी की टंकी के बगल में, 411021 | प्लॉट 7, नेहरू नगर | पानी की टंकी के बगल में",
+        "முகவரியை மாத்துங்க: எண் 18, காமராஜ் தெரு, முருகன் கோவில் எதிரில், 600020 | எண் 18, காமராஜ் தெரு | முருகன் கோவில் எதிரில்",
         "புது அட்ரஸ் வீட்டு எண் 3, பாரதி சாலை, தபால் நிலையம் பக்கத்தில், 600020 | வீட்டு எண் 3, பாரதி சாலை | தபால் நிலையம்"})
     void houseWordsAreKeptAndIndicLandmarksAreRead(String text, String line1, String landmark) {
         String reply = say(start("AWB1"), text);
@@ -1089,5 +1089,30 @@ class EvalFlowTest {
         say(id, "kal nahi");
 
         assertThat(say(id, text)).matches("(?is).*\\b(din|shaam|subah)\\b.*");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"dont txt me again pls", "stop txting me", "no more txts"})
+    void txtMeansTextForAStop(String text) {
+        String id = start("AWB1");
+
+        say(id, text);
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "new address Flat 302 Sai Residency, opposite City Hospital, 500081|opposite City Hospital",
+            "new address Flat 302 Sai Residency, behind the bus stand, 500081|behind the bus stand",
+            "new address Flat 302 Sai Residency, landmrk near SBI atm, 500081|SBI atm",
+            "नया पता: मकान नंबर 45, शिव मंदिर के सामने, 302017|शिव मंदिर के सामने"})
+    void theLandmarkKeepsWhichSideItIsOn(String text, String landmark) {
+        String id = start("AWB1");
+
+        say(id, text);
+
+        assertThat(TMS.state().path("address").path("landmark").asText()).isEqualTo(landmark);
+        assertThat(TMS.state().path("address").path("line1").asText()).doesNotContain("landm");
     }
 }

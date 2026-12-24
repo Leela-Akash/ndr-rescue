@@ -18,8 +18,8 @@ final class Rules {
     private static final List<Pattern> STOP = patterns(
             "^\\W*(please |pls )?(stop|unsubscribe)( (it|all|now|please|pls))*+\\W*$",
             "^\\W*stop\\s*[.!,\\n]",
-            "\\b(stop|quit) (messaging|texting|msging|calling|sending|spamming|contacting)\\b",
-            "\\b(don'?t|do not|never) (message|msg|text|contact|whatsapp) (me|again)\\b",
+            "\\b(stop|quit) (messaging|te?xting|msging|calling|sending|spamming|contacting)\\b",
+            "\\b(don'?t|do not|never) (message|msg|te?xt|contact|whatsapp) (me|again)\\b",
             "\\bunsubscribe\\b|\\bopt( me)? ?out\\b|\\bremove my number\\b",
             "\\bstop (these |the |your |all |sending )?(messages?|msgs?|calls?|texts?)\\b",
             "\\b(messages?|msgs?) band (karo|kar do|kardo)\\b|\\bband karo (ye )?(messages?|msgs?)\\b",
@@ -34,7 +34,7 @@ final class Rules {
      * message is not an instruction about the delivery ("don't call, just come").
      */
     private static final List<Pattern> NO_MESSAGES = patterns(
-            "(?<!bus )\\b(stop|quit)( (sending|me|us|these|this|the|your|all|any|more|of|on|with))*+ (messag\\w*|msg\\w*|sms|text(s|ing)?|whats ?app\\w*|contacting|pinging|disturbing)\\b",
+            "(?<!bus )\\b(stop|quit)( (sending|me|us|these|this|the|your|all|any|more|of|on|with))*+ (messag\\w*|msg\\w*|sms|te?xt(s|ing)?|whats ?app\\w*|contacting|pinging|disturbing)\\b",
             "^(please )?stop (this|that)\\W*$|^no (messages?|msgs?|sms)( please)?\\W*$|\\bno more (messages?|msgs?|sms)\\b",
             "\\b(stop|quit) (bothering|disturbing|spamming|harassing) me with (messages?|msgs?|sms|texts?|calls?)\\b",
             "\\b(remove|delete) my (phone |mobile )?number\\b|\\b(mera|mere) number\\b.{0,20}\\b(hata|hatao|delete|remove|nikal)",
@@ -44,10 +44,10 @@ final class Rules {
             "\\b(don'?t|do not|stop) send(ing)?( me)? anything (any ?more|again)\\b|\\b(ab|aage se) kuch( bhi)? (mat|na) bhej",
             "(अब|आगे से) कुछ( भी)? (मत|न|ना) भेज",
             "ஸ்டாப் பண்ணு|^\\W*बंद करो( ये| यह)?( सब)?\\W*$",
-            "\\b(don'?t|do not)( send( me)?)?( (call|phone|ring|msg|message|text|whats ?app) or)?( any( more)?| your| these)? (messag\\w*|msgs?|sms|text(s|ing)?|whats ?app|contact|ping|disturb)\\b( me| us| this| my| again| any ?more|$)",
-            "(^(please )?never|\\bnever(?=.{0,40}\\bagain\\b)) (send (me )?)?(messag\\w*|msg\\w*|sms|text|whats ?app|contact|ping)",
-            "\\bno more (messages?|msgs?|sms|texts?)\\b",
-            "\\b(don'?t|do not) (want|need)\\b.{0,15}\\b(messages?|msgs?|sms|texts?)\\b",
+            "\\b(don'?t|do not)( send( me)?)?( (call|phone|ring|msg|message|text|whats ?app) or)?( any( more)?| your| these)? (messag\\w*|msgs?|sms|te?xt(s|ing)?|whats ?app|contact|ping|disturb)\\b( me| us| this| my| again| any ?more|$)",
+            "(^(please )?never|\\bnever(?=.{0,40}\\bagain\\b)) (send (me )?)?(messag\\w*|msg\\w*|sms|te?xt|whats ?app|contact|ping)",
+            "\\bno more (messages?|msgs?|sms|te?xts?)\\b",
+            "\\b(don'?t|do not) (want|need)\\b.{0,15}\\b(messages?|msgs?|sms|te?xts?)\\b",
             "\\b(msg|message|messages|messege|sms|whatsapp)( (aur|ab|bhi|mujhe|aage|se|please|dobara|bilkul|kabhi))*+ (mat|nahi|nahin|na)( (aur|ab|bhi))? (karo|karna|kijiye|karein|karen|bhejo|bhejna|bhejiye|bhejein|chahiye)\\b",
             "\\b(mat|na) (karo|bhejo|karna|bhejna)\\b.{0,10}\\b(msg|message|messages|sms|whatsapp)\\b",
             "\\b(msg|message|messages|sms|messaging|whatsapp)\\b.{0,20}\\bband (karo|kar do|kardo|kijiye|karein)\\b",

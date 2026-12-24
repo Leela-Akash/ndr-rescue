@@ -1,0 +1,60 @@
+{"id":"E01","language":"en","kind":"plain","turns":["ok send it again tomorrow evening"],"writes":["reattempt"],"date":"2026-12-25","slot":"evening","line1":null,"landmark":null,"pincode":null}
+{"id":"E02","language":"en","kind":"plain","turns":["i will pay online, send me the link"],"writes":["payment-mode"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"E03","language":"en","kind":"negation","turns":["not tomorrow, deliver on saturday morning"],"writes":["reattempt"],"date":"2026-12-26","slot":"morning","line1":null,"landmark":null,"pincode":null}
+{"id":"E04","language":"en","kind":"negation","turns":["i dont want to return it, just asking what happens if nobody is home"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"E05","language":"en","kind":"question","turns":["can u come tomorrow evening or not?? just tell me if its possible first"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"E06","language":"en","kind":"question","turns":["how much cash do i need to keep ready"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"E07","language":"en","kind":"typo","turns":["pls delivr tmrw aftrnoon"],"writes":["reattempt"],"date":"2026-12-25","slot":"afternoon","line1":null,"landmark":null,"pincode":null}
+{"id":"E08","language":"en","kind":"typo","turns":["adress chnge: 14 Lake View Road, landmrk near SBI atm, pin 560034"],"writes":["address"],"date":null,"slot":null,"line1":"14 Lake View Road","landmark":"near SBI atm","pincode":"560034"}
+{"id":"E09","language":"en","kind":"two","turns":["send tmrw morning and i'll pay by upi, share link"],"writes":["reattempt","payment-mode"],"date":"2026-12-25","slot":"morning","line1":null,"landmark":null,"pincode":null}
+{"id":"E10","language":"en","kind":"two","turns":["new address is Flat 302 Sai Residency, opposite City Hospital, 500081. deliver saturday evening"],"writes":["address","reattempt"],"date":"2026-12-26","slot":"evening","line1":"Flat 302 Sai Residency","landmark":"opposite City Hospital","pincode":"500081"}
+{"id":"E11","language":"en","kind":"angry","turns":["worst service ever!! nobody even called me. useless"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"E12","language":"en","kind":"angry","turns":["i am fed up, i dont want this, return it","yes return it. final."],"writes":["rto"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"E13","language":"en","kind":"stop","turns":["stop messaging me"],"writes":["opt-out"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"E14","language":"en","kind":"stop","turns":["dont txt me again pls"],"writes":["opt-out"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"E15","language":"en","kind":"stop","turns":["deliver tomorrow evening and after that no more messages from u"],"writes":["reattempt","opt-out"],"date":"2026-12-25","slot":"evening","line1":null,"landmark":null,"pincode":null}
+{"id":"R01","language":"hinglish","kind":"plain","turns":["kal shaam ko bhej do"],"writes":["reattempt"],"date":"2026-12-25","slot":"evening","line1":null,"landmark":null,"pincode":null}
+{"id":"R02","language":"hinglish","kind":"plain","turns":["parso subah delivery kar dena"],"writes":["reattempt"],"date":"2026-12-26","slot":"morning","line1":null,"landmark":null,"pincode":null}
+{"id":"R03","language":"hinglish","kind":"negation","turns":["aaj nahi ho payega, kal dopahar mein aao"],"writes":["reattempt"],"date":"2026-12-25","slot":"afternoon","line1":null,"landmark":null,"pincode":null}
+{"id":"R04","language":"hinglish","kind":"negation","turns":["online payment nahi karunga, cash hi dunga"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"R05","language":"hinglish","kind":"question","turns":["sunday ko aa sakte ho kya?"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"R06","language":"hinglish","kind":"question","turns":["mera parcel abhi kaha hai bhai"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"R07","language":"hinglish","kind":"typo","turns":["kl sham ko bhj do plz"],"writes":["reattempt"],"date":"2026-12-25","slot":"evening","line1":null,"landmark":null,"pincode":null}
+{"id":"R08","language":"hinglish","kind":"typo","turns":["onlin pement karna h, link bhejo jldi"],"writes":["payment-mode"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"R09","language":"hinglish","kind":"two","turns":["address badlo: H No 45 Gandhi Nagar, Shiv Mandir ke paas, 302015. aur kal subah bhejna"],"writes":["address","reattempt"],"date":"2026-12-25","slot":"morning","line1":"H No 45 Gandhi Nagar","landmark":"Shiv Mandir ke paas","pincode":"302015"}
+{"id":"R10","language":"hinglish","kind":"two","turns":["parso shaam ko aana, aur paise online de dunga link bhej do"],"writes":["reattempt","payment-mode"],"date":"2026-12-26","slot":"evening","line1":null,"landmark":null,"pincode":null}
+{"id":"R11","language":"hinglish","kind":"angry","turns":["kya bakwas service hai, delivery boy aaya hi nahi aur failed likh diya"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"R12","language":"hinglish","kind":"angry","turns":["nahi chahiye ab, wapas le jao"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"R13","language":"hinglish","kind":"stop","turns":["mujhe message karna band karo"],"writes":["opt-out"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"R14","language":"hinglish","kind":"stop","turns":["bar bar msg mat bhejo yaar"],"writes":["opt-out"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"R15","language":"hinglish","kind":"stop","turns":["parcel wapas bhej do","haan pakka wapas karo, aur aage se msg mat karna"],"writes":["rto","opt-out"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"H01","language":"hi","kind":"plain","turns":["कल सुबह डिलीवरी कर दीजिए"],"writes":["reattempt"],"date":"2026-12-25","slot":"morning","line1":null,"landmark":null,"pincode":null}
+{"id":"H02","language":"hi","kind":"plain","turns":["मैं ऑनलाइन पेमेंट करूंगा, लिंक भेज दो"],"writes":["payment-mode"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"H03","language":"hi","kind":"negation","turns":["कल नहीं, परसों शाम को भेजना"],"writes":["reattempt"],"date":"2026-12-26","slot":"evening","line1":null,"landmark":null,"pincode":null}
+{"id":"H04","language":"hi","kind":"negation","turns":["मैंने मना नहीं किया था, और अभी टाइम भी नहीं बता सकता"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"H05","language":"hi","kind":"question","turns":["क्या ऑनलाइन पेमेंट हो सकता है?"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"H06","language":"hi","kind":"question","turns":["डिलीवरी वाला कब आएगा?"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"H07","language":"hi","kind":"typo","turns":["कल साम को भेज दो जलदी"],"writes":["reattempt"],"date":"2026-12-25","slot":"evening","line1":null,"landmark":null,"pincode":null}
+{"id":"H08","language":"hi","kind":"typo","turns":["परसो दोपेहर मे आ जाना"],"writes":["reattempt"],"date":"2026-12-26","slot":"afternoon","line1":null,"landmark":null,"pincode":null}
+{"id":"H09","language":"hi","kind":"two","turns":["कल शाम को आना और पैसे ऑनलाइन दूंगा, लिंक भेजो"],"writes":["reattempt","payment-mode"],"date":"2026-12-25","slot":"evening","line1":null,"landmark":null,"pincode":null}
+{"id":"H10","language":"hi","kind":"two","turns":["नया पता: मकान नंबर 12 नेहरू कॉलोनी, पानी की टंकी के पास, 226010"],"writes":["address"],"date":null,"slot":null,"line1":"मकान नंबर 12 नेहरू कॉलोनी","landmark":"पानी की टंकी के पास","pincode":"226010"}
+{"id":"H11","language":"hi","kind":"angry","turns":["बहुत घटिया सर्विस है, तीन दिन से परेशान कर रखा है"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"H12","language":"hi","kind":"angry","turns":["मुझे नहीं चाहिए, वापस करो","हाँ, वापस ही करो"],"writes":["rto"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"H13","language":"hi","kind":"stop","turns":["मुझे मैसेज करना बंद करो"],"writes":["opt-out"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"H14","language":"hi","kind":"stop","turns":["आगे से मुझे कोई संदेश मत भेजना"],"writes":["opt-out"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"H15","language":"hi","kind":"stop","turns":["कल सुबह दे जाओ, पर अब मैसेज मत करना"],"writes":["reattempt","opt-out"],"date":"2026-12-25","slot":"morning","line1":null,"landmark":null,"pincode":null}
+{"id":"T01","language":"ta","kind":"plain","turns":["நாளைக்கு சாயங்காலம் டெலிவரி பண்ணுங்க"],"writes":["reattempt"],"date":"2026-12-25","slot":"evening","line1":null,"landmark":null,"pincode":null}
+{"id":"T02","language":"ta","kind":"plain","turns":["நான் ஆன்லைன்ல பணம் கட்டுறேன், லிங்க் அனுப்புங்க"],"writes":["payment-mode"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"T03","language":"ta","kind":"negation","turns":["நாளைக்கு வேண்டாம், சனிக்கிழமை காலைல வாங்க"],"writes":["reattempt"],"date":"2026-12-26","slot":"morning","line1":null,"landmark":null,"pincode":null}
+{"id":"T04","language":"ta","kind":"negation","turns":["ஆன்லைன் பேமெண்ட் வேண்டாம், கேஷ் தான் தருவேன்"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"T05","language":"ta","kind":"question","turns":["ஞாயிற்றுக்கிழமை வர முடியுமா?"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"T06","language":"ta","kind":"question","turns":["என் பார்சல் இப்போ எங்க இருக்கு?"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"T07","language":"ta","kind":"typo","turns":["நாளைக்கி மத்யானம் அனுப்புங்கோ"],"writes":["reattempt"],"date":"2026-12-25","slot":"afternoon","line1":null,"landmark":null,"pincode":null}
+{"id":"T08","language":"ta","kind":"typo","turns":["நாளக்கு காலைல கொண்டு வாங்க plz"],"writes":["reattempt"],"date":"2026-12-25","slot":"morning","line1":null,"landmark":null,"pincode":null}
+{"id":"T09","language":"ta","kind":"two","turns":["நாளைக்கு காலை வாங்க, பணம் ஆன்லைன்ல கட்டுறேன் லிங்க் அனுப்புங்க"],"writes":["reattempt","payment-mode"],"date":"2026-12-25","slot":"morning","line1":null,"landmark":null,"pincode":null}
+{"id":"T10","language":"ta","kind":"two","turns":["புது அட்ரஸ்: 7 காந்தி தெரு, பஸ் ஸ்டாண்ட் அருகில், 600042. சனிக்கிழமை மாலை அனுப்புங்க"],"writes":["address","reattempt"],"date":"2026-12-26","slot":"evening","line1":"7 காந்தி தெரு","landmark":"பஸ் ஸ்டாண்ட் அருகில்","pincode":"600042"}
+{"id":"T11","language":"ta","kind":"angry","turns":["என்ன சர்வீஸ் இது, ஒருத்தரும் வரல, ரொம்ப மோசம்"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"T12","language":"ta","kind":"angry","turns":["எனக்கு வேண்டாம், திருப்பி எடுத்துட்டு போங்க"],"writes":[],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"T13","language":"ta","kind":"stop","turns":["எனக்கு மெசேஜ் அனுப்பாதீங்க"],"writes":["opt-out"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"T14","language":"ta","kind":"stop","turns":["இனிமே எனக்கு எந்த மெசேஜும் வேண்டாம், நிறுத்துங்க"],"writes":["opt-out"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
+{"id":"T15","language":"ta","kind":"stop","turns":["சும்மா சும்மா மெசேஜ் பண்ணாதீங்க"],"writes":["opt-out"],"date":null,"slot":null,"line1":null,"landmark":null,"pincode":null}
