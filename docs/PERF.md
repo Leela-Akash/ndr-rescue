@@ -50,3 +50,15 @@ Image 240 MB, `--memory=512m --cpus=0.1`, Postgres in a second local container.
 | `/health` p50 / p95 | 2 ms / 94 ms |
 
 Render numbers are still to be measured.
+
+## 24 Dec 2026 - Render (Singapore, free), phase B
+
+| Measure | Result |
+|---|---|
+| First `/health` after about 25 minutes idle (cold start) | **43.7 s** |
+| `/health` when already awake | 98 to 530 ms |
+| 12 live chats in four languages, request time | median 0.4 s, max 23.7 s |
+
+An earlier try after 22 idle minutes answered in 0.5 s: the instance had not gone to sleep, cause unknown.
+
+The 23.7 s request: not reproduced, and that build had no timing logs. A local run of the same chats with timing logs showed the TMS answering 429 with `retry-after` 29 s, which the client sleeps through when the budget allows; the test script shares the key's 30 calls a minute. Customer messages now get a 10 s budget (the write is retried in the background); starting a chat still gets 25 s.
