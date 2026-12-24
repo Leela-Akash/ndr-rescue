@@ -27,7 +27,8 @@ Rows below that name an older build were not repeated on this one, unless the ne
   took 53 s, waiting for the sandbox's next minute of 30 calls.
 - "बंद करो ये मैसेज भेजना" opted the customer out (`DLVA950100673`).
 - "agar ghar pe raha to kal shaam ko bhej dena" wrote nothing and asked first; "haan" booked it (`DLVA950100674`).
-- Not repeated on this build: the scripted console checks below (takeover, reminder, demo view).
+- Scripted console checks, run by the author: all passed. Takeover, also while a message was waiting 30 s for the
+  TMS (no reply, nothing written); demo address masking; the list refreshes itself; one reminder and no second one.
 
 ## Checked on build `17f3e87`
 
