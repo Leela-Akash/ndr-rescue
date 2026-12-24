@@ -1,20 +1,131 @@
 # Walkthrough notes
 
-## The system in plain words
+## The system in ten lines
 
-A parcel could not be delivered. We message the customer, understand what they want, change the
-shipment in the transport system (TMS), and tell the customer what we did.
+A courier could not deliver a parcel. We write to the customer and ask what they want. They answer in
+English, Hinglish, Hindi or Tamil. Java rules read the answer. If the rules are not sure, a language model
+is asked, and it may only pick from fixed labels. If the answer is a clear choice, we write it into the
+courier's system (the TMS). The TMS is slow, limited to 30 calls a minute and sometimes loses replies, so
+every choice gets one number that is saved before we send it. We then reply with a fixed sentence.
+STOP ends it at once. The desk can watch every chat and take any of them over. A returned parcel gets no
+more changes.
 
-| Part | Plain explanation | Where |
-|---|---|---|
-| Understanding | A list of rules reads the message. A language model is asked only when the rules are unsure, and it may only pick from fixed labels. | `chat/Rules.java`, `llm/` |
-| Writing once | Like a cheque number: each customer decision gets one number, written down before we send it. Sending the same number again changes nothing. | `write/DecisionService.java` |
-| Unsure answer | If the TMS does not reply, we look at the shipment before saying anything. If still unsure we say "not confirmed yet" and retry. | same |
-| Call limit | The TMS takes 30 calls a minute. We count ours and wait for a free slot. | `tms/RateLimiter.java` |
-| STOP and takeover | Checked at the start, again just before a queued write is sent, and again before replying. | `chat/ConversationService.java`, `write/DecisionService.java` |
-| Privacy | Numbers and addresses are masked in model prompts and logs; address messages never go to the model. | `llm/Masker.java` |
+## Read the code in this order
 
-Why does a "yes" matter so much? A wrong return cannot be undone, so only a whole, clear yes does it.
+All under `src/main/java/com/ndrrescue/`.
+
+| # | File | What it does, in one line | What to notice |
+|---|---|---|---|
+| 1 | `web/EvalController.java` | the two endpoints the graders call | turns HTTP into `start` and `handle` |
+| 2 | `chat/ConversationService.java` | the brain: what to say and what to write | read `start`, then `answer`, then `reply` |
+| 3 | `chat/Rules.java` | patterns for STOP, pay, return, yes and no | what counts as a *clear* yes |
+| 4 | `chat/RescheduleParser.java` | finds the day and time in a message | "not tomorrow" is remembered as refused |
+| 5 | `chat/AddressReader.java` | finds house, landmark, pincode | addresses never go to the model |
+| 6 | `write/DecisionService.java` | writes one customer choice exactly once | `write`, then `send`, then `isOnShipment` |
+| 7 | `tms/TmsClient.java` and `tms/RateLimiter.java` | retries, waiting, 28 calls a minute | who waits and who goes first |
+| 8 | `llm/Masker.java`, `llm/GroqClassifier.java` | what may be sent to the model, and the call | three models, one after another |
+| 9 | `console/` | the desk's screens, login, numbers | the demo login sees masked text |
+| 10 | `chat/Reminders.java`, `feed/FeedPoller.java` | one reminder; new failures from the TMS | both leave the database asleep when idle |
+
+Then `src/main/resources/db/migration/` (the tables) and `src/test/java/com/ndrrescue/EvalFlowTest.java`
+(the behaviour, written as examples).
+
+## 25 likely questions
+
+**1. What happens when a customer sends a message?**
+STOP is checked first. Then a lock for that parcel, then the rules, then maybe the model, then only the
+writes the customer chose, then a fixed reply.
+
+**2. Why rules first and not a model for everything?**
+The free model quota is small, rules answer the same way every time, and I can explain every write.
+
+**3. What can the model do?**
+Only return labels: what is asked, a day, a time, yes or no. It never writes text to the customer, and on
+its own it never completes a return or a payment: those are asked again.
+
+**4. How do you stop a double booking?**
+Each choice gets a UUID, used as the `Idempotency-Key`, saved in `decisions` with the exact request before
+the call. A retry sends the same key and body, so the TMS ignores the repeat.
+
+**5. Why not build the key from shipment plus action?**
+A customer who changes their mind, then changes back, would reuse an old key and be silently ignored.
+
+**6. The TMS does the write but the reply is lost. What then?**
+We retry with the same key. If we still get nothing, we read the shipment. For a re-attempt or return we
+look for our reference (`ref:` plus eight characters) on the timeline; for the others we check the new
+state. If unsure, the customer is told it is not confirmed yet.
+
+**7. What if the server restarts in the middle of a write?**
+The decision is already in the database. On start-up, unfinished ones are sent again with the same key.
+
+**8. How do you respect 30 calls a minute?**
+A sliding window per key allows 28. A request that finds no room waits, up to 55 seconds. The feed and
+reminders may use only two thirds, so customers go first.
+
+**9. Which errors do you retry?**
+No answer, 429 and 5xx, up to four attempts with growing pauses. Other 4xx answers will not change.
+
+**10. Two messages arrive at the same moment?**
+A lock per shipment makes them take turns, and the database allows only one unfinished write per shipment.
+
+**11. How does STOP work?**
+It is recorded before anything else, even before waiting for the lock. It is checked again just before any
+queued write is sent. One confirmation, then silence, and the TMS opt-out call is retried until it lands.
+
+**12. What if the customer says STOP and also asks for delivery?**
+STOP wins. Nothing else is written. Legal risk is worse than a missed booking.
+
+**13. Why ask before a return but not before a reschedule?**
+A return cannot be undone. A wrong day can be changed, and the reply states what was booked.
+
+**14. How do you treat dates near midnight or a Sunday?**
+All dates are Indian time. Allowed days are today to three days ahead, never Sunday, and a slot that has
+already ended today is refused.
+
+**15. What about a parcel that is already returned?**
+Nothing but STOP is written. I found this by testing the live app: the sandbox accepts a re-attempt after a
+return, so the rule has to be ours.
+
+**16. How is personal data protected?**
+A message with a digit or an address word, and every message of an address problem, is not sent to the
+model. Other text has long numbers and e-mails replaced first. Logs hold no message text.
+
+**17. Where are the callers' TMS keys?**
+Encrypted with AES-GCM in the database, using a key derived from `APP_SECRET`. A hash of the TMS key tells
+tenants apart.
+
+**18. What if the model is down or out of quota?**
+The next model is tried, within about 8 seconds. Then the rules carry on and ask a question. The console
+counts these.
+
+**19. What does "rescued" mean, and what does it not?**
+The TMS accepted a re-attempt, address or prepaid change. It does not prove delivery: the sandbox reports
+none.
+
+**20. What does it cost per rescue?**
+The console estimates model tokens plus one WhatsApp utility message per message sent, at list prices.
+Hosting is left out.
+
+**21. How did you test it?**
+Unit and flow tests with a fake TMS that loses replies and fails on purpose; blind message sets written by
+an agent that had not read the code; and hostile cases against the live app, reading the TMS after each.
+
+**22. How accurate is it?**
+76.7% on the hardest blind set of 60. Its failures were mostly heavy typos and two requests in one message.
+The 100% on the pilot pack is a regression check, not real accuracy.
+
+**23. What are the weak spots?**
+Heavy typos, unusual ways of agreeing, a return made by the desk in the middle of a chat (seen only at the
+next read), and a slow answer when many chats queue for the TMS.
+
+**24. What did AI do and what did you do?**
+Claude Code wrote code, tests and documents to my instructions. I set the limits, approved the plan, ran
+live checks and decided what to keep. The [AI usage log](AI_USAGE.md) lists what was wrong and how it
+was found.
+
+**25. What would you change for production?**
+A real WhatsApp provider with opt-in, a shared rate limiter with more than one instance, delivery events to
+measure real rescues, proper sign-on for the desk, and a larger test set from real chats.
 
 ## Role-play: "you rescheduled a parcel to the wrong day"
 
@@ -33,22 +144,21 @@ Why does a "yes" matter so much? A wrong return cannot be undone, so only a whol
 
 | Finding | Meaning | Fix |
 |---|---|---|
-| Their words say Saturday, we booked Friday | we misread; our fault | take the failing sentence into a test, fix the rule, rerun the blind sets |
+| Their words say Saturday, we booked Friday | we misread; our fault | take the failing sentence into a test, fix the rule, run a new blind set |
 | They wrote something unclear and we acted | we should have asked | make that pattern a question |
 | Our reply said Friday and they agreed or did not notice | the confirmation was too easy to miss | ask before writing for that case |
 | Our write says Saturday, a later entry says Friday | someone or something else changed it | raise it with the TMS team |
 | Two writes of ours for one choice | should be impossible (one key per decision); treat as a serious bug | stop automated writes and investigate |
 
-**Right now for this customer:** take over the chat, have the desk book the day they want,
-apologise, and have a person confirm with the courier. I will not offer money or free delivery;
-that is not the agent's or my call.
+**Right now for this customer:** take over the chat, have the desk book the day they want in the TMS,
+apologise, and have a person confirm with the courier. I will not offer money or free delivery; that is
+not the agent's or my call.
 
 **Ops head:** How often does this happen?
 
-**Me:** I do not know yet for real customers. On test sets written by a separate AI that had not seen
-the code, there were no wrong writes in the last two sets of 60, but that is small and not real
-traffic. A code review found wrong-write paths that those sets had missed. That is why week one
-measures it.
+**Me:** I do not know yet for real customers. On the last blind set of 60, written by an AI that had not
+read the code, no day or time was booked wrongly, but two addresses were saved imperfectly. I fixed both.
+That is a small test and not real traffic, so week one measures it.
 
 ## Scoping trade-offs
 

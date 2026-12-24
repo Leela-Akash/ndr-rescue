@@ -19,10 +19,6 @@ Where AI (Claude Code) helped, what we checked, what was wrong, and how it was f
 | Ran container measurements at 512 MB and 0.1 CPU | Repeated the same image three times; reran a baseline to see noise | A single run suggested lazy-init saved about 10 s; the same config varied 35 to 48 s | Treated differences under about 10 s as noise; wrote all numbers to `docs/PERF.md` |
 | Checked the setup without printing secrets | Printed only variable names and lengths from `.env` | `.env` has no database URL, LLM key or GitHub remote yet | Listed as missing for you to create |
 
-## 23 Dec 2026 - Render deploy
-
-(filled in as the work happens)
-
 ## 23 Dec 2026 - phase A build
 
 | Where AI helped | What we checked | What was wrong | How it was fixed |
@@ -48,3 +44,11 @@ Where AI (Claude Code) helped, what we checked, what was wrong, and how it was f
 | Separate Java review agent over the phase C diff | Read each finding against the code; added tests | A chat id shown in the console was enough to read it unmasked; reminders ignored an opt-out made in the TMS; the chat page could take every thread; a retried sandbox create could make two deliveries | Signed chat token; reminder asks the TMS first; 3-thread cap; one attempt only |
 | Added a queue for the TMS call limit and cut calls per chat | Full test run; second review agent | The queue let a waiting write go out after STOP or takeover; console posts bypassed the thread cap; a slow TMS could stall every chat start through the reminder; a failing reminder kept the database awake | A queued write is checked again before sending; shared cap; no lock held while sending reminders; give up on what can never be checked |
 | Scanned the whole git history | Script over every file version | No secrets; 24 sample messages and 4 house lines from the pilot pack are in the tests | Noted for the author to decide |
+
+## 24 Dec 2026 - strict check of the live app
+
+| Where AI helped | What we checked | What was wrong | How it was fixed |
+|---|---|---|---|
+| Attacked the live app with 64 hostile cases in four languages and read the shipment after each | TMS timeline per case | After a return, the agent still booked, sent a payment link and changed the address; plain English was answered in Hindi or Tamil | A closed parcel gets no writes but STOP; language detection extended |
+| Separate Java review agent over that fix | Each finding turned into a failing test | Five gaps: an unconfirmed return or the retry job could still write; a model-only STOP was lost on a closed parcel | All five fixed |
+| A fresh agent wrote 60 new messages without reading the code | Ran once; then the same set without the new change | The typo change made no difference (46/60 both); "txt" missed a STOP; "opposite" was dropped from landmarks | Change reverted; the two faults fixed with tests |

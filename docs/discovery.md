@@ -52,7 +52,7 @@ payment collection (the TMS sends the link).
 | Address or phone reaches a third-party AI | address messages stay on our server; other text is masked |
 | Model quota runs out (free tier) | rules answer clear messages; unclear ones get a question |
 | Free hosting restarts or sleeps | all state in the database; unfinished writes resume |
-| The TMS lacks guards (reattempt after return is accepted) | our code owns the allowed transitions |
+| The TMS lacks guards (reattempt after return is accepted) | our code refuses every write but STOP once it knows the parcel is returned or closed |
 
 ## Week-1 questions for the client
 

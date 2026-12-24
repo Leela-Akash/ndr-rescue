@@ -31,10 +31,6 @@ The same configuration ranged from 35 s to 48 s, so differences under about 10 s
 - A skeleton is much smaller than the final app (Flyway, Hikari, HTTP clients, Jackson, static React files). Startup grows with bean count, so the same measurement is repeated at the end of each day's work and the final app is measured on Render before submission.
 - Docker's 0.1 CPU limit and Render's 0.1 CPU are similar in intent but are not the same machine; the Render numbers below are the ones that count.
 
-## Render (Singapore, free) - skeleton
-
-(to be filled in after the deploy)
-
 ## 23 Dec 2026 - phase A app (database, TMS client, eval endpoints)
 
 Image 240 MB, `--memory=512m --cpus=0.1`, Postgres in a second local container.
@@ -49,8 +45,6 @@ Image 240 MB, `--memory=512m --cpus=0.1`, Postgres in a second local container.
 | Repeat "yes" | 20 ms |
 | `/health` p50 / p95 | 2 ms / 94 ms |
 
-Render numbers are still to be measured.
-
 ## 24 Dec 2026 - Render (Singapore, free), phase B
 
 | Measure | Result |
@@ -61,4 +55,15 @@ Render numbers are still to be measured.
 
 An earlier try after 22 idle minutes answered in 0.5 s: the instance had not gone to sleep, cause unknown.
 
-The 23.7 s request: not reproduced, and that build had no timing logs. A local run of the same chats with timing logs showed the TMS answering 429 with `retry-after` 29 s, which the client sleeps through when the budget allows; the test script shares the key's 30 calls a minute. Customer messages now get a 10 s budget (the write is retried in the background); starting a chat still gets 25 s.
+The 23.7 s request: not reproduced, and that build had no timing logs. A local run of the same chats with timing logs showed the TMS answering 429 with `retry-after` 29 s, which the client sleeps through when the budget allows; the test script shares the key's 30 calls a minute. Those 10 s and 25 s budgets have since been replaced: a request may now queue up to 55 s for a free TMS call.
+
+## 24 Dec 2026 - 12 chats back to back on one new key (live)
+
+| Round | Correct in the TMS | All 12 chats | Request median | Slowest |
+|---|---|---|---|---|
+| 1 | 12/12 | 67 s | 277 ms | 51 s |
+| 3 | 12/12 | 65 s | 343 ms | 50 s |
+| 4 | 12/12 | 67 s | 373 ms | 50 s |
+
+The slow request in each round is the one that waits for the next TMS minute. Round 2 broke off with a connection
+reset on the testing PC; that request never reached the server log, so two fresh rounds were run.

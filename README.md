@@ -20,15 +20,19 @@ transport system (Dellivery TMS sandbox). India AI Open, Round 2.
 |---|---|
 | Grader endpoints: start a chat, send a message | working |
 | TMS client: rate limit with a queue, retries, one write per customer decision, resume after restart | working |
-| Reschedule, corrected address with pincode check, prepaid, return, opt-out | working |
-| English, Hinglish, Hindi, Tamil | working; measured accuracy and weak points in [EVAL](docs/EVAL.md) |
+| Reschedule, corrected address, prepaid, return, opt-out | working |
+| Bonus: pincode serviceability check before an address is saved | working on the live link |
+| Bonus: replies in Hindi and Tamil script | working on the live link |
+| Bonus: outbound voice call | not built |
+| English, Hinglish, Hindi, Tamil | working; 76.7% on the hardest blind set, weak points in [EVAL](docs/EVAL.md) |
 | PII masking in model prompts and logs | working |
-| Ops console: list, filters, chat view, human takeover, metrics, shipment timeline, self-refresh | working |
+| Ops console: list, filters, chat view, human takeover, metrics, shipment timeline, self-refresh; fits a phone | working |
+| Returned or closed parcel: nothing but STOP is written | working |
 | Demo chat page | working on the live link (checked 24 Dec); needs `TMS_API_KEY` |
 | NDR feed (every 5 min) and one reminder | working on the live link (checked 24 Dec); needs `TMS_API_KEY` |
 | Per-brand tone, allowed actions, languages | working; no brand is restricted by default |
 | Cost per rescue in rupees | estimate at list prices, see below |
-| Real WhatsApp, voice calls | not built |
+| Real WhatsApp | not built |
 | Delivery results ("was it really delivered?") | not available from the sandbox |
 
 ## Set up
@@ -65,6 +69,7 @@ rollout; the demo runs on free tiers. Assumptions, all in `application.yml`:
 
 ## Documents
 
+- [Proof, requirement by requirement](docs/PROOF.md)
 - [Architecture](ARCHITECTURE.md)
 - [Walkthrough notes](docs/WALKTHROUGH.md)
 - [Discovery note](docs/discovery.md)

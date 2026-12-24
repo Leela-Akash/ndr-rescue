@@ -30,7 +30,8 @@ flowchart LR
 ## One customer message
 
 1. STOP is checked first, and recorded before anything queues behind it.
-2. A lock per shipment makes messages about one parcel take turns.
+2. A lock per shipment makes messages about one parcel take turns. A parcel that is returned or closed gets
+   no more writes: the sandbox would accept them, so this rule is ours.
 3. Rules read the message (four languages). Only if they cannot, or only in part, is the masked text
    sent to Groq, which returns fixed labels. It never writes a reply.
 4. A write goes through `DecisionService`: the decision and its idempotency key are saved, then sent.
@@ -47,7 +48,9 @@ flowchart LR
 | `events` | one line of a shipment's timeline | `type`, `detail` (never message or address text) |
 | `model_usage` | tokens of one model call | `model`, token counts |
 
-A partial unique index allows only one unfinished write per shipment (STOP excepted).
+A partial unique index allows only one unfinished write per shipment (STOP excepted). "Closed" is learned
+when a chat starts, from our own return, or from any later status read; a return made by the desk in the
+middle of a chat is seen only at the next read.
 
 ## Trade-offs
 
