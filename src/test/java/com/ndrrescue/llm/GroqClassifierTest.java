@@ -51,7 +51,8 @@ class GroqClassifierTest {
 
     private GroqClassifier classifier(String key) {
         return new GroqClassifier(json, "http://127.0.0.1:" + server.getAddress().getPort(), key,
-                List.of("first", "second", "third"));
+                List.of("first", "second", "third"),
+                (model, prompt, completion) -> { });
     }
 
     @Test

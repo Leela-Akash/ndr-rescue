@@ -48,12 +48,15 @@ class GroqClassifier implements Classifier {
     private final String url;
     private final String apiKey;
     private final List<String> models;
+    private final UsageLog usage;
     private final Map<String, Instant> restingUntil = new ConcurrentHashMap<>();
 
     GroqClassifier(ObjectMapper json,
                    @Value("${app.groq.base-url}") String baseUrl,
                    @Value("${app.groq.api-key}") String apiKey,
-                   @Value("${app.groq.models}") List<String> models) {
+                   @Value("${app.groq.models}") List<String> models,
+                   UsageLog usage) {
+        this.usage = usage;
         this.json = json;
         this.url = baseUrl + "/chat/completions";
         this.apiKey = apiKey.strip();
@@ -115,8 +118,10 @@ class GroqClassifier implements Classifier {
                 log.warn("Groq {} answered {}", model, response.statusCode());
                 return Optional.empty();
             }
-            String content = json.readTree(response.body()).path("choices").path(0).path("message").path("content")
-                    .asText();
+            JsonNode answer = json.readTree(response.body());
+            usage.used(model, answer.path("usage").path("prompt_tokens").asInt(),
+                    answer.path("usage").path("completion_tokens").asInt());
+            String content = answer.path("choices").path(0).path("message").path("content").asText();
             return parse(json.readTree(content));
         } catch (IOException e) {
             log.warn("Groq {} gave no usable answer: {}", model, e.getClass().getSimpleName());

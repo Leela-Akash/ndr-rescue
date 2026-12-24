@@ -14,7 +14,7 @@ public class ConsoleQueries {
     /** One word per chat, the same everywhere: list, filter and metrics. */
     private static final String STATUS = """
             CASE WHEN c.opted_out THEN 'OPTED_OUT'
-                 WHEN c.taken_over OR EXISTS (SELECT 1 FROM decisions d WHERE d.conversation_id = c.id
+                 WHEN c.taken_over OR c.needs_human OR EXISTS (SELECT 1 FROM decisions d WHERE d.conversation_id = c.id
                                               AND d.status IN ('UNKNOWN', 'FAILED')) THEN 'NEEDS_HUMAN'
                  WHEN c.done_kind = 'RTO' THEN 'RETURNING'
                  WHEN c.done_kind IN ('REATTEMPT', 'ADDRESS', 'PAYMENT') THEN 'RESCUED'

@@ -26,9 +26,11 @@ class ConsoleController {
     private final ConversationService conversations;
 
     private final boolean modelKey;
+    private final Costs costs;
 
     ConsoleController(ConsoleQueries queries, ConversationService conversations,
-                      @Value("${app.groq.api-key}") String groqKey) {
+                      @Value("${app.groq.api-key}") String groqKey, Costs costs) {
+        this.costs = costs;
         this.queries = queries;
         this.conversations = conversations;
         this.modelKey = !groqKey.isBlank();
@@ -38,7 +40,9 @@ class ConsoleController {
     String list(@RequestParam(defaultValue = "") String status, @RequestParam(defaultValue = "") String reason,
                 @RequestParam(defaultValue = "") String lang, Model model) {
         model.addAttribute("rows", queries.list(status, reason, lang));
-        model.addAttribute("metrics", queries.metrics());
+        var metrics = queries.metrics();
+        model.addAttribute("metrics", metrics);
+        model.addAttribute("cost", costs.estimate(metrics.rescued()));
         model.addAttribute("status", status);
         model.addAttribute("reason", reason);
         model.addAttribute("lang", lang);

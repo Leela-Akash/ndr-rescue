@@ -19,6 +19,22 @@ app:
     password: ${CONSOLE_PASSWORD:}
     # Published on purpose: this login sees masked text only.
     demo-password: ${DEMO_PASSWORD:rescue-demo}
+  # Per brand: tone (friendly or formal), actions (reschedule, address, prepaid, return) and languages
+  # (en, hinglish, hi, ta). Leaving a line out means everything is allowed. No brand is restricted here,
+  # so that a tester gets every feature; add "actions: reschedule, address" under a brand to limit it.
+  brands:
+    - name: Wakefit
+      tone: formal
+    - name: Lenskart Lite
+      tone: formal
+  # For the cost estimate, at list prices checked on 24 Dec 2026 (see README).
+  cost:
+    usd-inr: 92
+    whatsapp-inr-per-message: 0.115
+    usd-per-million:
+      gpt-oss-120b: { input: 0.33, output: 0.71 }
+      gpt-oss-20b: { input: 0.17, output: 0.36 }
+      qwen3-8-27b: { input: 0.80, output: 4.00 }
   groq:
     base-url: https://api.groq.com/openai/v1
     api-key: ${GROQ_API_KEY:}

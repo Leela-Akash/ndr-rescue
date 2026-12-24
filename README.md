@@ -14,7 +14,8 @@ transport system (Dellivery TMS sandbox). India AI Open, Round 2.
 | Ops console: list, filters, chat view, takeover, metrics. Login `ops` (`CONSOLE_PASSWORD`) or `demo` / `rescue-demo` (masked) | working |
 | Demo chat page at `/` (needs `TMS_API_KEY`) | working |
 | NDR feed (every 5 min, needs `TMS_API_KEY`) and one reminder | working |
-| Brand settings, cost per rescue | planned (phase C) |
+| Per-brand tone, allowed actions and languages (`app.brands` in application.yml) | working |
+| Cost per rescue in rupees on the console (estimate at list prices) | working |
 
 ## Run locally
 
@@ -41,3 +42,12 @@ An external cron pings `/health` every 10 minutes; it never touches the database
 - [Measurements](docs/PERF.md)
 - [How understanding is measured](docs/EVAL.md)
 - [AI usage log](docs/AI_USAGE.md)
+
+## Cost per rescue
+
+Shown on the console: (model tokens + messages sent) / rescued shipments. It is an estimate for a real rollout; the demo runs on free tiers and costs nothing. Assumptions, all in `application.yml`:
+
+- Groq list prices from <https://console.groq.com/docs/models>, checked 24 Dec 2026.
+- ₹92 to the dollar (about the mid-December 2026 rate).
+- ₹0.115 per outbound message, the WhatsApp utility rate for India as reported by third parties. Not checked against Meta's own rate card.
+- Hosting and database are left out. Model tokens are counted from 24 Dec 2026 onwards.

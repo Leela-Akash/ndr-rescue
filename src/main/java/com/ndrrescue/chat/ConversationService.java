@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.ndrrescue.brand.Brands;
 import com.ndrrescue.llm.Classifier;
 import com.ndrrescue.llm.Label;
 import com.ndrrescue.llm.Masker;
@@ -21,6 +22,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -69,13 +71,15 @@ public class ConversationService {
     private final Classifier classifier;
     private final ModelBudget budget;
     private final Reminders reminders;
+    private final Brands brands;
     /** Messages about one shipment, from any chat, are handled one after the other. */
     private final ReentrantLock[] locks = new ReentrantLock[64];
 
     ConversationService(JdbcClient db, TmsClient tms, DecisionService decisions, KeyVault vault, Clock clock,
                         ObjectMapper json, Classifier classifier,
-                        ModelBudget budget, Reminders reminders) {
+                        ModelBudget budget, Reminders reminders, Brands brands) {
         this.reminders = reminders;
+        this.brands = brands;
         this.db = db;
         this.tms = tms;
         this.decisions = decisions;
@@ -119,9 +123,10 @@ public class ConversationService {
             return Optional.of(new Started(id, List.of()));
         }
         String preferred = ndr.path("customer").path("preferred_language").asText();
-        Lang lang = preferred.equals("hi") ? Lang.HI : preferred.equals("ta") ? Lang.TA : Lang.EN;
+        Brands.Brand rules = brands.of(brand);
+        Lang lang = allowed(rules, preferred.equals("hi") ? Lang.HI : preferred.equals("ta") ? Lang.TA : Lang.EN);
         setLanguage(id, lang);
-        String opening = new Templates(lang).opening(brand, reason);
+        String opening = new Templates(lang).opening(brand, reason, rules.formal());
         save(id, "OUT", opening);
         reminders.opened(source);
         return Optional.of(new Started(id, List.of(opening)));
@@ -147,7 +152,8 @@ public class ConversationService {
             return Optional.of(List.of(found.get().say().clarify()));
         }
         try {
-            Lang.of(stored(text)).ifPresent(lang -> setLanguage(id, lang));
+            Brands.Brand rules = brands.of(brandOf(id));
+            Lang.of(stored(text)).ifPresent(lang -> setLanguage(id, allowed(rules, lang)));
             Conversation chat = find(id).orElseThrow(); // read again: it may have changed while we waited
             save(id, "IN", stored(text));
             db.sql("UPDATE conversations SET last_in_at = now() WHERE id = ?").param(id).update();
@@ -209,6 +215,36 @@ public class ConversationService {
 
     private void setLanguage(UUID id, Lang lang) {
         db.sql("UPDATE conversations SET lang = ? WHERE id = ?").params(lang.name(), id).update();
+    }
+
+    /** The customer's language if the brand writes in it, otherwise the brand's first. */
+    private static Lang allowed(Brands.Brand brand, Lang lang) {
+        return brand.languages().contains(lang.name().toLowerCase(Locale.ROOT)) ? lang
+                : Lang.valueOf(brand.languages().get(0).toUpperCase(Locale.ROOT));
+    }
+
+    private String brandOf(UUID id) {
+        return db.sql("SELECT brand FROM conversations WHERE id = ?").param(id).query(String.class).single();
+    }
+
+    /** Null if this brand lets the agent do it; otherwise what to tell the customer, and the desk is told. */
+    private String notForThisBrand(Conversation chat, WriteKind kind) {
+        String action = switch (kind) {
+            case REATTEMPT -> "reschedule";
+            case ADDRESS -> "address";
+            case PAYMENT -> "prepaid";
+            case RTO -> "return";
+            case OPT_OUT -> null; // STOP always works
+        };
+        String brand = brandOf(chat.id());
+        if (action == null || brands.of(brand).allows(action)) {
+            return null;
+        }
+        db.sql("UPDATE conversations SET needs_human = true WHERE id = ?").param(chat.id()).update();
+        db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, 'ACTION_NOT_ALLOWED', ?)")
+                .params(chat.keyHash(), chat.awb(), action)
+                .update();
+        return chat.say().teamWill(brand);
     }
 
     private void markShipmentOptedOut(Conversation chat) {
@@ -526,6 +562,10 @@ public class ConversationService {
 
     private String perform(Conversation chat, WriteKind kind, ObjectNode request, String done) {
         ask(chat.id(), null, null);
+        String notAllowed = notForThisBrand(chat, kind);
+        if (notAllowed != null) {
+            return notAllowed;
+        }
         DecisionService.Result result = decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(), kind,
                 request, Instant.now().plus(BUDGET));
         if (result == DecisionService.Result.OPTED_OUT) {
@@ -692,6 +732,11 @@ public class ConversationService {
         if (date.equals(today) && slotOver(slot)) {
             saveDraft(chat.id(), date, null);
             return chat.say().slotPassed(slot);
+        }
+        String notAllowed = notForThisBrand(chat, WriteKind.REATTEMPT);
+        if (notAllowed != null) {
+            saveDraft(chat.id(), null, null);
+            return notAllowed;
         }
         ObjectNode request = json.createObjectNode().put("date", date.toString()).put("slot", slot);
         DecisionService.Result result = decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(),

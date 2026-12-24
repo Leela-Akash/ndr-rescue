@@ -22,7 +22,7 @@ record Templates(Lang lang) {
         };
     }
 
-    String opening(String brand, String reasonCode) {
+    String opening(String brand, String reasonCode, boolean formal) {
         String problem = switch (reasonCode) {
             case "ADDRESS_ISSUE" -> t("we could not find your address", "aapka address nahi mila",
                     "आपका पता नहीं मिला", "உங்கள் முகவரி கிடைக்கவில்லை");
@@ -35,13 +35,15 @@ record Templates(Lang lang) {
             default -> t("we could not reach you", "hum aapse contact nahi kar paye", "हम आपसे संपर्क नहीं कर पाए",
                     "உங்களைத் தொடர்பு கொள்ள முடியவில்லை");
         };
-        return t("Hi, this is Dellivery about your " + brand + " order: " + problem
+        String hello = formal ? t("Dear customer", "Namaskar", "नमस्कार", "அன்புள்ள வாடிக்கையாளரே")
+                : t("Hi", "Namaste", "नमस्ते", "வணக்கம்");
+        return t(hello + ", this is Dellivery about your " + brand + " order: " + problem
                         + ". When should we deliver it again? Reply with a day and morning, afternoon or evening.",
-                "Namaste, Dellivery se, aapke " + brand + " order ke baare mein: " + problem
+                hello + ", Dellivery se, aapke " + brand + " order ke baare mein: " + problem
                         + ". Dobara kab deliver karein? Din aur subah, dopahar ya shaam batayein.",
-                "नमस्ते, आपके " + brand + " ऑर्डर के बारे में Dellivery से: " + problem
+                hello + ", आपके " + brand + " ऑर्डर के बारे में Dellivery से: " + problem
                         + "। दोबारा कब पहुँचाएँ? दिन और सुबह, दोपहर या शाम बताएँ।",
-                "வணக்கம், உங்கள் " + brand + " ஆர்டர் பற்றி Dellivery: " + problem
+                hello + ", உங்கள் " + brand + " ஆர்டர் பற்றி Dellivery: " + problem
                         + ". மீண்டும் எப்போது கொண்டு வரலாம்? நாளையும் காலை, மதியம் அல்லது மாலை என்றும் சொல்லுங்கள்.");
     }
 
@@ -84,6 +86,13 @@ record Templates(Lang lang) {
                 day(date) + " ke liye: subah, dopahar ya shaam?",
                 day(date) + " के लिए: सुबह, दोपहर या शाम?",
                 day(date) + " அன்று: காலை, மதியம் அல்லது மாலை?");
+    }
+
+    String teamWill(String brand) {
+        return t("I cannot do that here. The " + brand + " team will get back to you.",
+                "Ye main yahan nahi kar sakta. " + brand + " ki team aapse baat karegi.",
+                "यह मैं यहाँ नहीं कर सकता। " + brand + " की टीम आपसे बात करेगी।",
+                "இதை நான் இங்கே செய்ய முடியாது. " + brand + " குழு உங்களைத் தொடர்பு கொள்ளும்.");
     }
 
     String reminder() {
