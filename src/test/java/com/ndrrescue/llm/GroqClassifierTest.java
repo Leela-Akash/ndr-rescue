@@ -92,4 +92,12 @@ class GroqClassifierTest {
         assertThat(Masker.holdBack("९८७६ pe call karo")).isTrue();
         assertThat(Masker.holdBack("I will be home after lunch")).isFalse();
     }
+
+    @Test
+    void holdsBackLandmarkWordsInEveryScript() {
+        for (String text : List.of("Lakshmi Nivas, Ganesh mandir ke bagal, Koramangala",
+                "लक्ष्मी निवास, शिव मंदिर के नज़दीक", "ஸ்ரீ லட்சுமி இல்லம், பிள்ளையார் கோவில் பின்புறம்")) {
+            assertThat(Masker.holdBack(text)).as(text).isTrue();
+        }
+    }
 }

@@ -32,7 +32,7 @@ final class Words {
             Map.entry("dopher", "dopahar"), Map.entry("dophar", "dopahar"), Map.entry("dupahar", "dopahar"),
             Map.entry("nhi", "nahi"), Map.entry("wapis", "wapas"), Map.entry("krdo", "kar do"),
             Map.entry("kro", "karo"), Map.entry("bhj", "bhej"),
-            Map.entry("साम", "शाम"), Map.entry("सुभह", "सुबह"), Map.entry("सुबे", "सुबह"),
+            Map.entry("साम", "शाम"), Map.entry("सुभे", "सुबह"), Map.entry("நாளக்கி", "நாளை"), Map.entry("सुभह", "सुबह"), Map.entry("सुबे", "सुबह"),
             Map.entry("दोपहेर", "दोपहर"), Map.entry("दुपहर", "दोपहर"),
             Map.entry("நாளைக்கி", "நாளை"), Map.entry("சாய்ந்தரம்", "மாலை"), Map.entry("சாயந்தரம்", "மாலை"),
             Map.entry("சனிகிழம", "சனிக்கிழமை"), Map.entry("சனிகிழமை", "சனிக்கிழமை"),

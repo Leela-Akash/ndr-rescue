@@ -163,7 +163,9 @@ public class ConversationService {
 
     /** While a person has the chat the agent neither replies nor writes. STOP still opts out. */
     public void takeOver(UUID id, boolean on) {
-        db.sql("UPDATE conversations SET taken_over = ? WHERE id = ?").params(on, id).update();
+        // Whatever was asked before is stale once a person has stepped in.
+        db.sql("UPDATE conversations SET taken_over = ?, ask_kind = NULL, ask_body = NULL, draft_date = NULL, "
+                + "draft_slot = NULL WHERE id = ?").params(on, id).update();
     }
 
     /** A message typed by the ops desk. Refused for a customer who has opted out. */
@@ -215,20 +217,25 @@ public class ConversationService {
         String raw = text;
         Words.Normalised words = Words.normalise(raw);
         text = words.text();
-        if (Rules.empty(text)) {
-            return chat.say().clarify();
-        }
-        if (Rules.promise(text)) {
-            return chat.say().noPromise(); // nothing is written on a conditional demand
-        }
         // A return or payment question is open for one message only: an "ok" much later must not do it.
         if ("RETURN".equals(chat.askKind()) || "PAY".equals(chat.askKind()) || "GUESS".equals(chat.askKind())) {
             ask(chat.id(), null, null);
         }
-        // The same goes for a day we only guessed: anything but a yes drops it.
-        if ("GUESS".equals(chat.askKind()) && !Rules.affirm(text)) {
+        // The same goes for a day we only guessed: anything but a plain yes drops it.
+        if ("GUESS".equals(chat.askKind()) && !Rules.clearYes(text)) {
             saveDraft(chat.id(), null, null);
             chat = find(chat.id()).orElseThrow();
+        }
+        if (Rules.empty(text)) {
+            return chat.say().clarify();
+        }
+        if (Rules.promise(text)) {
+            // Nothing is written on a conditional demand. A return asked for beside it is still put to them.
+            if (!Rules.asksForReturn(text) || Rules.keeps(text)) {
+                return chat.say().noPromise();
+            }
+            ask(chat.id(), "RETURN", null);
+            return chat.say().noPromise() + " " + chat.say().askReturn();
         }
         if (Rules.keeps(text) && !namesDay(text, today)) {
             return chat.say().kept();
@@ -253,11 +260,11 @@ public class ConversationService {
         if (!hasAddress && !Rules.keeps(text) && (Rules.returnIt(text) || (!namesDay && Rules.unwanted(text)))) {
             // A return cannot be undone, so it waits for a yes, or for the customer to insist.
             boolean asked = "RETURN".equals(chat.askKind());
-            if (asked && Rules.bareNo(text)) {
-                return chat.say().kept();
-            }
-            if (asked) {
+            if (asked && (Rules.clearYes(text) || Rules.insistsOnReturn(text))) {
                 return returnParcel(chat);
+            }
+            if (asked && (Rules.deny(text) || Rules.negated(text))) {
+                return chat.say().kept();
             }
             ask(chat.id(), "RETURN", null);
             return chat.say().askReturn();
@@ -271,7 +278,7 @@ public class ConversationService {
         List<String> replies = new ArrayList<>();
         boolean paying = Rules.payNow(spoken)
                 // "ok, tomorrow morning" to "shall I send the link?" is a yes and a time
-                || ("PAY".equals(chat.askKind()) && namesDay && Rules.affirm(text) && !Rules.negated(text));
+                || ("PAY".equals(chat.askKind()) && namesDay && Rules.clearYes(text));
         boolean payQuestion = !paying && Rules.pay(spoken);
         if (paying) {
             replies.add(payOnline(chat));
@@ -370,7 +377,10 @@ public class ConversationService {
                 : chat.draftDate() != null ? chat.draftDate() : chat.bookedDate();
         String slot = said.slot() != null ? said.slot()
                 : chat.draftSlot() != null ? chat.draftSlot() : chat.bookedSlot();
-        if (date == null || slot == null || !openDays(today).contains(date)) {
+        if (date != null && !openDays(today).contains(date)) {
+            return reschedule(chat, said, today); // only says that day is not possible
+        }
+        if (date == null || slot == null) {
             return chat.say().askDay(openDays(today));
         }
         saveDraft(chat.id(), date, slot);
@@ -395,7 +405,7 @@ public class ConversationService {
             // The model's words go through the same parser and the same day checks as a customer's.
             String words = (label.day() == null ? "" : label.day().replace("day_after", "day after tomorrow"))
                     + " " + (label.slot() == null ? "" : label.slot());
-            replies.add(reschedule(chat, RescheduleParser.parse(words, today), today));
+            replies.add(confirmGuess(chat, RescheduleParser.parse(words, today), today));
         }
         if (intents.contains(Label.Intent.RETURN)) {
             ask(chat.id(), "RETURN", null);
@@ -433,8 +443,9 @@ public class ConversationService {
 
     /** "Yes" answers the open question; with no question it confirms what was already done. */
     private String affirmed(Conversation chat, RescheduleParser.Parsed said, LocalDate today, String text) {
-        if (("RETURN".equals(chat.askKind()) || "PAY".equals(chat.askKind())) && Rules.negated(text)) {
-            return chat.say().kept(); // "ok no" is not a yes
+        if (("RETURN".equals(chat.askKind()) || "PAY".equals(chat.askKind()) || "GUESS".equals(chat.askKind()))
+                && !Rules.clearYes(text)) {
+            return chat.say().kept(); // "ok no" and "ok wait" are not a yes
         }
         if ("RETURN".equals(chat.askKind())) {
             return returnParcel(chat);
@@ -542,7 +553,8 @@ public class ConversationService {
     }
 
     private static final Pattern NOT_AN_ANSWER = Pattern.compile(
-            "\\?|(?i)\\b(where|what|when|why|how|who|know|leave|parcel|order|later|wait|kab|kahan|kya|pata nahi)\\b"
+            "\\?|(?i)\\b(where|what|when|why|how|who|know|leave|parcel|order|later|wait|kab|kahan|kya|pata nahi"
+                    + "|hold|minute|thanks?|call|ok|okay|one sec|ruk\\w*|dhanyavaad)\\b|रुक|धन्यवाद|நன்றி|இருங்க"
                     + "|कब|कहाँ|कहां|क्या|पता नहीं|எங்கே|எப்போது|என்ன|தெரியாது");
 
     /** A landmark is a few words, not a question or a refusal. */

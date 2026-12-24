@@ -73,6 +73,7 @@ class EvalFlowTest {
     }
 
     @Autowired FakeLlm llm;
+    @Autowired com.ndrrescue.chat.ConversationService conversations;
 
     static Label intent(Label.Intent intent, String day, String slot) {
         return new Label(List.of(intent), day, slot, null);
@@ -615,7 +616,9 @@ class EvalFlowTest {
         assertThat(TMS.writes).isEmpty();
 
         llm.answer = intent(Label.Intent.RESCHEDULE, "tomorrow", "afternoon");
-        assertThat(say(id, "after lunch once I have slept on it")).contains("booked", "25 Dec", "afternoon");
+        assertThat(say(id, "after lunch once I have slept on it")).contains("25 Dec", "afternoon", "yes");
+        assertThat(TMS.writes).isEmpty();
+        assertThat(say(id, "yes")).contains("booked", "25 Dec", "afternoon");
     }
 
     @Test
@@ -866,5 +869,86 @@ class EvalFlowTest {
         say(id, "yes");
 
         assertThat(TMS.writes).containsExactly("address", "payment-mode");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"no, I don't want to cancel", "no no I never said return it", "I didn't ask to cancel",
+        "i did not cancel", "why should I return it", "what happens if I cancel", "ok wait", "ha ha very funny"})
+    void aReturnQuestionIsNotAnsweredByARefusalOrAQuestion(String second) {
+        String id = start("AWB1");
+        say(id, "please return this parcel");
+
+        say(id, second);
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"👎", "will I get a refund if I return it?"})
+    void aReturnQuestionDoesNotStayOpen(String between) {
+        String id = start("AWB1");
+        say(id, "please return this parcel");
+        say(id, between);
+
+        say(id, "ok");
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void handingAChatBackForgetsTheOpenQuestion() {
+        String id = start("AWB1");
+        say(id, "please return this parcel");
+        conversations.takeOver(java.util.UUID.fromString(id), true);
+        conversations.takeOver(java.util.UUID.fromString(id), false);
+
+        say(id, "ok");
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void okNoDoesNotBookAGuessedDay() {
+        String id = start("AWB1");
+        say(id, "saturdya morning");
+
+        say(id, "ok no");
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void aRefundQuestionDoesNotSwallowTheReturnRequest() {
+        String id = start("AWB1");
+
+        String reply = say(id, "return this order please. will I get a refund?");
+        assertThat(TMS.writes).isEmpty();
+        assertThat(reply).contains("return");
+
+        say(id, "yes");
+        assertThat(TMS.writes).containsExactly("rto");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"hold on", "one minute", "thank you so much", "call me first"})
+    void smallTalkIsNotSavedAsALandmark(String text) {
+        String id = start("AWB1");
+        say(id, "new address Flat 9, Sea View, 600020");
+
+        say(id, text);
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void aDayOnlyTheModelSawIsConfirmedFirst() {
+        String id = start("AWB1");
+        llm.answer = intent(Label.Intent.RESCHEDULE, "tomorrow", "morning");
+
+        say(id, "any time when I am free is fine");
+        assertThat(TMS.writes).isEmpty();
+
+        say(id, "yes");
+        assertThat(TMS.writes).containsExactly("reattempt");
     }
 }

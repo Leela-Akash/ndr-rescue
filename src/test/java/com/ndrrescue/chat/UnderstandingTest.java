@@ -99,4 +99,44 @@ class UnderstandingTest {
     void payingCashNeverSwitchesToPrepaid(String text) {
         assertThat(Rules.payNow(text)).isFalse();
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"कृपया मुझे दोबारा संपर्क न करें", "mera number hata do apni list se", "delete my number",
+        "leave me alone, no messages", "stop this", "ஸ்டாப் பண்ணுங்க", "बंद करो ये सब", "என்னை தொடர்பு கொள்ள வேண்டாம்"})
+    void moreWaysOfAskingToStop(String text) {
+        assertThat(Rules.stop(text)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"don't call me, I am in a meeting. Tomorrow evening",
+        "don't call me I will be at the office tomorrow", "Please do not call, leave it with the security",
+        "near bus stop send me a message when you reach", "aapka message mila parcel nahi chahiye",
+        "மெசேஜ் பார்த்தேன் பார்சல் வேண்டாம்", "I don't want to stop messages",
+        "आपका मैसेज मिला, सामान नहीं चाहिए"})
+    void mentioningMessagesOrCallsIsNotAnOptOut(String text) {
+        assertThat(Rules.stop(text)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ok wait", "ok let me think", "ji ek minute rukiye", "ha ha very funny", "ok cash only",
+        "ok cash dunga", "haan cash hi dunga", "ok no", "ok don't", "sure, but not now", "kar do mat",
+        "ok why should I", "ठीक है, रुकिए", "சரி, கொஞ்சம் இருங்க"})
+    void somethingThatOnlyStartsLikeAYesIsNotOne(String text) {
+        assertThat(Rules.clearYes(text)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"yes", "yes please go ahead and return it", "haan online kar do", "हाँ, सही है",
+        "ஆம், சரி", "ஆமா, திருப்பி அனுப்புங்க", "ok tomorrow morning"})
+    void aPlainYes(String text) {
+        assertThat(Rules.clearYes(text)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"I can pay only cash now", "I will pay cash now", "I want to pay cash on delivery now",
+        "let me pay when it arrives now", "I will pay the delivery boy by card", "I'll pay by card when he comes",
+        "send me the link to track", "tracking link bhej do", "ट्रैकिंग लिंक भेजो"})
+    void neitherCashNorATrackingLinkIsPrepaid(String text) {
+        assertThat(Rules.payNow(text)).isFalse();
+    }
 }
