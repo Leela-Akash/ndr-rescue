@@ -8,6 +8,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,6 +34,17 @@ public class KeyVault {
     /** Identifies a TMS tenant without revealing its key. */
     public String hash(String apiKey) {
         return HexFormat.of().formatHex(sha256(apiKey));
+    }
+
+    /** A value only this server can compute, for proving that a browser started a chat. */
+    public String sign(String value) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key.getEncoded(), "HmacSHA256"));
+            return HexFormat.of().formatHex(mac.doFinal(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Could not sign", e);
+        }
     }
 
     public String encrypt(String apiKey) {

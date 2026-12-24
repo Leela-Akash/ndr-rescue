@@ -72,8 +72,8 @@ function show(data) {
 }
 
 async function call(url, body) {
-  const response = await fetch(url, body ? {method: 'POST', headers: {'content-type': 'application/json'},
-      body: JSON.stringify(body)} : undefined);
+  const headers = {'content-type': 'application/json', 'x-chat-token': chat ? chat.token : ''};
+  const response = await fetch(url, body ? {method: 'POST', headers, body: JSON.stringify(body)} : {headers});
   if (!response.ok) {
     throw new Error(response.status === 429 ? 'Too many demo chats for now. Try again later.'
         : 'The sandbox is busy. Try again in a minute.');

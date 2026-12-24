@@ -4,6 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +62,71 @@ class ChatPageTest {
                 JsonNode.class);
     }
 
+    private ResponseEntity<JsonNode> call(HttpMethod method, String url, String token, Object body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        if (token != null) {
+            headers.set("X-Chat-Token", token);
+        }
+        return http.exchange(url, method, new HttpEntity<>(body, headers), JsonNode.class);
+    }
+
+    @Test
+    void knowingAChatsIdIsNotEnoughToReadOrWriteIt() {
+        String id = startChat().get("id").asText();
+        String other = startChat().get("token").asText();
+
+        for (String token : new String[] {null, "guess", other}) {
+            assertThat(call(HttpMethod.GET, "/chat/api/" + id, token, null).getStatusCode().value()).isEqualTo(404);
+            assertThat(call(HttpMethod.POST, "/chat/api/" + id + "/messages", token, Map.of("text", "stop"))
+                    .getStatusCode().value()).isEqualTo(404);
+        }
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void theChatPageCannotTakeEveryThread() throws Exception {
+        TMS.onRequest = path -> {
+            if (path.equals("/v1/sandbox/ndr")) {
+                pause(1_500);
+            }
+        };
+        var pool = Executors.newFixedThreadPool(6);
+        List<Callable<Integer>> starts = Collections.nCopies(6, () -> http.postForEntity("/chat/api/start",
+                Map.of("reason", "CUSTOMER_NOT_REACHABLE", "language", "en"), String.class).getStatusCode().value());
+        List<Integer> statuses = new ArrayList<>();
+        for (var done : pool.invokeAll(starts)) {
+            statuses.add(done.get());
+        }
+        pool.shutdown();
+
+        assertThat(statuses).contains(503).contains(200);
+    }
+
+    @Test
+    void aFailedSandboxCreateIsNotRepeated() {
+        AtomicInteger creates = new AtomicInteger();
+        TMS.sandboxStatus = 500;
+        TMS.onRequest = path -> {
+            if (path.equals("/v1/sandbox/ndr")) {
+                creates.incrementAndGet();
+            }
+        };
+
+        http.postForEntity("/chat/api/start", Map.of("reason", "CUSTOMER_NOT_REACHABLE", "language", "en"),
+                String.class);
+
+        assertThat(creates).hasValue(1);
+    }
+
+    private static void pause(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     @Test
     void thePageIsPublicAndTheRootLeadsToIt() {
         assertThat(http.getForObject("/chat.html", String.class)).contains("NDR Rescue", "rescue-demo");
@@ -63,8 +139,9 @@ class ChatPageTest {
         String id = started.get("id").asText();
         assertThat(started.get("messages").get(0).get("text").asText()).isNotBlank();
 
-        http.postForObject("/chat/api/" + id + "/messages", Map.of("text", "tomorrow morning"), JsonNode.class);
-        JsonNode chat = http.getForObject("/chat/api/" + id, JsonNode.class);
+        String token = started.get("token").asText();
+        call(HttpMethod.POST, "/chat/api/" + id + "/messages", token, Map.of("text", "tomorrow morning"));
+        JsonNode chat = call(HttpMethod.GET, "/chat/api/" + id, token, null).getBody();
 
         assertThat(TMS.writes).containsExactly("reattempt");
         assertThat(chat.get("messages")).hasSize(3);

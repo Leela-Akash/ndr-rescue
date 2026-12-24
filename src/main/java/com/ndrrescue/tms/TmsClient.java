@@ -68,7 +68,11 @@ public class TmsClient {
                 .put("language", language)
                 .put("customer_name", "Demo customer")
                 .toString();
-        return call(apiKey, "/v1/sandbox/ndr", body, null, deadline).path("awb").asText();
+        // One attempt only: there is no idempotency key, so a retry could make a second delivery.
+        if (!waitForSlot(apiKey, deadline)) {
+            throw new TmsException(429, "RATE_LIMITED", 0);
+        }
+        return send(apiKey, "/v1/sandbox/ndr", body, null, deadline).path("awb").asText();
     }
 
     /** action is the last part of the path: reattempt, address, payment-mode, rto or opt-out. */

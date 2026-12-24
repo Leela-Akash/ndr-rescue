@@ -44,6 +44,7 @@ public class FakeTms implements AutoCloseable {
     private ObjectNode shipment;
     public volatile boolean optedOut;
     public volatile String attemptedAt = "";
+    public volatile int sandboxStatus = 201;
 
     public FakeTms() {
         try {
@@ -92,6 +93,7 @@ public class FakeTms implements AutoCloseable {
         idempotency.clear();
         optedOut = false;
         attemptedAt = "";
+        sandboxStatus = 201;
         writeDelayMillis = 0;
         reason = "CUSTOMER_NOT_REACHABLE";
         shipment = json.createObjectNode().put("awb", "AWB1").put("status", "NDR").put("payment_mode", "COD");
@@ -109,7 +111,7 @@ public class FakeTms implements AutoCloseable {
                     + reason + "\",\"attempted_at\":\"" + attemptedAt + "\",\"customer\":{\"preferred_language\":null}}],"
                     + "\"total\":1,\"next_page\":null}");
         } else if (path.equals("/v1/sandbox/ndr")) {
-            send(exchange, 201, "{\"awb\":\"AWB1\"}");
+            send(exchange, sandboxStatus, "{\"awb\":\"AWB1\"}");
         } else if (path.startsWith("/v1/pincodes/")) {
             String pin = path.substring(path.lastIndexOf('/') + 1);
             boolean valid = pin.matches("\\d{6}");

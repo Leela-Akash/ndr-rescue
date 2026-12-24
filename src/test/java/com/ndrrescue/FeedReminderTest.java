@@ -101,6 +101,26 @@ class FeedReminderTest {
     }
 
     @Test
+    void noReminderForSomeoneTheTmsSaysHasOptedOut() {
+        conversations.start(FakeTms.KEY, "AWB1", "FEED").orElseThrow();
+        TMS.optedOut = true; // the desk or the brand did it, not this app
+
+        reminders.sendDue(later(31));
+
+        assertThat(count("SELECT count(*) FROM messages")).isEqualTo(1);
+    }
+
+    @Test
+    void noReminderWhileAPersonHasAnotherChatAboutTheParcel() {
+        conversations.start(FakeTms.KEY, "AWB1", "FEED").orElseThrow();
+        conversations.takeOver(conversations.start(FakeTms.KEY, "AWB1").orElseThrow().conversationId(), true);
+
+        reminders.sendDue(later(31));
+
+        assertThat(count("SELECT count(*) FROM events WHERE type = 'REMINDER_SENT'")).isZero();
+    }
+
+    @Test
     void noReminderAfterAReplyAStopATakeoverOrForAGradersChat() {
         var replied = conversations.start(FakeTms.KEY, "AWB1", "WEB").orElseThrow().conversationId();
         conversations.handle(replied, "tomorrow morning");

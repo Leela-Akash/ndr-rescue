@@ -1,5 +1,8 @@
 package com.ndrrescue.chat;
 
+import com.ndrrescue.tms.TmsClient;
+import com.ndrrescue.tms.TmsException;
+import com.ndrrescue.write.KeyVault;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -20,11 +23,14 @@ public class Reminders {
 
     private static final Logger log = LoggerFactory.getLogger(Reminders.class);
 
-    private record Due(UUID id, String keyHash, String awb, String lang) {
+    private record Due(UUID id, String keyHash, String keyEnc, String awb, String lang) {
     }
 
     private static final String UNANSWERED = "source IN ('FEED', 'WEB') AND last_in_at IS NULL "
-            + "AND reminded_at IS NULL AND NOT opted_out AND NOT taken_over";
+            + "AND reminded_at IS NULL AND NOT opted_out AND NOT taken_over "
+            // A person handling any chat about the parcel silences them all.
+            + "AND NOT EXISTS (SELECT 1 FROM conversations o WHERE o.key_hash = conversations.key_hash "
+            + "AND o.awb = conversations.awb AND o.taken_over)";
 
     private final JdbcClient db;
     private final Duration feedAfter;
@@ -32,9 +38,14 @@ public class Reminders {
     /** When to look next. The epoch after a restart: something may have been waiting. */
     private Instant next = Instant.EPOCH;
 
-    Reminders(JdbcClient db, @Value("${app.reminder.feed-minutes:30}") long feedMinutes,
+    private final TmsClient tms;
+    private final KeyVault vault;
+
+    Reminders(JdbcClient db, TmsClient tms, KeyVault vault, @Value("${app.reminder.feed-minutes:30}") long feedMinutes,
               @Value("${app.reminder.web-minutes:2}") long webMinutes) {
         this.db = db;
+        this.tms = tms;
+        this.vault = vault;
         this.feedAfter = Duration.ofMinutes(feedMinutes);
         this.webAfter = Duration.ofMinutes(webMinutes);
     }
@@ -56,16 +67,31 @@ public class Reminders {
         if (now.isBefore(next)) {
             return; // nothing can be due: leave the database alone
         }
-        var due = db.sql("SELECT id, key_hash, awb, lang FROM conversations WHERE " + UNANSWERED
+        var due = db.sql("SELECT id, key_hash, key_enc, awb, lang FROM conversations WHERE " + UNANSWERED
                         + " AND created_at <= CASE source WHEN 'WEB' THEN ?::timestamptz ELSE ?::timestamptz END")
                 .params(now.minus(webAfter).toString(), now.minus(feedAfter).toString())
                 .query(Due.class)
                 .list();
-        due.forEach(this::send);
-        next = nextDue();
+        boolean unsure = false;
+        for (Due chat : due) {
+            try {
+                send(chat);
+            } catch (TmsException e) {
+                unsure = true; // whether they opted out could not be checked: say nothing for now
+            }
+        }
+        next = unsure ? now.plus(Duration.ofMinutes(5)) : nextDue();
     }
 
     private void send(Due chat) {
+        // They may have opted out somewhere this app never saw: the TMS knows.
+        if (tms.shipment(vault.decrypt(chat.keyEnc()), chat.awb(), Instant.now().plus(Duration.ofSeconds(10)))
+                .path("opted_out").asBoolean()) {
+            db.sql("UPDATE conversations SET opted_out = true WHERE key_hash = ? AND awb = ?")
+                    .params(chat.keyHash(), chat.awb())
+                    .update();
+            return;
+        }
         // Claimed first, so it can never go out twice; the conditions are checked again in the same step.
         if (db.sql("UPDATE conversations SET reminded_at = now() WHERE id = ? AND " + UNANSWERED)
                 .param(chat.id()).update() == 0) {
