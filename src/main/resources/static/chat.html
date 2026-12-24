@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NDR Rescue - demo chat</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.4 system-ui,sans-serif;margin:0;background:#e7ded5;height:100dvh;display:flex;justify-content:center}
+main{display:flex;flex-direction:column;width:100%;max-width:520px;background:#efe7de;height:100%}
+header{background:#075e54;color:#fff;padding:10px 14px}
+header h1{font-size:17px;margin:0}header small{opacity:.9}header a{color:#fff}
+#setup{padding:12px 14px;background:#fff;display:flex;flex-wrap:wrap;gap:8px}
+select,input,button{font:inherit;padding:8px;border:1px solid #bbb;border-radius:6px}
+button{background:#075e54;color:#fff;border:0;cursor:pointer}button:disabled{opacity:.5}
+#log{flex:1;overflow-y:auto;padding:12px}
+.msg{max-width:85%;padding:8px 12px;border-radius:10px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;background:#fff}
+.you{margin-left:auto;background:#d9fdd3}.desk{background:#ffe7b3}
+.msg b{display:block;font-size:12px;color:#075e54}
+#status{padding:4px 14px;font-size:13px;color:#444}
+form.send{display:flex;gap:8px;padding:10px}form.send input{flex:1;min-width:0}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>NDR Rescue - demo chat</h1>
+    <small>You are the customer whose delivery failed. Sandbox data only; do not type real details.
+      <br>Ops console: <a href="/console" target="_blank">/console</a> (user <b>demo</b>, password <b>rescue-demo</b>)</small>
+  </header>
+  <div id="setup">
+    <select id="reason" aria-label="Why the delivery failed">
+      <option value="CUSTOMER_NOT_REACHABLE">Customer not reachable</option>
+      <option value="ADDRESS_ISSUE">Address issue</option>
+      <option value="COD_NOT_READY">Cash not ready</option>
+      <option value="CUSTOMER_REFUSED">Customer refused</option>
+      <option value="FUTURE_DELIVERY_REQUESTED">Asked for a later date</option>
+    </select>
+    <select id="language" aria-label="Preferred language">
+      <option value="en">English</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option>
+    </select>
+    <button id="start">Start a failed delivery</button>
+  </div>
+  <div id="log" aria-live="polite"></div>
+  <div id="status" role="status">Choose a reason and press start. You can reply in English, Hinglish, Hindi or Tamil.</div>
+  <form class="send" id="send">
+    <input id="text" aria-label="Your message" placeholder="Type a message" maxlength="1000" autocomplete="off" disabled>
+    <button id="go" disabled>Send</button>
+  </form>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let chat = null, idle = 0;
+
+function show(data) {
+  chat = data;
+  $('log').replaceChildren(...data.messages.map(m => {
+    const box = document.createElement('div');
+    box.className = 'msg ' + m.from;
+    if (m.from !== 'you') {
+      const who = document.createElement('b');
+      who.textContent = m.from === 'desk' ? 'Ops desk (a person)' : 'Agent';
+      box.append(who);
+    }
+    box.append(m.text);   // text only, never HTML
+    return box;
+  }));
+  $('log').scrollTop = $('log').scrollHeight;
+  const writes = data.writes.length ? 'Written to the TMS: ' + data.writes.join(', ') : 'Nothing written to the TMS yet';
+  $('status').textContent = data.awb + ' · ' + writes + (data.withDesk ? ' · a person has this chat' : '')
+      + (data.optedOut ? ' · opted out' : '');
+  $('text').disabled = $('go').disabled = false;
+}
+
+async function call(url, body) {
+  const response = await fetch(url, body ? {method: 'POST', headers: {'content-type': 'application/json'},
+      body: JSON.stringify(body)} : undefined);
+  if (!response.ok) {
+    throw new Error(response.status === 429 ? 'Too many demo chats for now. Try again later.'
+        : 'The sandbox is busy. Try again in a minute.');
+  }
+  return response.json();
+}
+
+$('start').onclick = async () => {
+  $('start').disabled = true;
+  $('status').textContent = 'Creating a failed delivery in the sandbox…';
+  try {
+    show(await call('/chat/api/start', {reason: $('reason').value, language: $('language').value}));
+    idle = 0;
+    $('text').focus();
+  } catch (e) {
+    $('status').textContent = e.message;
+  }
+  $('start').disabled = false;
+};
+
+$('send').onsubmit = async event => {
+  event.preventDefault();
+  const text = $('text').value.trim();
+  if (!chat || !text) return;
+  $('text').value = '';
+  $('go').disabled = true;
+  try {
+    show(await call('/chat/api/' + chat.id + '/messages', {text}));
+    idle = 0;
+  } catch (e) {
+    $('status').textContent = e.message;
+    $('text').value = text;
+  }
+  $('go').disabled = false;
+};
+
+// Replies from the desk and reminders arrive by themselves. It stops after 10 quiet minutes,
+// so an open tab does not keep the database awake.
+setInterval(async () => {
+  if (!chat || document.hidden || idle++ > 120) return;
+  try {
+    const data = await call('/chat/api/' + chat.id);
+    if (data.messages.length !== chat.messages.length || data.withDesk !== chat.withDesk) show(data);
+  } catch (e) { /* the next tick tries again */ }
+}, 5000);
+</script>
+</body>
+</html>

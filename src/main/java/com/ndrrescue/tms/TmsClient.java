@@ -57,6 +57,16 @@ public class TmsClient {
         return call(apiKey, "/v1/pincodes/" + encode(pincode), null, null, deadline);
     }
 
+    /** The sandbox makes a new failed delivery, for the demo chat. Returns its AWB. */
+    public String sandboxNdr(String apiKey, String reason, String language, Instant deadline) {
+        String body = json.createObjectNode()
+                .put("reason_code", reason)
+                .put("language", language)
+                .put("customer_name", "Demo customer")
+                .toString();
+        return call(apiKey, "/v1/sandbox/ndr", body, null, deadline).path("awb").asText();
+    }
+
     /** action is the last part of the path: reattempt, address, payment-mode, rto or opt-out. */
     public JsonNode write(String apiKey, String awb, String action, String body, String idempotencyKey,
                           Instant deadline) {
@@ -116,8 +126,10 @@ public class TmsClient {
                 .timeout(Duration.ofMillis(millis))
                 .header("Authorization", "Bearer " + apiKey);
         if (body != null) {
+            if (idempotencyKey != null) {
+                request.header("Idempotency-Key", idempotencyKey);
+            }
             request.header("Content-Type", "application/json")
-                    .header("Idempotency-Key", idempotencyKey)
                     .POST(HttpRequest.BodyPublishers.ofString(body));
         }
         try {

@@ -11,7 +11,8 @@ transport system (Dellivery TMS sandbox). India AI Open, Round 2.
 | TMS client: rate limit, retries, one write per customer decision, resume after restart | working |
 | Reschedule | working |
 | Address, prepaid, return, opt-out; Hinglish, Hindi, Tamil; masking | working, limits in [EVAL](docs/EVAL.md) |
-| Ops console: list, filters, chat view, takeover, metrics (needs `CONSOLE_PASSWORD`) | working |
+| Ops console: list, filters, chat view, takeover, metrics. Login `ops` (`CONSOLE_PASSWORD`) or `demo` / `rescue-demo` (masked) | working |
+| Demo chat page at `/` (needs `TMS_API_KEY`) | working |
 | Feed polling, reminder, brand settings, cost per rescue | planned (phase C) |
 
 ## Run locally

@@ -105,6 +105,8 @@ public class FakeTms implements AutoCloseable {
         } else if (path.equals("/v1/ndr")) {
             send(exchange, 200, "{\"data\":[{\"ndr_id\":\"N1\",\"awb\":\"AWB1\",\"brand\":\"Plum\",\"reason_code\":\""
                     + reason + "\",\"customer\":{\"preferred_language\":null}}],\"next_page\":null}");
+        } else if (path.equals("/v1/sandbox/ndr")) {
+            send(exchange, 201, "{\"awb\":\"AWB1\"}");
         } else if (path.startsWith("/v1/pincodes/")) {
             String pin = path.substring(path.lastIndexOf('/') + 1);
             boolean valid = pin.matches("\\d{6}");

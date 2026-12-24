@@ -26,6 +26,8 @@ app:
   tms:
     base-url: ${TMS_BASE_URL:https://d2fx6o52qv8n2b.cloudfront.net}
     backoff-ms: 500
+    # This app's own sandbox tenant, for the demo chat page and the NDR feed.
+    demo-api-key: ${TMS_API_KEY:}
 
 spring:
   main:

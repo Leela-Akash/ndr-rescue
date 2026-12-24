@@ -88,6 +88,11 @@ public class ConversationService {
     }
 
     public Optional<Started> start(String apiKey, String awb) {
+        return start(apiKey, awb, "EVAL");
+    }
+
+    /** source is EVAL (grader hook), WEB (demo chat page) or FEED (NDR feed). */
+    public Optional<Started> start(String apiKey, String awb, String source) {
         Instant deadline = Instant.now().plus(START_BUDGET);
         // Reading from the TMS first also proves the key is valid before anything is stored.
         JsonNode ndr = tms.ndr(apiKey, awb, deadline).path("data").path(0);
@@ -100,8 +105,9 @@ public class ConversationService {
         String keyHash = vault.hash(apiKey);
         String brand = ndr.path("brand").asText();
         String reason = ndr.path("reason_code").asText();
-        db.sql("INSERT INTO conversations (id, key_hash, key_enc, awb, brand, reason_code) VALUES (?, ?, ?, ?, ?, ?)")
-                .params(id, keyHash, vault.encrypt(apiKey), awb, brand, reason)
+        db.sql("INSERT INTO conversations (id, key_hash, key_enc, awb, brand, reason_code, source) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?)")
+                .params(id, keyHash, vault.encrypt(apiKey), awb, brand, reason, source)
                 .update();
         db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, 'CONVERSATION_STARTED', ?)")
                 .params(keyHash, awb, reason)
