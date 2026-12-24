@@ -169,7 +169,8 @@ final class Rules {
         if (any(KEEP_WRITING, said)) {
             return false;
         }
-        boolean callsMatter = !any(DELIVERY_ASKED, said);
+        // Short forms of a day count too: "don't call, kl aana" is about the parcel, not about us.
+        boolean callsMatter = !any(DELIVERY_ASKED, normalise(Words.normalise(text).text()));
         return any(STOP, said) || clauses(text).map(String::strip).anyMatch(part -> any(NO_MESSAGES, part)
                 || any(NO_MORE_CALLS, part) || (callsMatter && any(NO_CALLS, part)));
     }

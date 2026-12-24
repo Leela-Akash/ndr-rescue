@@ -390,6 +390,14 @@ class EvalFlowTest {
         assertThat(TMS.writes).containsExactly("opt-out");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"don't call, kl aana", "don't call, tmrw aana", "dont call, prso aa jana"})
+    void aShortFormForTheDayIsADeliveryInstructionNotAnOptOut(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).doesNotContain("opt-out");
+    }
+
     @Test
     void beingToldToStopWastingTimeIsNotAnOptOut() {
         String id = start("AWB1");
