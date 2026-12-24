@@ -27,8 +27,8 @@ Rows below that name an older build were not repeated on this one, unless the ne
   slowest 527 ms.
 - "if I am home I will pay by UPI" wrote nothing and asked; "yes" switched it to prepaid (`DLVA950100688`).
 - The verb-last STOP and the conditional booking below were repeated and behaved the same.
-- Not repeated on this build: the scripted console checks. This build changes only how a conditional offer to
-  pay is handled.
+- Scripted console checks, run by the author: all passed. Takeover, also while a message was waiting 30 s for the
+  TMS (no reply, nothing written); demo address masking; the list refreshes itself; one reminder and no second one.
 
 ## Checked on build `134138b`
 
