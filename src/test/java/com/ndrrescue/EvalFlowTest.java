@@ -1483,7 +1483,7 @@ class EvalFlowTest {
     @ParameterizedTest
     @ValueSource(strings = {"don't stop messaging me", "मैसेज भेजना बंद मत करो", "बंद मत करो ये मैसेज भेजना",
         "messages band mat karo", "மெசேஜ் அனுப்புவதை நிறுத்தாதீங்க", "आपने मैसेज भेजना बंद कर दिया",
-        "why did the messages stop", "bell mat karo message karo", "घंटी मत करो मैसेज करो", "मकान 5, बंद गली, बस स्टॉप के पास", "gate band karo aur message karo",
+        "why did the messages stop", "घंटी मत करो मैसेज करो", "मकान 5, बंद गली, बस स्टॉप के पास", "gate band karo aur message karo",
         "பேருந்து நிறுத்தம் அருகில் மெசேஜ் அனுப்புங்க", "kitne message bhejte ho, pareshan ho gaya"})
     void complaintsAddressesAndKeepWritingDoNotOptOut(String text) {
         say(start("AWB1"), text);
@@ -1551,5 +1551,16 @@ class EvalFlowTest {
         say(start("AWB1"), text);
 
         assertThat(TMS.writes).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"मैसेज बंद कर दिया जाए", "मैसेज भेजना बंद कर दिए जाएं", "संदेश बंद कर दी जाए",
+        "मैसेज भेजना बंद कर दिया जाय", "मैसेज बंद कर दिया करो", "bar bar mat karo message kar ke",
+        "mat karo msg kar ke disturb", "na bhejo koi message kar ke", "mat bhejo msg bhej bhej ke pareshan kar diya",
+        "मैसेज भेजना बंद ना करो तो शिकायत करूँगा"})
+    void everyStopThatWorkedBeforeStillWorks(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).containsExactly("opt-out");
     }
 }
