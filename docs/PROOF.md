@@ -1,8 +1,8 @@
 # Proof, requirement by requirement
 
-Checked on 24 Dec 2026. Live build `134138b` (`/health` shows it). Later commits change documents only.
+Checked on 24 Dec 2026. Live build `4611f48` (`/health` shows it). Later commits change documents only.
 Rows below that name an older build were not repeated on this one, unless the next section says so.
-585 tests, 0 failures, 1 skipped (a smoke test that needs a real TMS key); CI runs them on every push.
+599 tests, 0 failures, 1 skipped (a smoke test that needs a real TMS key); CI runs them on every push.
 
 **Words used:** *live* = seen on the deployed app; *test* = an automated test (class and method);
 *local* = seen on a copy run on the developer's PC.
@@ -18,6 +18,17 @@ Rows below that name an older build were not repeated on this one, unless the ne
 | M4 write-back and per-shipment timeline | live: re-attempt, address, payment link, return and opt-out read back from the TMS; `ConsoleTest.listsChatsWithFiltersTimelineAndMetricsAndNeverTheKey` | delivery itself: the sandbox reports none |
 | M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live on `87ba44c`: takeover, also in mid-message, demo address masking and self-refresh; local screenshots of the final layout on desktop and 390 px | how the final layout looks has not been checked on the live link |
 | M6 masked PII, no refund or discount promises, STOP | `addressesAndNumbersNeverReachTheModel`, `GroqClassifierTest.masksNumbersAndHoldsBackAddresses`, `stopWorksInEveryLanguage`, `stopOptsOutAndNothingIsEverSentAgain`. Live: refund, prompt injection and STOP-then-book in several languages | masking uses word lists: a name, or an address with none of the words, can pass |
+
+## Checked on build `4611f48`
+
+- A parcel returned by the desk (`DLVA950100689`): four requests in four languages got "this parcel is closed"
+  and nothing was written.
+- 12 chats back to back through the eval endpoints: 12/12 correct in the TMS in 63 s, median 298 ms,
+  slowest 527 ms.
+- "if I am home I will pay by UPI" wrote nothing and asked; "yes" switched it to prepaid (`DLVA950100688`).
+- The verb-last STOP and the conditional booking below were repeated and behaved the same.
+- Not repeated on this build: the scripted console checks. This build changes only how a conditional offer to
+  pay is handled.
 
 ## Checked on build `134138b`
 
