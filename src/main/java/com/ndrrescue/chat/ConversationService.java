@@ -140,7 +140,14 @@ public class ConversationService {
         Brands.Brand rules = brands.of(brand);
         Lang lang = allowed(rules, preferred.equals("hi") ? Lang.HI : preferred.equals("ta") ? Lang.TA : Lang.EN);
         setLanguage(id, lang);
-        String opening = new Templates(lang).opening(brand, reason, rules.formal());
+        boolean closed = DecisionService.closedStatus(shipment.path("status").asText());
+        if (closed) {
+            decisions.recordClosed(keyHash, awb);
+            // Nothing to chase with the customer; the desk should look.
+            db.sql("UPDATE conversations SET reminded_at = now(), needs_human = true WHERE id = ?").param(id).update();
+        }
+        String opening = closed ? new Templates(lang).parcelClosed()
+                : new Templates(lang).opening(brand, reason, rules.formal());
         save(id, "OUT", opening);
         reminders.opened(source);
         return Optional.of(new Started(id, List.of(opening)));
@@ -180,7 +187,7 @@ public class ConversationService {
         }
         try {
             Brands.Brand rules = brands.of(brandOf(id));
-            Lang.of(stored(text)).ifPresent(lang -> setLanguage(id, allowed(rules, lang)));
+            Lang.of(Words.normalise(stored(text)).text()).ifPresent(lang -> setLanguage(id, allowed(rules, lang)));
             Conversation chat = find(id).orElseThrow(); // read again: it may have changed while we waited
             save(id, "IN", stored(text));
             db.sql("UPDATE conversations SET last_in_at = now() WHERE id = ?").param(id).update();
@@ -190,7 +197,8 @@ public class ConversationService {
             } else if (chat.optedOut() || takenOver(id)) {
                 return Optional.of(List.of()); // silent: opted out, or a person is handling this chat
             } else {
-                reply = reply(chat, stored(text));
+                reply = decisions.closed(chat.keyHash(), chat.awb()) ? closed(chat, stored(text))
+                        : reply(chat, stored(text));
                 if (find(id).orElseThrow().optedOut() && !reply.equals(chat.say().optedOut())) {
                     return Optional.of(List.of()); // STOP arrived while we were working
                 }
@@ -205,6 +213,24 @@ public class ConversationService {
         } finally {
             lock.unlock();
         }
+    }
+
+    /** Nothing can change any more: say so, and leave it with the desk. */
+    private String closed(Conversation chat, String text) {
+        ask(chat.id(), null, null);
+        saveDraft(chat.id(), null, null);
+        if ("RTO".equals(chat.doneKind()) && Rules.affirm(text)) {
+            return chat.say().returnAlready();
+        }
+        // STOP still counts here, also in words only the model can read.
+        if (Rules.mentionsContact(text) && label(chat, text).map(Label::intents).orElse(List.of())
+                .contains(Label.Intent.STOP_MESSAGES)) {
+            markShipmentOptedOut(chat);
+            optOut(chat);
+            return chat.say().optedOut();
+        }
+        db.sql("UPDATE conversations SET needs_human = true WHERE id = ?").param(chat.id()).update();
+        return chat.say().parcelClosed();
     }
 
     public boolean takenOver(UUID id) {
@@ -583,7 +609,7 @@ public class ConversationService {
                 case PAYMENT -> chat.say().payAlready();
                 default -> chat.say().returnAlready();
             };
-            case NO -> chat.say().changed();
+            case NO -> decisions.closed(chat.keyHash(), chat.awb()) ? closed(chat, text) : chat.say().changed();
             case UNKNOWN -> chat.say().cannotCheck();
         };
     }
@@ -807,7 +833,7 @@ public class ConversationService {
         return switch (decisions.check(vault.decrypt(chat.keyEnc()), chat.awb(), WriteKind.REATTEMPT, request,
                 deadline())) {
             case YES -> chat.say().alreadyBooked(chat.bookedDate(), chat.bookedSlot());
-            case NO -> chat.say().changedSince(openDays(today));
+            case NO -> decisions.closed(chat.keyHash(), chat.awb()) ? closed(chat, "") : chat.say().changedSince(openDays(today));
             case UNKNOWN -> chat.say().cannotCheck();
         };
     }

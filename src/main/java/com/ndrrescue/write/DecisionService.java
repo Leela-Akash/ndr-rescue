@@ -55,6 +55,10 @@ public class DecisionService {
     public Result write(UUID conversationId, String apiKey, String awb, WriteKind kind, ObjectNode request,
                         Instant deadline) {
         String keyHash = vault.hash(apiKey);
+        // A parcel on its way back is finished: only STOP may still be written for it.
+        if (kind != WriteKind.OPT_OUT && closed(keyHash, awb)) {
+            return Result.REJECTED;
+        }
         if (kind == WriteKind.OPT_OUT) {
             // STOP never waits behind an older write: those are dropped, not retried.
             db.sql("UPDATE decisions SET status = 'SUPERSEDED', updated_at = now() "
@@ -68,6 +72,9 @@ public class DecisionService {
                     return Result.UNCONFIRMED;
                 }
             }
+            if (closed(keyHash, awb)) {
+                return Result.REJECTED; // the older write was the return
+            }
             // We did exactly this before. Send nothing only if the TMS still shows it: the desk, a
             // return or a later change may have undone it since.
             if (wroteBefore(keyHash, awb, kind, request)) {
@@ -79,7 +86,12 @@ public class DecisionService {
                     case UNKNOWN -> {
                         return Result.UNCONFIRMED;
                     }
-                    case NO -> log.info("An earlier {} no longer holds, writing again", kind);
+                    case NO -> {
+                        if (closed(keyHash, awb)) {
+                            return Result.REJECTED; // the look we just took showed it has been returned
+                        }
+                        log.info("An earlier {} no longer holds, writing again", kind);
+                    }
                 }
             }
         }
@@ -113,11 +125,37 @@ public class DecisionService {
     /** Asks the TMS whether the shipment is still in the state a write asked for. */
     public Check check(String apiKey, String awb, WriteKind kind, JsonNode request, Instant deadline) {
         try {
-            return kind.holds(tms.shipment(apiKey, awb, deadline), request) ? Check.YES : Check.NO;
+            JsonNode shipment = tms.shipment(apiKey, awb, deadline);
+            if (closedStatus(shipment.path("status").asText())) {
+                recordClosed(vault.hash(apiKey), awb);
+                return kind == WriteKind.RTO ? Check.YES : Check.NO;
+            }
+            return kind.holds(shipment, request) ? Check.YES : Check.NO;
         } catch (TmsException e) {
             log.warn("Could not check a {} with the TMS: {}", kind, e.getMessage());
             return Check.UNKNOWN;
         }
+    }
+
+    /** Returned, delivered or cancelled: nothing about its delivery can change any more. */
+    public static boolean closedStatus(String status) {
+        return status.startsWith("RTO") || status.equals("DELIVERED") || status.equals("CANCELLED");
+    }
+
+    public void recordClosed(String keyHash, String awb) {
+        db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, 'SHIPMENT_CLOSED', 'no more changes')")
+                .params(keyHash, awb)
+                .update();
+    }
+
+    /** As far as we know: what the TMS showed us, or a return we made ourselves. No TMS call. */
+    public boolean closed(String keyHash, String awb) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM events WHERE key_hash = ? AND awb = ? AND type = 'SHIPMENT_CLOSED') "
+                        + "OR EXISTS (SELECT 1 FROM decisions WHERE key_hash = ? AND awb = ? AND kind = 'RTO' "
+                        + "AND status = 'SUCCEEDED')")
+                .params(keyHash, awb, keyHash, awb)
+                .query(Boolean.class)
+                .single();
     }
 
     /** True once the customer's STOP is on record here, even if the TMS has not taken it yet. */
@@ -225,6 +263,10 @@ public class DecisionService {
         // STOP beats everything, also a write that was already queued or waiting for a retry.
         if (decision.kind() != WriteKind.OPT_OUT && stopRecorded(decision.keyHash(), decision.awb())) {
             return finish(decision, "SUPERSEDED", Result.OPTED_OUT);
+        }
+        if (decision.kind() != WriteKind.OPT_OUT && decision.kind() != WriteKind.RTO
+                && closed(decision.keyHash(), decision.awb())) {
+            return finish(decision, "SUPERSEDED", Result.REJECTED); // returned while this one was waiting
         }
         try {
             tms.write(apiKey, decision.awb(), decision.kind().path(), decision.body(), decision.id().toString(),

@@ -33,7 +33,7 @@ final class AddressReader {
             "address|\\b(to|is|at|my|the)\\b|पता|முகவரி|அட்ரஸ்", CI);
     private static final Pattern ADDRESS_CHANGE = Pattern.compile(
             "(address|पता|முகவரி|அட்ரஸ்).*(wrong|change|new|missing|update|correct|galat|badal|गलत|बदल|தவறு|மாற்ற|மாத்த)"
-                    + "|(wrong|new|change|update|correct|galat) .{0,20}(address|पता)", CI);
+                    + "|(wrong|new|change|update|correct|galat|naya|nayi|नया|नई|புதிய) .{0,20}(address|पता|முகவரி|அட்ரஸ்)", CI);
     private static final Pattern LEAD_IN = Pattern.compile(
             "^.*(address is|address:|new address|full address|पता है|पता:|முகவரி:)\\s*:?", CI | Pattern.DOTALL);
     private static final Pattern COMPLAINT = Pattern.compile(

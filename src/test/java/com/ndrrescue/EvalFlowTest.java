@@ -304,21 +304,20 @@ class EvalFlowTest {
         TMS.deskReturns();
 
         assertThat(say(id, "Yes, correct")).doesNotContain("already booked");
-        assertThat(TMS.writes).hasSize(1);
+        assertThat(say(id, "tomorrow evening")).contains("closed");
 
-        assertThat(say(id, "tomorrow evening")).contains("booked");
-        assertThat(TMS.writes).hasSize(2);
-        assertThat(TMS.state().get("status").asText()).isEqualTo("REATTEMPT_SCHEDULED");
+        assertThat(TMS.writes).hasSize(1);
+        assertThat(TMS.state().get("status").asText()).isEqualTo("RTO_CONFIRMED");
     }
 
     @Test
-    void aSecondChatRebooksAfterAReturnInsteadOfTrustingItsOwnHistory() {
+    void aSecondChatOnAReturnedParcelDoesNotTrustItsOwnHistory() {
         say(start("AWB1"), "tomorrow evening");
         TMS.deskReturns();
 
-        assertThat(say(start("AWB1"), "tomorrow evening")).contains("booked");
+        assertThat(say(start("AWB1"), "tomorrow evening")).contains("closed");
 
-        assertThat(TMS.writes).hasSize(2);
+        assertThat(TMS.writes).hasSize(1);
     }
 
     @Test
@@ -464,7 +463,7 @@ class EvalFlowTest {
         assertThat(say(id, "Yes, correct")).contains("returned");
         assertThat(TMS.writes).containsExactly("rto");
 
-        TMS.reset();
+        clean(); // a second parcel: the first one is now closed
         String other = start("AWB1");
         say(other, "I don't want it anymore, return it");
         assertThat(say(other, "return it")).contains("returned");
@@ -973,5 +972,122 @@ class EvalFlowTest {
         say(id, text);
 
         assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void afterAReturnNothingElseIsWritten() {
+        String id = start("AWB1");
+        say(id, "cancel my order");
+        say(id, "yes");
+
+        assertThat(say(id, "deliver tomorrow morning")).contains("closed");
+        assertThat(say(id, "I will pay online now")).contains("closed");
+        assertThat(say(id, "new address: 12, Rose Street, near City Mall, 600020")).contains("closed");
+        assertThat(say(start("AWB1"), "deliver tomorrow morning")).contains("closed");
+
+        assertThat(TMS.writes).containsExactly("rto");
+    }
+
+    @Test
+    void aParcelAlreadyClosedWhenTheChatStartsGetsNoWritesButStopStillWorks() {
+        TMS.deskReturns();
+        String id = start("AWB1");
+
+        assertThat(say(id, "deliver tomorrow morning")).contains("closed");
+        assertThat(TMS.writes).isEmpty();
+
+        say(id, "STOP");
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"come on Sunday morning", "deliver it next month on the 5th", "delivr tommorow evning"})
+    void plainEnglishIsAnsweredInEnglishWhateverTheLastLanguageWas(String text) {
+        String id = start("AWB1");
+        say(id, "कल नहीं");
+
+        assertThat(say(id, text)).matches("[\\x00-\\x7F]+");
+    }
+
+    @Test
+    void hinglishWithoutTheUsualWordsIsStillAnsweredInHinglish() {
+        String id = start("AWB1");
+
+        assertThat(say(id, "agle mahine 5 tarikh ko bhejo")).contains("nahi");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"naya address: 12, Rose Street, City Mall ke paas, 99999",
+            "नया पता: 12, Rose Street, City Mall के पास, 99999",
+            "புதிய முகவரி: 12, Rose Street, City Mall அருகில், 99999"})
+    void aShortPincodeInANewAddressIsNamedInEveryLanguage(String text) {
+        String id = start("AWB1");
+
+        assertThat(say(id, text)).contains(" 6 ");
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void anUnconfirmedReturnThatLandsLaterStopsTheNextWrite() {
+        String id = start("AWB1");
+        say(id, "cancel my order");
+        TMS.fail(FakeTms.Fault.ERROR_BEFORE_COMMIT, 100);
+        say(id, "yes");
+        TMS.fail(FakeTms.Fault.NONE, 0);
+
+        say(id, "deliver tomorrow morning");
+
+        assertThat(TMS.writes).containsExactly("rto");
+    }
+
+    @Test
+    void theRetryJobDoesNotBookAParcelThatHasSinceBeenReturned() {
+        String id = start("AWB1");
+        TMS.fail(FakeTms.Fault.ERROR_BEFORE_COMMIT, 100);
+        say(id, "deliver tomorrow morning");
+        TMS.fail(FakeTms.Fault.NONE, 0);
+        TMS.deskReturns();
+        start("AWB1");
+
+        decisions.recover();
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void anOptOutOnlyTheModelRecognisesStillWorksOnAClosedParcel() {
+        TMS.deskReturns();
+        String id = start("AWB1");
+        llm.answer = intent(Label.Intent.STOP_MESSAGES, null, null);
+
+        say(id, "kindly leave this number out of your messages from here on");
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @Test
+    void afterTheDeskReturnsAParcelNobodyIsAskedToBookAgain() {
+        String id = start("AWB1");
+        say(id, "tomorrow evening");
+        TMS.deskReturns();
+
+        assertThat(say(id, "Yes, correct")).contains("closed").doesNotContain("book again");
+    }
+
+    @Test
+    void aChatOnAClosedParcelIsFlaggedForTheDesk() {
+        TMS.deskReturns();
+        start("AWB1");
+
+        assertThat(db.sql("SELECT needs_human FROM conversations").query(Boolean.class).single()).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"10 baje ke baad me aa jao", "saturday ko aa jao"})
+    void hinglishWithAnEnglishLookingWordStaysHinglish(String text) {
+        String id = start("AWB1");
+        say(id, "kal nahi");
+
+        assertThat(say(id, text)).matches("(?is).*\\b(din|shaam|subah)\\b.*");
     }
 }

@@ -166,6 +166,17 @@ record Templates(Lang lang) {
                 "நீங்கள் விலக்கப்பட்டீர்கள். இனி நாங்கள் செய்தி அனுப்ப மாட்டோம்.");
     }
 
+    String parcelClosed() {
+        return t("This parcel is closed or already going back to the seller, so I cannot change its delivery. "
+                        + "Our team has been told.",
+                "Ye parcel band ho chuka hai ya seller ko wapas ja raha hai, isliye delivery badal nahi sakti. "
+                        + "Hamari team ko bata diya hai.",
+                "यह पार्सल बंद हो चुका है या विक्रेता को वापस जा रहा है, इसलिए डिलीवरी बदली नहीं जा सकती। "
+                        + "हमारी टीम को बता दिया गया है।",
+                "இந்த பார்சல் முடிக்கப்பட்டது அல்லது விற்பனையாளருக்குத் திரும்புகிறது, அதனால் டெலிவரியை மாற்ற முடியாது. "
+                        + "எங்கள் குழுவிடம் தெரிவிக்கப்பட்டது.");
+    }
+
     String cannotCheck() {
         return t("I cannot check your booking right now. Our team will confirm it.",
                 "Abhi booking check nahi ho pa rahi. Hamari team confirm karegi.",

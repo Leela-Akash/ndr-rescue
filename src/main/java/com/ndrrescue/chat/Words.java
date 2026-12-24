@@ -22,6 +22,7 @@ final class Words {
             Map.entry("tmrw", "tomorrow"), Map.entry("tmr", "tomorrow"), Map.entry("tmrrw", "tomorrow"),
             Map.entry("tmro", "tomorrow"), Map.entry("2moro", "tomorrow"), Map.entry("2mrw", "tomorrow"),
             Map.entry("tomm", "tomorrow"),
+            Map.entry("tommorow", "tomorrow"), Map.entry("tommorrow", "tomorrow"), Map.entry("tomorow", "tomorrow"),
             Map.entry("evng", "evening"), Map.entry("evg", "evening"), Map.entry("eve", "evening"),
             Map.entry("mrng", "morning"), Map.entry("mrg", "morning"), Map.entry("morng", "morning"),
             Map.entry("aftn", "afternoon"),
