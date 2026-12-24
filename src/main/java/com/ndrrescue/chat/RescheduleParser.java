@@ -29,7 +29,9 @@ public final class RescheduleParser {
             Pattern.compile("[.!?;,\n।]|\\bbut\\b|\\binstead\\b|\\blekin\\b|\\bisliye\\b|लेकिन|इसलिए|ஆனால்");
     private static final Pattern NEGATION = Pattern.compile(
             "\\b(not|no|don'?t|can'?t|cannot|won'?t|never|nahi|nahin|mat)\\b|नहीं|" + START + "मत" + END
-                    + "|இல்லை|வேண்டாம்|முடியாது|மாட்டேன்");
+                    + "|இல்லை|வேண்டாம்|முடியாது|மாட்டேன்"
+                    // Saying when they are away is not asking for that day.
+                    + "|\\b(out of (station|town)|busy|away|travell?ing|bahar)\\b|बाहर|வெளியூர்|வெளியே");
     private static final Pattern DAY_AFTER = Pattern.compile(
             "\\bday after (tomorrow|tmrw)\\b|\\bparson?\\b|परसों|परसो|நாளை மறு ?நாள்|நாளன்னைக்கு");
     private static final Pattern TOMORROW =

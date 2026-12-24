@@ -18,6 +18,7 @@ final class AddressReader {
     private static final int CI = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     private static final Pattern PINCODE = Pattern.compile("(?<!\\d)\\d{6}(?!\\d)");
     private static final Pattern WRONG_PINCODE = Pattern.compile("(?<!\\d)(\\d{5}|\\d{7})(?!\\d)");
+    private static final Pattern PIN_WORD = Pattern.compile("\\bpin ?(code)?\\b|पिन|பின் ?கோடு", CI);
     private static final Pattern PINCODE_PHRASE = Pattern.compile(
             "(\\b(and )?(pin ?code|pin)\\b|पिन ?कोड|பின் ?கோடு)?\\s*(is |:|-)?\\s*(?<!\\d)\\d{5,7}(?!\\d)", CI);
     private static final Pattern HOUSE = Pattern.compile(
@@ -44,9 +45,11 @@ final class AddressReader {
 
     static Address read(String text) {
         String pincode = last(PINCODE, text);
-        boolean badPincode = pincode == null && WRONG_PINCODE.matcher(text).find();
-        boolean present = pincode != null || badPincode || HOUSE.matcher(text).find()
-                || ADDRESS_CHANGE.matcher(text).find();
+        boolean addressWords = HOUSE.matcher(text).find() || ADDRESS_CHANGE.matcher(text).find();
+        // "Order 12345" is not a wrong pincode: it needs a pin word or other address text beside it.
+        boolean badPincode = pincode == null && WRONG_PINCODE.matcher(text).find()
+                && (addressWords || PIN_WORD.matcher(text).find());
+        boolean present = pincode != null || badPincode || addressWords;
 
         String remaining = LEAD_IN.matcher(text).replaceFirst("");
         String lead = text.substring(0, text.length() - remaining.length());
@@ -86,6 +89,16 @@ final class AddressReader {
             rest.add(remaining);
         }
         return new Address(present, line1, landmark, pincode, badPincode, String.join(". ", rest));
+    }
+
+    /** True if the text has a house word or says the address changes, not just some number. */
+    static boolean namesHouse(String text) {
+        return HOUSE.matcher(text).find() || ADDRESS_CHANGE.matcher(text).find();
+    }
+
+    /** True for 5 or 7 digits, which is a mistyped pincode when a pincode is what we asked for. */
+    static boolean wrongLength(String text) {
+        return WRONG_PINCODE.matcher(text).find();
     }
 
     /** A bare answer to "which landmark?". */

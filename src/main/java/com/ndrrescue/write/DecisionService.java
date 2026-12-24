@@ -43,7 +43,7 @@ public class DecisionService {
     private final KeyVault vault;
     private final ObjectMapper json;
     /** Set when a write is left open, so the retry job touches the database only then. */
-    private final AtomicBoolean retryNeeded = new AtomicBoolean();
+    private final AtomicBoolean retryNeeded = new AtomicBoolean(true); // unknown after a restart
 
     DecisionService(JdbcClient db, TmsClient tms, KeyVault vault, ObjectMapper json) {
         this.db = db;
@@ -117,8 +117,12 @@ public class DecisionService {
 
     /** True once the customer's STOP is on record here, even if the TMS has not taken it yet. */
     public boolean stopRequested(String apiKey, String awb) {
+        return stopRecorded(vault.hash(apiKey), awb);
+    }
+
+    private boolean stopRecorded(String keyHash, String awb) {
         return db.sql("SELECT count(*) FROM decisions WHERE key_hash = ? AND awb = ? AND kind = 'OPT_OUT'")
-                .params(vault.hash(apiKey), awb)
+                .params(keyHash, awb)
                 .query(Integer.class)
                 .single() > 0;
     }
@@ -198,6 +202,10 @@ public class DecisionService {
     }
 
     private Result send(Decision decision, String apiKey, Instant deadline) {
+        // STOP beats everything, also a write that was already queued or waiting for a retry.
+        if (decision.kind() != WriteKind.OPT_OUT && stopRecorded(decision.keyHash(), decision.awb())) {
+            return finish(decision, "SUPERSEDED", Result.OPTED_OUT);
+        }
         try {
             tms.write(apiKey, decision.awb(), decision.kind().path(), decision.body(), decision.id().toString(),
                     deadline);

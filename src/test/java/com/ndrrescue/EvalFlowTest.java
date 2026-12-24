@@ -703,4 +703,63 @@ class EvalFlowTest {
 
         assertThat(send(id, "stop" + " it".repeat(60_000) + " x")).hasSize(1);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ஆன்லைன் பேமெண்ட் வேண்டாம்", "मैं ऑनलाइन पेमेंट नहीं करूंगा", "UPI se payment nahi karunga",
+        "Payment done online", "Is this prepaid?", "How do I pay online?", "ok I will keep it",
+        "Please don't stop messaging me", "Don't unsubscribe me", "Cancel order 12345 is not what I said, do not cancel",
+        "I am out of station today"})
+    void refusalsRemarksAndQuestionsWriteNothing(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"stop these messages", "please stop messages", "band karo messages", "messages band karo"})
+    void morePlainWaysOfSayingStopWorkWithoutAModel(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"where is my parcel?", "I don't know", "leave it", "come on 28th", "after 5 on monday"})
+    void aStrayReplyNeverBecomesPartOfAnAddress(String stray) {
+        String id = start("AWB1");
+        say(id, "New address: Flat 5, Green Park, 560038");
+
+        say(id, stray);
+        assertThat(TMS.writes).doesNotContain("address");
+        say(id, "SBI ATM");
+
+        assertThat(address("line1")).isEqualTo("Flat 5, Green Park");
+        assertThat(address("landmark")).isEqualTo("SBI ATM");
+    }
+
+    @Test
+    void aStopSentTwiceWhileTheTmsIsDownStillArrivesAndNothingElseDoes() {
+        String id = start("AWB1");
+        TMS.fail(FakeTms.Fault.ERROR_BEFORE_COMMIT, 8);
+        say(id, "tomorrow morning");
+        say(id, "STOP");
+
+        assertThat(send(id, "STOP")).isEmpty();
+        decisions.recover();
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @Test
+    void hostileSpacingIsReadQuickly() {
+        String id = start("AWB1");
+        long started = System.nanoTime();
+
+        for (String text : new String[] {"a" + " ".repeat(3_900) + "b", "a ".repeat(1_900) + "ke", "1 ".repeat(1_900),
+                "near " + "x ".repeat(1_900), "pin " + " \n".repeat(1_900)}) {
+            say(id, text);
+        }
+
+        assertThat((System.nanoTime() - started) / 1_000_000).isLessThan(8_000);
+    }
 }

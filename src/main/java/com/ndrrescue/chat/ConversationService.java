@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -36,6 +37,7 @@ public class ConversationService {
     private static final Duration BUDGET = Duration.ofSeconds(25);
     private static final int DAYS_AHEAD = 3;
     private static final int MAX_TEXT = 4_000;
+    private static final Pattern SPACES = Pattern.compile("\\s++");
 
     public record Started(UUID conversationId, List<String> messages) {
     }
@@ -114,9 +116,11 @@ public class ConversationService {
             return Optional.empty();
         }
         boolean stop = Rules.stop(stored(text));
-        if (stop && !found.get().optedOut()) {
-            // Recorded before we queue for the shipment, so a message still being handled stays silent.
+        boolean firstStop = stop && !found.get().optedOut();
+        if (stop) {
+            // Recorded before we queue for the shipment, so no other message can write or reply after it.
             markShipmentOptedOut(found.get());
+            optOut(found.get());
         }
         String shipment = found.get().keyHash() + "|" + found.get().awb();
         ReentrantLock lock = locks[Math.floorMod(shipment.hashCode(), locks.length)];
@@ -129,8 +133,8 @@ public class ConversationService {
             Conversation chat = find(id).orElseThrow(); // read again: it may have changed while we waited
             save(id, "IN", stored(text));
             String reply;
-            if (stop && !found.get().optedOut()) {
-                reply = optOut(chat);
+            if (firstStop) {
+                reply = chat.say().optedOut(); // one short confirmation, then silence
             } else if (chat.optedOut()) {
                 return Optional.of(List.of());
             } else {
@@ -165,16 +169,20 @@ public class ConversationService {
                 .update();
     }
 
-    /** One short confirmation, then silence. The TMS call is retried until it gets through. */
-    private String optOut(Conversation chat) {
+    /** Tells the TMS, once per shipment. The call is retried until it gets through. */
+    private void optOut(Conversation chat) {
+        if (decisions.stopRequested(vault.decrypt(chat.keyEnc()), chat.awb())) {
+            return;
+        }
         decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(), WriteKind.OPT_OUT,
                 json.createObjectNode(), Instant.now().plus(BUDGET));
-        return chat.say().optedOut();
     }
 
     /** Postgres cannot hold a zero byte, and nothing sensible needs more than this. */
     private static String stored(String text) {
-        String clean = text.replace("\u0000", "");
+        // Long runs of spaces make patterns slow, so each run becomes one space or line break.
+        String clean = SPACES.matcher(text.replace("\u0000", ""))
+                .replaceAll(run -> run.group().indexOf('\n') >= 0 ? "\n" : " ");
         return clean.length() <= MAX_TEXT ? clean : clean.substring(0, MAX_TEXT);
     }
 
@@ -195,8 +203,16 @@ public class ConversationService {
         }
         AddressReader.Address address = AddressReader.read(text);
         AddressDraft draft = draft(chat);
-        boolean hasAddress = address.present()
-                || (draft != null && (address.landmark() != null || address.line1() != null));
+        boolean mistyped = draft != null && draft.pincode() == null && AddressReader.wrongLength(text);
+        boolean hasAddress = address.present() || mistyped || (draft != null && (address.landmark() != null
+                || (address.line1() != null && draft.line1() == null && !namesDay(text, today))));
+        if (mistyped && !address.badPincode() && address.pincode() == null) {
+            address = new AddressReader.Address(true, null, address.landmark(), null, true, address.rest());
+        } else if (draft != null && draft.line1() != null && !AddressReader.namesHouse(text)) {
+            // "come on 28th" must not replace the house number already given.
+            address = new AddressReader.Address(address.present(), null, address.landmark(), address.pincode(),
+                    address.badPincode(), address.rest());
+        }
         String spoken = hasAddress ? address.rest() : text;
         RescheduleParser.Parsed said = RescheduleParser.parse(spoken, today);
         boolean namesDay = said.date() != null || said.slot() != null || said.ambiguous()
@@ -221,18 +237,16 @@ public class ConversationService {
         }
 
         List<String> replies = new ArrayList<>();
-        if (Rules.pay(spoken)) {
-            if (Rules.payQuestion(spoken)) {
-                ask(chat.id(), "PAY", null);
-                replies.add(chat.say().askPay());
-            } else {
-                replies.add(payOnline(chat));
-            }
+        if (Rules.payNow(spoken)) {
+            replies.add(payOnline(chat));
+        } else if (Rules.pay(spoken)) {
+            ask(chat.id(), "PAY", null);
+            replies.add(chat.say().askPay());
         }
         if (hasAddress) {
             replies.add(address(chat, address, draft));
         } else if (draft != null && !namesDay && replies.isEmpty() && !Rules.affirm(text) && !Rules.deny(text)
-                && !Rules.anger(text) && !Rules.offTopic(text)) {
+                && !Rules.anger(text) && !Rules.offTopic(text) && looksLikeAnswer(text)) {
             replies.add(address(chat, bareAnswer(address, draft, text), draft));
         }
         if (namesDay) {
@@ -297,7 +311,8 @@ public class ConversationService {
             }
             case STOP_MESSAGES -> {
                 markShipmentOptedOut(chat);
-                yield optOut(chat);
+                optOut(chat);
+                yield chat.say().optedOut();
             }
             // A model's yes never completes anything: the customer is asked again, plainly.
             case YES -> {
@@ -408,12 +423,26 @@ public class ConversationService {
             }
             return chat.say().askAddress(missing);
         }
+        String city = currentCity(apiKey, chat.awb());
+        if (city == null) {
+            ask(chat.id(), "ADDRESS", json.valueToTree(new AddressDraft(line1, landmark, pincode)).toString());
+            return chat.say().notConfirmed();
+        }
         ObjectNode request = json.createObjectNode()
                 .put("line1", line1)
                 .put("landmark", landmark)
-                .put("city", currentCity(apiKey, chat.awb()))
+                .put("city", city)
                 .put("pincode", pincode);
         return perform(chat, WriteKind.ADDRESS, request, chat.say().addressSaved(line1, landmark, pincode));
+    }
+
+    private static final Pattern NOT_AN_ANSWER = Pattern.compile(
+            "\\?|(?i)\\b(where|what|when|why|how|who|know|leave|parcel|order|later|wait|kab|kahan|kya|pata nahi)\\b"
+                    + "|कब|कहाँ|कहां|क्या|पता नहीं|எங்கே|எப்போது|என்ன|தெரியாது");
+
+    /** A landmark is a few words, not a question or a refusal. */
+    private static boolean looksLikeAnswer(String text) {
+        return text.strip().split("\\s+").length <= 6 && !NOT_AN_ANSWER.matcher(text).find() && !Rules.negated(text);
     }
 
     /** "SBI ATM" in answer to the one thing still missing. */
@@ -439,7 +468,7 @@ public class ConversationService {
             return tms.shipment(apiKey, awb, Instant.now().plus(Duration.ofSeconds(8)))
                     .path("address").path("city").asText();
         } catch (TmsException e) {
-            return "";
+            return null; // better not to write than to blank the city
         }
     }
 

@@ -73,9 +73,17 @@ class EvalController {
 
     @PostMapping("/{id}/messages")
     MessagesResponse message(@PathVariable UUID id, @RequestBody MessageRequest request) {
-        return limited(() -> conversations.handle(id, request.text() == null ? "" : request.text()))
-                .map(replies -> new MessagesResponse(wrap(replies)))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such conversation"));
+        if (!busy.tryAcquire()) {
+            // A customer message always gets a 200.
+            return new MessagesResponse(wrap(List.of("I am very busy right now. Please send that again in a minute.")));
+        }
+        try {
+            return conversations.handle(id, request.text() == null ? "" : request.text())
+                    .map(replies -> new MessagesResponse(wrap(replies)))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such conversation"));
+        } finally {
+            busy.release();
+        }
     }
 
     /** Passes on a bad key or AWB; anything else is a temporary TMS problem. */
