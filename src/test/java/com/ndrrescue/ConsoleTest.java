@@ -46,6 +46,7 @@ class ConsoleTest {
 
     @Autowired TestRestTemplate http;
     @Autowired JdbcClient db;
+    @Autowired com.ndrrescue.chat.ConversationService conversations;
 
     @BeforeEach
     void clean() {
@@ -118,6 +119,52 @@ class ConsoleTest {
         assertThat(TMS.writes).isEmpty();
         say(id, "STOP");
         assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @Test
+    void takeoverInTheMiddleOfAMessageStopsTheWriteAndTheReply() {
+        String id = start();
+        TMS.onRequest = path -> {
+            if (path.startsWith("/v1/pincodes/")) {
+                conversations.takeOver(java.util.UUID.fromString(id), true);
+            }
+        };
+
+        JsonNode reply = say(id, "new address Flat 9, Sea View, near City Mall, 600020");
+
+        assertThat(reply.get("messages")).isEmpty();
+        assertThat(TMS.writes).isEmpty();
+        assertThat(page("/console/chats/" + id)).contains("TAKEOVER");
+    }
+
+    @Test
+    void theDemoLoginSeesNoAddressOrNumberAndCannotActOnAnEvalChat() {
+        String id = start();
+        say(id, "new address Flat 9, Sea View, near City Mall, 600020");
+        say(id, "my other number is 98765 43210");
+        var demo = http.withBasicAuth("demo", "rescue-demo");
+
+        String chat = demo.getForObject("/console/chats/" + id, String.class);
+
+        assertThat(chat).contains("[address hidden]").doesNotContain("Flat 9", "Sea View", "600020", "City Mall",
+                "98765", "43210");
+        assertThat(page("/console/chats/" + id)).contains("Flat 9", "600020");
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("on", "true");
+        assertThat(demo.exchange("/console/chats/" + id + "/takeover", HttpMethod.POST,
+                new HttpEntity<>(form, headers), String.class).getStatusCode().value()).isEqualTo(403);
+    }
+
+    @Test
+    void aModelThatCannotAnswerIsShownOnTheChatAndTheList() {
+        String id = start();
+
+        say(id, "blorp the flumph whenever");
+
+        assertThat(page("/console/chats/" + id)).contains("MODEL_FAILED");
+        assertThat(page("/console")).contains("Model key missing", "1 message");
     }
 
     @Test

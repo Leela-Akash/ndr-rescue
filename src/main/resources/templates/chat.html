@@ -7,7 +7,7 @@
 body{font:15px/1.4 system-ui,sans-serif;margin:0 auto;max-width:700px;padding:16px}
 .msg{border-radius:10px;padding:8px 12px;margin:6px 0;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}
 .IN{background:#eee}.OUT{background:#dcefff;margin-left:auto}.ops{background:#ffe7b3}
-input[type=text]{font:inherit;padding:6px;width:70%}button{font:inherit;padding:6px 12px}
+input[type=text]{font:inherit;padding:6px;width:100%;max-width:420px;box-sizing:border-box}button{font:inherit;padding:6px 12px}
 small{color:#555}
 </style>
 </head>
@@ -15,7 +15,8 @@ small{color:#555}
 <p><a th:href="@{/console}">&larr; All conversations</a></p>
 <h1 th:text="${chat.awb()}"></h1>
 <p th:text="|${chat.brand()} · ${chat.reasonCode()} · ${chat.lang()} · ${chat.status()}|"></p>
-<form method="post" th:action="@{/console/chats/{id}/takeover(id=${chat.id()})}">
+<p th:if="${demo}"><small>Demo login: addresses and numbers are hidden. You can take over web demo chats only.</small></p>
+<form method="post" th:if="${canAct}" th:action="@{/console/chats/{id}/takeover(id=${chat.id()})}">
   <input type="hidden" name="on" th:value="${!takenOver}">
   <button th:text="${takenOver} ? 'Hand back to the agent' : 'Take over'">Take over</button>
 </form>
@@ -23,10 +24,10 @@ small{color:#555}
   <span th:text="${m.body()}"></span><br>
   <small th:text="|${m.direction() == 'IN' ? 'Customer' : m.byOps() ? 'Ops desk' : 'Agent'} · ${#dates.format(m.at(),'HH:mm:ss')} UTC|"></small>
 </div>
-<form method="post" th:if="${takenOver and chat.status() != 'OPTED_OUT'}" th:action="@{/console/chats/{id}/reply(id=${chat.id()})}">
+<form method="post" th:if="${canAct and takenOver and chat.status() != 'OPTED_OUT'}" th:action="@{/console/chats/{id}/reply(id=${chat.id()})}">
   <p><input type="text" name="text" maxlength="500" required aria-label="Reply as ops" placeholder="Reply as the ops desk"> <button>Send</button></p>
 </form>
-<form method="post" th:action="@{/console/chats/{id}/customer(id=${chat.id()})}">
+<form method="post" th:if="${canAct}" th:action="@{/console/chats/{id}/customer(id=${chat.id()})}">
   <p><input type="text" name="text" maxlength="1000" required aria-label="Customer message" placeholder="Type as the customer (demo)"> <button>Send as customer</button></p>
 </form>
 <h2>Shipment timeline</h2>

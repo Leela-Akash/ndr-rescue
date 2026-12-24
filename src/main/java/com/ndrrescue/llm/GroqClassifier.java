@@ -63,6 +63,7 @@ class GroqClassifier implements Classifier {
     @Override
     public Optional<Label> classify(String maskedText) {
         if (apiKey.isEmpty()) {
+            log.warn("Groq is not asked: GROQ_API_KEY is not set");
             return Optional.empty();
         }
         Instant deadline = Instant.now().plus(TOTAL);
@@ -79,6 +80,7 @@ class GroqClassifier implements Classifier {
                 return label;
             }
         }
+        log.warn("No Groq model answered; the rules carry on alone");
         return Optional.empty();
     }
 

@@ -17,12 +17,15 @@ td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}select,button{fon
 <div class="cards">
   <div class="card">Contacted<b th:text="${metrics.contacted()}">0</b></div>
   <div class="card">Replied<b th:text="${metrics.replied()}">0</b></div>
+  <div class="card">Resolved<b th:text="${metrics.resolved()}">0</b></div>
   <div class="card">Rescued<b th:text="|${metrics.rescued()} (${metrics.rescuedPercent()}%)|">0</b></div>
   <div class="card">Returning<b th:text="${metrics.returning()}">0</b></div>
   <div class="card">Opted out<b th:text="${metrics.optedOut()}">0</b></div>
   <div class="card">Needs a person<b th:text="${metrics.needsHuman()}">0</b></div>
   <div class="card">Minutes to resolve<b th:text="${metrics.minutesToResolve() == null} ? '-' : ${#numbers.formatDecimal(metrics.minutesToResolve(),1,1)}">-</b></div>
 </div>
+<p th:classappend="${!modelKey or modelProblems > 0} ? 'NEEDS_HUMAN'"
+   th:text="|Model key ${modelKey ? 'set' : 'missing'} · ${modelProblems} message${modelProblems == 1 ? '' : 's'} with no model answer in 24 h|"></p>
 <form method="get" th:action="@{/console}">
   <p>
     <select name="status" aria-label="Status">

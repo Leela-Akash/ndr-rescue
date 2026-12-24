@@ -34,6 +34,11 @@ public class ConsoleQueries {
     public record Metrics(int contacted, int replied, int rescued, int returning, int optedOut, int needsHuman,
                    Double minutesToResolve) {
 
+        /** The customer got an outcome: rescued or sent back. */
+        public int resolved() {
+            return rescued + returning;
+        }
+
         public int rescuedPercent() {
             return contacted == 0 ? 0 : Math.round(100f * rescued / contacted);
         }
@@ -77,6 +82,12 @@ public class ConsoleQueries {
                 .param(id)
                 .query(Event.class)
                 .list();
+    }
+
+    int modelProblems() {
+        return db.sql("SELECT count(*) FROM events WHERE type = 'MODEL_FAILED' AND at > now() - interval '24 hours'")
+                .query(Integer.class)
+                .single();
     }
 
     Metrics metrics() {

@@ -26,12 +26,16 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /** Decides what to say and what to write. */
 @Service
 public class ConversationService {
+
+    private static final Logger log = LoggerFactory.getLogger(ConversationService.class);
 
     /**
      * Longest a customer is kept waiting on the TMS, which may ask for 30 s of quiet. A write that does not
@@ -148,6 +152,11 @@ public class ConversationService {
                 if (find(id).orElseThrow().optedOut() && !reply.equals(chat.say().optedOut())) {
                     return Optional.of(List.of()); // STOP arrived while we were working
                 }
+                if (takenOver(id)) {
+                    ask(id, null, null); // whatever we were about to ask is not asked
+                    saveDraft(id, null, null);
+                    return Optional.of(List.of()); // a person took the chat while we were working
+                }
             }
             save(id, "OUT", reply);
             return Optional.of(List.of(reply));
@@ -166,6 +175,10 @@ public class ConversationService {
         // Whatever was asked before is stale once a person has stepped in.
         db.sql("UPDATE conversations SET taken_over = ?, ask_kind = NULL, ask_body = NULL, draft_date = NULL, "
                 + "draft_slot = NULL WHERE id = ?").params(on, id).update();
+        db.sql("INSERT INTO events (key_hash, awb, type, detail) "
+                        + "SELECT key_hash, awb, ?, 'ops desk' FROM conversations WHERE id = ?")
+                .params(on ? "TAKEOVER" : "HANDBACK", id)
+                .update();
     }
 
     /** A message typed by the ops desk. Refused for a customer who has opted out. */
@@ -331,9 +344,23 @@ public class ConversationService {
     private Optional<Label> label(Conversation chat, String text) {
         boolean sensitive = Masker.holdBack(text) || chat.reasonCode().equals("ADDRESS_ISSUE")
                 || "ADDRESS".equals(chat.askKind()) || "ADDRESS".equals(chat.doneKind());
-        return !sensitive && budget.take(chat.id(), chat.keyHash())
-                ? classifier.classify(Masker.mask(text))
-                : Optional.empty();
+        if (sensitive) {
+            return noModel(chat, "MODEL_SKIPPED", "text may hold an address or number");
+        }
+        if (!budget.take(chat.id(), chat.keyHash())) {
+            return noModel(chat, "MODEL_SKIPPED", "our own limit for this chat or day is used up");
+        }
+        Optional<Label> label = classifier.classify(Masker.mask(text));
+        return label.isPresent() ? label : noModel(chat, "MODEL_FAILED", "no model answered");
+    }
+
+    /** The rules carry on alone, and the desk can see that they did. No message text is recorded. */
+    private Optional<Label> noModel(Conversation chat, String type, String why) {
+        log.warn("{} for conversation {}: {}", type, chat.id(), why);
+        db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, ?, ?)")
+                .params(chat.keyHash(), chat.awb(), type, why)
+                .update();
+        return Optional.empty();
     }
 
     /**
@@ -500,6 +527,7 @@ public class ConversationService {
             case UNCONFIRMED -> chat.say().notConfirmed();
             case REJECTED -> chat.say().rejected();
             case OPTED_OUT -> chat.say().optedOut();
+            case TAKEN_OVER -> chat.say().notConfirmed(); // never sent: the chat is silent once taken over
         };
     }
 
@@ -670,6 +698,7 @@ public class ConversationService {
             case UNCONFIRMED -> chat.say().notConfirmed();
             case REJECTED -> chat.say().rejected();
             case OPTED_OUT -> chat.say().optedOut();
+            case TAKEN_OVER -> chat.say().notConfirmed();
         };
     }
 

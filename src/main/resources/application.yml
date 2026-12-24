@@ -17,6 +17,8 @@ app:
   eval-enabled: ${EVAL_ENABLED:false}
   console:
     password: ${CONSOLE_PASSWORD:}
+    # Published on purpose: this login sees masked text only.
+    demo-password: ${DEMO_PASSWORD:rescue-demo}
   groq:
     base-url: https://api.groq.com/openai/v1
     api-key: ${GROQ_API_KEY:}

@@ -39,6 +39,8 @@ public class FakeTms implements AutoCloseable {
     private volatile int faultsLeft;
     private volatile long writeDelayMillis;
     private volatile String reason;
+    /** Runs when a request for this path arrives, so a test can act in the middle of a message. */
+    public volatile java.util.function.Consumer<String> onRequest = path -> { };
     private ObjectNode shipment;
     public volatile boolean optedOut;
 
@@ -81,6 +83,7 @@ public class FakeTms implements AutoCloseable {
     }
 
     public synchronized void reset() {
+        onRequest = path -> { };
         timeline.clear();
         writes.clear();
         events.clear();
@@ -96,6 +99,7 @@ public class FakeTms implements AutoCloseable {
 
     private void handle(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
+        onRequest.accept(path);
         if (!("Bearer " + KEY).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
             send(exchange, 401, "{\"error\":{\"code\":\"UNAUTHORIZED\"}}");
         } else if (path.equals("/v1/ndr")) {

@@ -29,7 +29,7 @@ import org.springframework.stereotype.Service;
 public class DecisionService {
 
     /** DONE means the TMS shows it. */
-    public enum Result { DONE, UNCONFIRMED, REJECTED, OPTED_OUT }
+    public enum Result { DONE, UNCONFIRMED, REJECTED, OPTED_OUT, TAKEN_OVER }
 
     private static final Logger log = LoggerFactory.getLogger(DecisionService.class);
     private static final String OPEN = "status IN ('PENDING', 'UNKNOWN')";
@@ -100,7 +100,12 @@ public class DecisionService {
             return Result.UNCONFIRMED; // another request is writing this shipment right now
         }
         retryNeeded.set(true); // stays set if anything fails before the decision is settled
-        return send(new Decision(id, conversationId, keyHash, null, awb, kind, body), apiKey, deadline);
+        Decision decision = new Decision(id, conversationId, keyHash, null, awb, kind, body);
+        // Looked at last, just before the call: a person may have stepped in while we were working.
+        if (kind != WriteKind.OPT_OUT && takenOver(conversationId)) {
+            return finish(decision, "SUPERSEDED", Result.TAKEN_OVER);
+        }
+        return send(decision, apiKey, deadline);
     }
 
     public enum Check { YES, NO, UNKNOWN }
@@ -143,6 +148,9 @@ public class DecisionService {
 
     private void resend(List<Decision> open) {
         for (Decision decision : open) {
+            if (decision.kind() != WriteKind.OPT_OUT && takenOver(decision.conversationId())) {
+                continue; // waits until the chat is handed back
+            }
             try {
                 send(decision, vault.decrypt(decision.keyEnc()), Instant.now().plus(Duration.ofSeconds(25)));
             } catch (RuntimeException e) {
@@ -169,6 +177,11 @@ public class DecisionService {
                 retryNeeded.set(true);
             }
         }
+    }
+
+    private boolean takenOver(UUID conversationId) {
+        return db.sql("SELECT taken_over FROM conversations WHERE id = ?").param(conversationId)
+                .query(Boolean.class).optional().orElse(false);
     }
 
     private boolean wroteBefore(String keyHash, String awb, WriteKind kind, ObjectNode request) {

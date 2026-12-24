@@ -13,18 +13,31 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * One shared login (user "ops") for the console, using the browser's own password prompt.
- * With no CONSOLE_PASSWORD the console is switched off.
+ * Two logins for the console, using the browser's own password prompt. "ops" (CONSOLE_PASSWORD) sees
+ * everything. "demo" has a published password, so it sees masked text and can act only on web demo chats.
+ * A login whose password is blank is switched off.
  */
 @Component
 class ConsoleAuth extends OncePerRequestFilter {
 
     private final byte[] expected;
 
-    ConsoleAuth(@Value("${app.console.password}") String password) {
-        this.expected = password.isBlank() ? null
-                : ("Basic " + Base64.getEncoder().encodeToString(("ops:" + password).getBytes(StandardCharsets.UTF_8)))
-                        .getBytes(StandardCharsets.UTF_8);
+    private final byte[] demo;
+
+    ConsoleAuth(@Value("${app.console.password}") String password,
+                @Value("${app.console.demo-password}") String demoPassword) {
+        this.expected = header("ops", password);
+        this.demo = header("demo", demoPassword);
+    }
+
+    private static byte[] header(String user, String password) {
+        return password.isBlank() ? null
+                : ("Basic " + Base64.getEncoder().encodeToString((user + ":" + password)
+                        .getBytes(StandardCharsets.UTF_8))).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static boolean matches(byte[] wanted, String given) {
+        return wanted != null && given != null && MessageDigest.isEqual(wanted, given.getBytes(StandardCharsets.UTF_8));
     }
 
     @Override
@@ -37,8 +50,8 @@ class ConsoleAuth extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String given = request.getHeader("Authorization");
-        if (expected == null || given == null
-                || !MessageDigest.isEqual(expected, given.getBytes(StandardCharsets.UTF_8))) {
+        boolean isDemo = matches(demo, given);
+        if (!isDemo && !matches(expected, given)) {
             response.setHeader("WWW-Authenticate", "Basic realm=\"NDR Rescue ops\", charset=\"UTF-8\"");
             response.setStatus(401);
             return;
@@ -48,6 +61,7 @@ class ConsoleAuth extends OncePerRequestFilter {
             response.setStatus(403);
             return;
         }
+        request.setAttribute("demo", isDemo);
         response.setHeader("Cache-Control", "no-store");
         chain.doFilter(request, response);
     }
