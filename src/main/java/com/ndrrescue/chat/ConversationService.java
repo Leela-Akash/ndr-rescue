@@ -4,6 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.ndrrescue.llm.Classifier;
+import com.ndrrescue.llm.Label;
+import com.ndrrescue.llm.Masker;
 import com.ndrrescue.tms.TmsClient;
 import com.ndrrescue.tms.TmsException;
 import com.ndrrescue.write.DecisionService;
@@ -50,17 +53,19 @@ public class ConversationService {
     private final KeyVault vault;
     private final Clock clock;
     private final ObjectMapper json;
+    private final Classifier classifier;
     /** Messages about one shipment, from any chat, are handled one after the other. */
     private final ReentrantLock[] locks = new ReentrantLock[64];
 
     ConversationService(JdbcClient db, TmsClient tms, DecisionService decisions, KeyVault vault, Clock clock,
-                        ObjectMapper json) {
+                        ObjectMapper json, Classifier classifier) {
         this.db = db;
         this.tms = tms;
         this.decisions = decisions;
         this.vault = vault;
         this.clock = clock;
         this.json = json;
+        this.classifier = classifier;
         for (int i = 0; i < locks.length; i++) {
             locks[i] = new ReentrantLock();
         }
@@ -229,9 +234,52 @@ public class ConversationService {
         if (Rules.offTopic(text)) {
             return chat.say().redirect();
         }
+        // The rules found nothing. Only now is a model asked, and never about an address.
+        Optional<Label> label = Masker.looksLikeAddress(text) || chat.askKind() != null && draft != null
+                ? Optional.empty()
+                : classifier.classify(Masker.mask(text));
+        if (label.isPresent() && label.get().intent() != Label.Intent.UNCLEAR) {
+            return act(chat, label.get(), said, today);
+        }
         return chat.draftDate() != null || chat.draftSlot() != null || chat.bookedDate() != null
                 ? reschedule(chat, said, today)
                 : chat.say().clarify();
+    }
+
+    /**
+     * Acts on a model's label. A reschedule is written only with both a day and a time, and the reply
+     * states them. Anything that costs money or cannot be undone is asked about first.
+     */
+    private String act(Conversation chat, Label label, RescheduleParser.Parsed said, LocalDate today) {
+        return switch (label.intent()) {
+            case RESCHEDULE -> {
+                // The model's words go through the same parser and the same day checks as a customer's.
+                String words = (label.day() == null ? "" : label.day().replace("day_after", "day after tomorrow"))
+                        + " " + (label.slot() == null ? "" : label.slot());
+                yield reschedule(chat, RescheduleParser.parse(words, today), today);
+            }
+            case PAY_ONLINE, PAY_QUESTION -> {
+                ask(chat.id(), "PAY", null);
+                yield chat.say().askPay();
+            }
+            case RETURN -> {
+                ask(chat.id(), "RETURN", null);
+                yield chat.say().askReturn();
+            }
+            case STOP_MESSAGES -> {
+                markShipmentOptedOut(chat);
+                yield optOut(chat);
+            }
+            case YES -> affirmed(chat, said, today);
+            case NO -> {
+                ask(chat.id(), null, null);
+                yield chat.say().kept();
+            }
+            case ANGRY -> chat.say().close();
+            case WANTS_MONEY_OFF -> chat.say().noPromise();
+            case OFF_TOPIC -> chat.say().redirect();
+            case UNCLEAR -> chat.say().clarify();
+        };
     }
 
     /** "Yes" answers the open question; with no question it confirms what was already done. */

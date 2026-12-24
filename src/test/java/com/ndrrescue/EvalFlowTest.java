@@ -3,12 +3,16 @@ package com.ndrrescue;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.ndrrescue.llm.Classifier;
+import com.ndrrescue.llm.Label;
 import com.ndrrescue.write.DecisionService;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Optional;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
@@ -31,7 +35,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /** The two grader endpoints end to end, against a real Postgres and a fake TMS. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(EvalFlowTest.FixedClock.class)
+@Import({EvalFlowTest.FixedClock.class, EvalFlowTest.Models.class})
 class EvalFlowTest {
 
     static final FakeTms TMS = new FakeTms();
@@ -46,6 +50,29 @@ class EvalFlowTest {
             return Clock.fixed(Instant.parse("2026-12-24T04:30:00Z"), ZoneId.of("Asia/Kolkata"));
         }
     }
+
+    /** The model in tests: it answers what the test says, and records what it was sent. */
+    static final class FakeLlm implements Classifier {
+        final List<String> sent = new ArrayList<>();
+        Label answer;
+
+        @Override
+        public Optional<Label> classify(String maskedText) {
+            sent.add(maskedText);
+            return Optional.ofNullable(answer);
+        }
+    }
+
+    @TestConfiguration
+    static class Models {
+        @Bean
+        @Primary
+        FakeLlm fakeLlm() {
+            return new FakeLlm();
+        }
+    }
+
+    @Autowired FakeLlm llm;
 
     static EmbeddedPostgres start() {
         try {
@@ -78,6 +105,8 @@ class EvalFlowTest {
     @BeforeEach
     void clean() {
         TMS.reset();
+        llm.sent.clear();
+        llm.answer = null;
         db.sql("TRUNCATE conversations, messages, decisions, events").update();
     }
 
@@ -535,5 +564,47 @@ class EvalFlowTest {
 
         assertThat(address("line1")).isEqualTo(line1);
         assertThat(address("landmark")).isEqualTo(landmark);
+    }
+
+    @Test
+    void clearMessagesAndStopNeverReachTheModel() {
+        String id = start("AWB1");
+
+        say(id, "tomorrow morning");
+        say(id, "Yes, correct");
+        say(id, "STOP");
+
+        assertThat(llm.sent).isEmpty();
+    }
+
+    @Test
+    void theModelIsAskedOnlyWhenUnsureAndNeverSeesNumbersOrAddresses() {
+        String id = start("AWB1");
+
+        say(id, "ring me on 9876543210 sometime");
+        say(id, "leave it with the watchman behind the temple");
+
+        assertThat(llm.sent).containsExactly("ring me on [number] sometime");
+    }
+
+    @Test
+    void aModelReturnOrPaymentIsOnlyAskedAbout() {
+        String id = start("AWB1");
+        llm.answer = new Label(Label.Intent.RETURN, null, null);
+
+        assertThat(say(id, "please take your box away")).contains("return");
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void aModelRescheduleWritesOnlyAnAllowedDayWithATime() {
+        String id = start("AWB1");
+        llm.answer = new Label(Label.Intent.RESCHEDULE, "sunday", "morning");
+        assertThat(say(id, "whenever the week ends")).contains("Sunday");
+        assertThat(TMS.writes).isEmpty();
+
+        llm.answer = new Label(Label.Intent.RESCHEDULE, "tomorrow", "afternoon");
+        assertThat(say(id, "after lunch once I have slept on it")).contains("booked", "25 Dec", "afternoon");
     }
 }
