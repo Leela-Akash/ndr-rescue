@@ -68,12 +68,14 @@ public class ConversationService {
     private final ObjectMapper json;
     private final Classifier classifier;
     private final ModelBudget budget;
+    private final Reminders reminders;
     /** Messages about one shipment, from any chat, are handled one after the other. */
     private final ReentrantLock[] locks = new ReentrantLock[64];
 
     ConversationService(JdbcClient db, TmsClient tms, DecisionService decisions, KeyVault vault, Clock clock,
                         ObjectMapper json, Classifier classifier,
-                        ModelBudget budget) {
+                        ModelBudget budget, Reminders reminders) {
+        this.reminders = reminders;
         this.db = db;
         this.tms = tms;
         this.decisions = decisions;
@@ -121,6 +123,7 @@ public class ConversationService {
         setLanguage(id, lang);
         String opening = new Templates(lang).opening(brand, reason);
         save(id, "OUT", opening);
+        reminders.opened(source);
         return Optional.of(new Started(id, List.of(opening)));
     }
 

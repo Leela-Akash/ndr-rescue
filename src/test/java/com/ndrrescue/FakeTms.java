@@ -43,6 +43,7 @@ public class FakeTms implements AutoCloseable {
     public volatile java.util.function.Consumer<String> onRequest = path -> { };
     private ObjectNode shipment;
     public volatile boolean optedOut;
+    public volatile String attemptedAt = "";
 
     public FakeTms() {
         try {
@@ -90,6 +91,7 @@ public class FakeTms implements AutoCloseable {
         idempotencyKeys.clear();
         idempotency.clear();
         optedOut = false;
+        attemptedAt = "";
         writeDelayMillis = 0;
         reason = "CUSTOMER_NOT_REACHABLE";
         shipment = json.createObjectNode().put("awb", "AWB1").put("status", "NDR").put("payment_mode", "COD");
@@ -104,7 +106,8 @@ public class FakeTms implements AutoCloseable {
             send(exchange, 401, "{\"error\":{\"code\":\"UNAUTHORIZED\"}}");
         } else if (path.equals("/v1/ndr")) {
             send(exchange, 200, "{\"data\":[{\"ndr_id\":\"N1\",\"awb\":\"AWB1\",\"brand\":\"Plum\",\"reason_code\":\""
-                    + reason + "\",\"customer\":{\"preferred_language\":null}}],\"next_page\":null}");
+                    + reason + "\",\"attempted_at\":\"" + attemptedAt + "\",\"customer\":{\"preferred_language\":null}}],"
+                    + "\"total\":1,\"next_page\":null}");
         } else if (path.equals("/v1/sandbox/ndr")) {
             send(exchange, 201, "{\"awb\":\"AWB1\"}");
         } else if (path.startsWith("/v1/pincodes/")) {

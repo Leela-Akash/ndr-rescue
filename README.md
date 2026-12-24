@@ -13,7 +13,8 @@ transport system (Dellivery TMS sandbox). India AI Open, Round 2.
 | Address, prepaid, return, opt-out; Hinglish, Hindi, Tamil; masking | working, limits in [EVAL](docs/EVAL.md) |
 | Ops console: list, filters, chat view, takeover, metrics. Login `ops` (`CONSOLE_PASSWORD`) or `demo` / `rescue-demo` (masked) | working |
 | Demo chat page at `/` (needs `TMS_API_KEY`) | working |
-| Feed polling, reminder, brand settings, cost per rescue | planned (phase C) |
+| NDR feed (every 5 min, needs `TMS_API_KEY`) and one reminder | working |
+| Brand settings, cost per rescue | planned (phase C) |
 
 ## Run locally
 

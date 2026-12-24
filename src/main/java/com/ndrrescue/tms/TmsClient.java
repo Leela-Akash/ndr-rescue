@@ -57,6 +57,10 @@ public class TmsClient {
         return call(apiKey, "/v1/pincodes/" + encode(pincode), null, null, deadline);
     }
 
+    public JsonNode ndrPage(String apiKey, int page, int perPage, Instant deadline) {
+        return call(apiKey, "/v1/ndr?page=" + page + "&per_page=" + perPage, null, null, deadline);
+    }
+
     /** The sandbox makes a new failed delivery, for the demo chat. Returns its AWB. */
     public String sandboxNdr(String apiKey, String reason, String language, Instant deadline) {
         String body = json.createObjectNode()

@@ -86,6 +86,13 @@ record Templates(Lang lang) {
                 day(date) + " அன்று: காலை, மதியம் அல்லது மாலை?");
     }
 
+    String reminder() {
+        return t("Just a reminder: we could not deliver your parcel. Which day suits you? Reply STOP to get no more messages.",
+                "Yaad dilana tha: aapka parcel deliver nahi ho paya. Kis din layein? Message band karne ke liye STOP likhein.",
+                "याद दिलाना था: आपका पार्सल डिलीवर नहीं हो पाया। किस दिन लाएँ? संदेश बंद करने के लिए STOP लिखें।",
+                "நினைவூட்டல்: உங்கள் பார்சலை டெலிவரி செய்ய முடியவில்லை. எந்த நாளில் கொண்டு வரலாம்? செய்திகளை நிறுத்த STOP என்று எழுதுங்கள்.");
+    }
+
     String missedPart() {
         return t("I could not follow the rest of your message. Please send that part again.",
                 "Aapke message ka baaki hissa samajh nahi aaya. Woh dobara likhein.",
