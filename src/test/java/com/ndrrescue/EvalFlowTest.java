@@ -1563,4 +1563,14 @@ class EvalFlowTest {
 
         assertThat(TMS.writes).containsExactly("opt-out");
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"मैसेज भेजना बंद मत करना मुझे तो अपडेट चाहिए",
+        "मैसेज भेजना बंद न करें मुझे तो जानकारी चाहिए", "भेजना बंद मत करना वो तो जरूरी है", "call mt karo msg karo",
+        "bell mt karo msg kar do"})
+    void keepWritingWithALaterWordOrAShortFormIsNotAStop(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).doesNotContain("opt-out");
+    }
 }

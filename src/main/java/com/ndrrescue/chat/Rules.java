@@ -61,7 +61,7 @@ final class Rules {
             "\\bno more (messages?|msgs?|sms|te?xts?)\\b",
             "\\b(don'?t|do not) (want|need)\\b.{0,15}\\b(messages?|msgs?|sms|te?xts?)\\b",
             "\\b(msg|message|messages|messege|sms|whatsapp)( (aur|ab|bhi|mujhe|aage|se|please|dobara|bilkul|kabhi))*+ (mat|mt|nahi|nahin|na)( (aur|ab|bhi))? (karo|karna|kijiye|karein|karen|bhejo|bhejna|bhejiye|bhejein|chahiye)\\b",
-            "\\b(mat|mt|na) (karo|bhejo|karna|bhejna)\\b.{0,10}\\b(msg|message|messages|sms|whatsapp)\\b",
+            "\\b(mat|na) (karo|bhejo|karna|bhejna)\\b.{0,10}\\b(msg|message|messages|sms|whatsapp)\\b",
             // The stop word first: "band karo ye msg bhejna", "बंद करो ये मैसेज भेजना", "நிறுத்துங்க இந்த மெசேஜ்".
             OPENING + "band (karo|kar do|kardo|kijiye|karein|karen)" + FILLER + " (msg|message|messages|sms|whatsapp)"
                     + CLOSING,
@@ -186,8 +186,8 @@ final class Rules {
 
     private static final List<Pattern> KEEP_WRITING =
             patterns("\\b(don'?t|dnt|do not|never) (want (you )?to )?(stop|stp|unsubscribe)\\b",
-                    "\\bband (mat|mt|na) (karo|karna|kijiye|karein)\\b(?![^.,!?।]* (to|toh|तो)(?![\\p{L}\\p{M}]))|\\b(mat|mt) band (karo|karna|kijiye)\\b(?![^.,!?।]* (to|toh|तो)(?![\\p{L}\\p{M}]))",
-                    "बंद (मत|न|ना) ?(कर|कीज)(?![^.,!?।]* (to|toh|तो)(?![\\p{L}\\p{M}]))|(?<![\\p{L}\\p{M}])मत बंद ?(कर|कीज)",
+                    "\\bband (mat|mt|na) (karo|karna|kijiye|karein)\\b(?![\\p{L}\\p{M}]* (to|toh|तो)(?![\\p{L}\\p{M}]))|\\b(mat|mt) band (karo|karna|kijiye)\\b(?![\\p{L}\\p{M}]* (to|toh|तो)(?![\\p{L}\\p{M}]))",
+                    "बंद (मत|न|ना) ?(कर|कीज)(?![\\p{L}\\p{M}]* (to|toh|तो)(?![\\p{L}\\p{M}]))|(?<![\\p{L}\\p{M}])मत बंद ?(कर|कीज)",
                     "நிறுத்தாத|நிறுத்த (வேண்டாம்|வேணாம்)");
 
     static boolean stop(String text) {
