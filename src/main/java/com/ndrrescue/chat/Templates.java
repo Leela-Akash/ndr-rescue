@@ -68,6 +68,19 @@ record Templates(Lang lang) {
                 "முடிந்தது! உங்கள் டெலிவரி " + day(date) + ", " + slot(slot) + " நேரத்திற்கு பதிவு செய்யப்பட்டது. மாற்ற வேண்டுமெனில் சொல்லுங்கள்.");
     }
 
+    /** As booked(), for the final message after a STOP: it must not invite a reply. */
+    String bookedLast(LocalDate date, String slot) {
+        return t("Done! Your delivery is booked for " + day(date) + ", " + slot(slot) + ".",
+                "Ho gaya! Aapki delivery " + day(date) + ", " + slot(slot) + " ke liye book ho gayi.",
+                "हो गया! आपकी डिलीवरी " + day(date) + ", " + slot(slot) + " के लिए बुक हो गई।",
+                "முடிந்தது! உங்கள் டெலிவரி " + day(date) + ", " + slot(slot) + " நேரத்திற்கு பதிவு செய்யப்பட்டது.");
+    }
+
+    String returnNotDone() {
+        return t("I have not marked your parcel for return.", "Maine parcel return ke liye mark nahi kiya hai.",
+                "मैंने पार्सल को वापसी के लिए दर्ज नहीं किया है।", "உங்கள் பார்சலை திருப்பி அனுப்பப் பதிவு செய்யவில்லை.");
+    }
+
     /** For a day or slot read from a misspelling: nothing is written before the yes. */
     String confirmGuess(LocalDate date, String slot) {
         return t("Did you mean " + day(date) + ", " + slot(slot) + "? Reply yes to book it.",

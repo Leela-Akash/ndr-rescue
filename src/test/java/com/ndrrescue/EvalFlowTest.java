@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.List;
@@ -1154,5 +1155,208 @@ class EvalFlowTest {
         say(id, text);
 
         assertThat(TMS.writes).doesNotContain("opt-out");
+    }
+
+    // ---- A request and a STOP in one message ----
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "deliver tomorrow evening and after that no more messages from u | reattempt",
+        "stop messaging me. deliver tomorrow evening | reattempt",
+        "कल सुबह दे जाओ, पर अब मैसेज मत करना | reattempt",
+        "i will pay online, and stop messaging me | payment-mode",
+        "New address: Flat 5, Green Park, near SBI ATM, 560038. Stop messaging me | address"})
+    void aClearRequestWithAStopIsDoneThenOptedOutThenSilence(String text, String write) {
+        String id = start("AWB1");
+
+        List<String> replies = send(id, text);
+
+        assertThat(TMS.writes).containsExactly(write, "opt-out");
+        assertThat(replies).hasSize(1);
+        assertThat(send(id, "tomorrow morning")).isEmpty();
+        assertThat(TMS.writes).hasSize(2);
+    }
+
+    @Test
+    void theOptOutIsOnRecordBeforeTheRequestIsSent() {
+        String id = start("AWB1");
+        List<Integer> onRecord = new ArrayList<>();
+        TMS.onRequest = path -> {
+            if (path.endsWith("/reattempt")) {
+                onRecord.add(db.sql("SELECT count(*) FROM decisions WHERE kind = 'OPT_OUT'")
+                        .query(Integer.class).single());
+            }
+        };
+
+        assertThat(say(id, "deliver tomorrow evening, stop messaging me")).contains("booked", "not message");
+
+        assertThat(onRecord).containsExactly(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"REJECT", "ERROR_BEFORE_COMMIT"})
+    void aBookingThatFailsStillLeavesTheOptOutDoneAndIsNotCalledBooked(String fault) {
+        String id = start("AWB1");
+        TMS.fail(FakeTms.Fault.valueOf(fault), fault.equals("REJECT") ? 1 : 4);
+
+        String reply = say(id, "deliver tomorrow evening, stop messaging me");
+
+        assertThat(reply).doesNotContain("booked").contains("not message");
+        assertThat(TMS.writes).containsExactly("opt-out");
+        decisions.retryUnfinished();
+        assertThat(TMS.writes).containsExactly("opt-out"); // the old booking stays blocked
+    }
+
+    @Test
+    void aBookingWhoseReplyIsLostIsConfirmedByTheSameKeyAndTheOptOutFollows() {
+        String id = start("AWB1");
+        TMS.fail(FakeTms.Fault.DROP_AFTER_COMMIT, 1);
+
+        assertThat(say(id, "deliver tomorrow evening, stop messaging me")).contains("booked");
+
+        assertThat(TMS.writes).containsExactly("reattempt", "opt-out");
+        assertThat(TMS.idempotencyKeys.get(1)).isEqualTo(TMS.idempotencyKeys.get(0));
+    }
+
+    @Test
+    void aRestartRightAfterTheStopWasSavedStillSendsIt() {
+        String id = start("AWB1");
+
+        decisions.recordStop(UUID.fromString(id), FakeTms.KEY, "AWB1");
+        assertThat(TMS.writes).isEmpty();
+        decisions.recover();
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @Test
+    void aRestartWhileTheRequestWasBeingSentSendsOnlyTheOptOut() {
+        String id = start("AWB1");
+        decisions.recordStop(UUID.fromString(id), FakeTms.KEY, "AWB1");
+        db.sql("INSERT INTO decisions (id, conversation_id, key_hash, awb, kind, body, status) "
+                        + "SELECT gen_random_uuid(), id, key_hash, awb, 'REATTEMPT', "
+                        + "'{\"date\":\"2026-12-25\",\"slot\":\"evening\",\"note\":\"x\"}', 'PENDING' FROM conversations")
+                .update();
+
+        decisions.recover();
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+        assertThat(status("REATTEMPT")).isEqualTo("SUPERSEDED");
+    }
+
+    @Test
+    void aConfirmedReturnWithAStopIsDoneAndAnUnaskedOneIsNot() {
+        String asked = start("AWB1");
+        say(asked, "parcel wapas bhej do");
+        say(asked, "haan pakka wapas karo, aur aage se msg mat karna");
+        assertThat(TMS.writes).containsExactly("rto", "opt-out");
+
+        TMS.reset();
+        db.sql("TRUNCATE conversations, messages, decisions, events").update();
+        String unasked = start("AWB1");
+        assertThat(say(unasked, "return it and stop messaging me")).contains("not marked your parcel for return");
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"don't deliver tomorrow evening, stop messaging me",
+        "can you come tomorrow evening? stop messaging me",
+        "deliver tomorrow, stop messaging me",
+        "give me a discount and i will take it tomorrow evening, stop messaging me",
+        "tomorow aftrnoon, stop messaging me",
+        "wait, maybe tomorrow evening, stop messaging me",
+        "tomorrow evening stop messaging me"})
+    void anythingLessThanAClearRequestOnlyOptsOut(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @Test
+    void aDeskThatHasTheChatGetsNoRequestOnlyTheOptOut() {
+        String id = start("AWB1");
+        db.sql("UPDATE conversations SET taken_over = true").update();
+
+        say(id, "deliver tomorrow evening, stop messaging me");
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    // ---- The rules read only half: the model supplies the rest, and the customer confirms ----
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "parso lunch ke baad aa jana | day_after | afternoon | haan | 2026-12-26 afternoon",
+        "morning, once my exams finish | tomorrow | morning | yes | 2026-12-25 morning"})
+    void halfReadIsCompletedByTheModelAndBookedOnlyOnYes(String text, String day, String slot, String yes,
+            String booking) {
+        llm.answer = intent(Label.Intent.RESCHEDULE, day, slot);
+        String id = start("AWB1");
+
+        assertThat(say(id, text)).contains(yes);
+        assertThat(TMS.writes).isEmpty();
+        say(id, "yes");
+
+        assertThat(TMS.timeline).hasSize(1).first().asString().startsWith(booking);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"tomorrow | evening", "day_after | ", " | evening"})
+    void aModelThatDisagreesOrKnowsNoMoreLeavesTheQuestion(String day, String slot) {
+        llm.answer = intent(Label.Intent.RESCHEDULE, day, slot);
+        String id = start("AWB1");
+
+        assertThat(say(id, "parso lunch ke baad aa jana")).contains("dopahar ya shaam").doesNotContain("matlab");
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void aBareDayIsNotWorthAModelCall() {
+        say(start("AWB1"), "tomorrow");
+
+        assertThat(llm.sent).isEmpty();
+    }
+
+    // ---- "Return it?" answered with a yes and some emphasis ----
+
+    @ParameterizedTest
+    @ValueSource(strings = {"yes return it. final.", "haan pakka wapas karo", "हाँ, वापस ही करो",
+        "yes definitely cancel it, confirmed", "ஆம், கண்டிப்பா திருப்பி அனுப்புங்க", "haan cancel kar do pakka"})
+    void aYesWithEmphasisReturnsTheParcel(String text) {
+        String id = start("AWB1");
+        say(id, "i want to return this");
+
+        say(id, text);
+
+        assertThat(TMS.writes).containsExactly("rto");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"yes return it if there is no fee", "yes but dont return it yet", "yes return it?",
+        "yes return it and deliver tomorrow", "haan wapas karo lekin refund do", "final answer: not to return it",
+        "pakka wapas nahi karna", "yes return it, and change my address"})
+    void aYesWithAnythingElseIsAskedAgain(String text) {
+        String id = start("AWB1");
+        say(id, "i want to return this");
+
+        say(id, text);
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    // ---- Spoken forms with one meaning only ----
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "நாளக்கு காலை வாங்க | 2026-12-25 morning",
+        "நாளன்னிக்கு காலை வாங்க | 2026-12-26 morning",
+        "परसो दोपेहर मे आ जाना | 2026-12-26 afternoon",
+        "कल सवेरे आ जाना | 2026-12-25 morning",
+        "kal savere aana | 2026-12-25 morning",
+        "कल साँझ को आना | 2026-12-25 evening"})
+    void spokenFormsAreRead(String text, String booking) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.timeline).hasSize(1).first().asString().startsWith(booking);
     }
 }

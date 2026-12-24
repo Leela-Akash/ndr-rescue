@@ -24,7 +24,7 @@ public class FakeTms implements AutoCloseable {
     public static final String KEY = "test-key";
 
     /** How the next writes misbehave. */
-    public enum Fault { NONE, DROP_AFTER_COMMIT, ERROR_BEFORE_COMMIT, RATE_LIMIT }
+    public enum Fault { NONE, DROP_AFTER_COMMIT, ERROR_BEFORE_COMMIT, RATE_LIMIT, REJECT }
 
     private final ObjectMapper json = new ObjectMapper();
     private final HttpServer server;
@@ -149,6 +149,10 @@ public class FakeTms implements AutoCloseable {
         Fault now = faultsLeft > 0 ? fault : Fault.NONE;
         if (now != Fault.NONE) {
             faultsLeft--;
+        }
+        if (now == Fault.REJECT) {
+            send(exchange, 422, "{\"error\":{\"code\":\"VALIDATION\"}}");
+            return;
         }
         if (now == Fault.ERROR_BEFORE_COMMIT) {
             send(exchange, 500, "{\"error\":{\"code\":\"UPSTREAM\"}}");

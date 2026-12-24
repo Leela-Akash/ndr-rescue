@@ -51,6 +51,13 @@ public class ConversationService {
     /** When the request being served on this thread has to be answered. */
     private static final ThreadLocal<Instant> DEADLINE = new ThreadLocal<>();
 
+    /** Set while the request made in a STOP message is carried out, before the opt-out is sent. */
+    private static final ThreadLocal<Boolean> BEFORE_STOP = new ThreadLocal<>();
+
+    private static boolean beforeStop() {
+        return BEFORE_STOP.get() != null;
+    }
+
     private static Instant deadline() {
         Instant set = DEADLINE.get();
         return set != null ? set : Instant.now().plus(MAX_WAIT);
@@ -169,17 +176,18 @@ public class ConversationService {
 
     private Optional<List<String>> answer(UUID id, String text, Conversation before) {
         boolean stop = Rules.stop(stored(text));
-        boolean firstStop = stop && !before.optedOut();
-        if (stop) {
-            // Recorded before we queue for the shipment, so no other message can write or reply after it.
-            markShipmentOptedOut(before);
-            optOut(before);
+        String apiKey = vault.decrypt(before.keyEnc());
+        // Saved before we queue for the shipment, so no other message can write or reply after it.
+        boolean firstStop = stop && decisions.recordStop(id, apiKey, before.awb()) && !before.optedOut();
+        if (stop && !firstStop) {
+            decisions.sendStop(apiKey, before.awb(), deadline());
         }
         String shipment = before.keyHash() + "|" + before.awb();
         ReentrantLock lock = locks[Math.floorMod(shipment.hashCode(), locks.length)];
         if (!acquire(lock)) {
             // Far too many messages at once for one parcel: answer, do not hold a thread for ever.
             if (firstStop) {
+                decisions.sendStop(apiKey, before.awb(), deadline());
                 return Optional.of(List.of(before.say().optedOut()));
             }
             boolean silent = stop || before.optedOut() || takenOver(id);
@@ -193,7 +201,15 @@ public class ConversationService {
             db.sql("UPDATE conversations SET last_in_at = now() WHERE id = ?").param(id).update();
             String reply;
             if (firstStop) {
-                reply = chat.say().optedOut(); // one short confirmation, then silence
+                String done = "";
+                try {
+                    done = takenOver(id) || decisions.closed(chat.keyHash(), chat.awb()) ? ""
+                            : requestBeforeStop(chat, stored(text));
+                } finally {
+                    decisions.sendStop(apiKey, chat.awb(), deadline());
+                }
+                // one final message, then silence
+                reply = done.isEmpty() ? chat.say().optedOut() : done + " " + chat.say().optedOut();
             } else if (chat.optedOut() || takenOver(id)) {
                 return Optional.of(List.of()); // silent: opted out, or a person is handling this chat
             } else {
@@ -215,6 +231,99 @@ public class ConversationService {
         }
     }
 
+    /**
+     * What else a STOP message clearly and completely asked for, done now, because nothing can be asked
+     * afterwards. Anything doubtful or half-said is left alone. Returns what to tell the customer.
+     */
+    private String requestBeforeStop(Conversation chat, String text) {
+        String rest = Rules.withoutStop(text);
+        if (rest == null) {
+            return "";
+        }
+        LocalDate today = LocalDate.now(clock);
+        Words.Normalised words = Words.normalise(rest);
+        String said = words.text();
+        if (Rules.empty(said) || Rules.promise(said) || Rules.question(said) || Rules.hedged(said)
+                || Rules.keeps(said)) {
+            return "";
+        }
+        BEFORE_STOP.set(true);
+        try {
+            if ("RETURN".equals(chat.askKind()) && (Rules.clearYes(said) || Rules.confirmsReturn(said))) {
+                return returnParcel(chat);
+            }
+            if ("PAY".equals(chat.askKind()) && Rules.clearYes(said)) {
+                return payOnline(chat);
+            }
+            if ("GUESS".equals(chat.askKind()) && Rules.clearYes(said)) {
+                return reschedule(chat, RescheduleParser.parse("", today), today);
+            }
+            return requests(chat, rest, words.guessed(), today);
+        } finally {
+            BEFORE_STOP.remove();
+        }
+    }
+
+    /** A complete address, a payment switch, and a day with its time: each only if wholly in this message. */
+    private String requests(Conversation chat, String raw, boolean guessed, LocalDate today) {
+        AddressReader.Address address = AddressReader.read(raw);
+        String spoken = Words.normalise(address.present() ? address.rest() : raw).text();
+        RescheduleParser.Parsed when = RescheduleParser.parse(spoken, today);
+        boolean namesDay = when.date() != null || when.slot() != null;
+        if (!address.present() && (Rules.returnIt(spoken) || (!namesDay && Rules.unwanted(spoken)))) {
+            return chat.say().returnNotDone(); // a return needs its own yes, and there will be none
+        }
+        List<String> done = new ArrayList<>();
+        if (address.present() && !address.badPincode() && address.line1() != null && address.landmark() != null
+                && address.pincode() != null && !Rules.negated(spoken)
+                && serviceable(vault.decrypt(chat.keyEnc()), address.pincode())) {
+            done.add(address(chat, address, null, false));
+        }
+        if (Rules.payNow(spoken)) {
+            done.add(payOnline(chat));
+        }
+        if (when.date() != null && when.slot() != null && !guessed && !when.ambiguous()
+                && when.refusedDates().isEmpty() && when.refusedSlots().isEmpty() && !Rules.negated(spoken)
+                && openDays(today).contains(when.date()) && !(when.date().equals(today) && slotOver(when.slot()))) {
+            done.add(reschedule(chat, when, today));
+        }
+        return String.join(" ", done);
+    }
+
+    /**
+     * The rules read a day or a time but not both. The model may supply the other half, only if it agrees
+     * with the half the rules did read, and what results is put to the customer before anything is written.
+     */
+    private Optional<String> otherHalf(Conversation chat, RescheduleParser.Parsed said, LocalDate today,
+                                       String text) {
+        LocalDate earlierDate = chat.draftDate() != null ? chat.draftDate() : chat.bookedDate();
+        String earlierSlot = chat.draftSlot() != null ? chat.draftSlot() : chat.bookedSlot();
+        boolean onlyDay = said.date() != null && said.slot() == null && earlierSlot == null;
+        boolean onlyTime = said.slot() != null && said.date() == null && earlierDate == null;
+        // A single word holds nothing more to read, so it is not worth a model call.
+        if (!(onlyDay || onlyTime) || said.ambiguous() || !said.refusedDates().isEmpty()
+                || !said.refusedSlots().isEmpty() || Rules.negated(text) || text.strip().indexOf(' ') < 0) {
+            return Optional.empty();
+        }
+        Optional<Label> label = label(chat, text).filter(l -> l.intents().contains(Label.Intent.RESCHEDULE));
+        if (label.isEmpty()) {
+            return Optional.empty();
+        }
+        RescheduleParser.Parsed model = parseLabel(label.get(), today);
+        boolean agrees = model.date() != null && model.slot() != null && !model.ambiguous()
+                && (onlyDay ? model.date().equals(said.date()) : model.slot().equals(said.slot()));
+        return agrees && openDays(today).contains(model.date())
+                ? Optional.of(confirmGuess(chat, model, today))
+                : Optional.empty();
+    }
+
+    /** The model's words go through the same parser and the same day checks as a customer's. */
+    private static RescheduleParser.Parsed parseLabel(Label label, LocalDate today) {
+        String words = (label.day() == null ? "" : label.day().replace("day_after", "day after tomorrow"))
+                + " " + (label.slot() == null ? "" : label.slot());
+        return RescheduleParser.parse(words, today);
+    }
+
     /** Nothing can change any more: say so, and leave it with the desk. */
     private String closed(Conversation chat, String text) {
         ask(chat.id(), null, null);
@@ -225,7 +334,6 @@ public class ConversationService {
         // STOP still counts here, also in words only the model can read.
         if (Rules.mentionsContact(text) && label(chat, text).map(Label::intents).orElse(List.of())
                 .contains(Label.Intent.STOP_MESSAGES)) {
-            markShipmentOptedOut(chat);
             optOut(chat);
             return chat.say().optedOut();
         }
@@ -303,19 +411,11 @@ public class ConversationService {
         return chat.say().teamWill(brand);
     }
 
-    private void markShipmentOptedOut(Conversation chat) {
-        db.sql("UPDATE conversations SET opted_out = true WHERE key_hash = ? AND awb = ?")
-                .params(chat.keyHash(), chat.awb())
-                .update();
-    }
-
-    /** Tells the TMS, once per shipment. The call is retried until it gets through. */
+    /** Saves the STOP and tells the TMS, once per shipment. The call is retried until it gets through. */
     private void optOut(Conversation chat) {
-        if (decisions.stopRequested(vault.decrypt(chat.keyEnc()), chat.awb())) {
-            return;
-        }
-        decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(), WriteKind.OPT_OUT,
-                json.createObjectNode(), deadline());
+        String apiKey = vault.decrypt(chat.keyEnc());
+        decisions.recordStop(chat.id(), apiKey, chat.awb());
+        decisions.sendStop(apiKey, chat.awb(), deadline());
     }
 
     /** Postgres cannot hold a zero byte, and nothing sensible needs more than this. */
@@ -374,7 +474,7 @@ public class ConversationService {
         if (!hasAddress && !Rules.keeps(text) && (Rules.returnIt(text) || (!namesDay && Rules.unwanted(text)))) {
             // A return cannot be undone, so it waits for a yes, or for the customer to insist.
             boolean asked = "RETURN".equals(chat.askKind());
-            if (asked && (Rules.clearYes(text) || Rules.insistsOnReturn(text))) {
+            if (asked && (Rules.clearYes(text) || Rules.confirmsReturn(text) || Rules.insistsOnReturn(text))) {
                 return returnParcel(chat);
             }
             if (asked && (Rules.deny(text) || Rules.negated(text))) {
@@ -407,7 +507,9 @@ public class ConversationService {
             replies.add(chat.say().askPay());
         }
         if (namesDay) {
-            replies.add(words.guessed() ? confirmGuess(chat, said, today) : reschedule(chat, said, today));
+            Optional<String> completed = hasAddress ? Optional.empty() : otherHalf(chat, said, today, text);
+            replies.add(completed.isPresent() ? completed.get()
+                    : words.guessed() ? confirmGuess(chat, said, today) : reschedule(chat, said, today));
         }
         if (!replies.isEmpty()) {
             if (!hasAddress && !bare) {
@@ -477,7 +579,6 @@ public class ConversationService {
         Optional<Label> label = label(chat, text);
         List<Label.Intent> intents = label.map(Label::intents).orElse(List.of());
         if (intents.contains(Label.Intent.STOP_MESSAGES) && Rules.mentionsContact(text)) {
-            markShipmentOptedOut(chat);
             optOut(chat);
             return chat.say().optedOut();
         }
@@ -528,16 +629,12 @@ public class ConversationService {
         List<Label.Intent> intents = label.intents();
         // An opt-out cannot be undone, so a model's guess alone never makes one.
         if (intents.contains(Label.Intent.STOP_MESSAGES) && Rules.mentionsContact(text)) {
-            markShipmentOptedOut(chat);
             optOut(chat);
             return Optional.of(chat.say().optedOut());
         }
         List<String> replies = new ArrayList<>();
         if (intents.contains(Label.Intent.RESCHEDULE)) {
-            // The model's words go through the same parser and the same day checks as a customer's.
-            String words = (label.day() == null ? "" : label.day().replace("day_after", "day after tomorrow"))
-                    + " " + (label.slot() == null ? "" : label.slot());
-            replies.add(confirmGuess(chat, RescheduleParser.parse(words, today), today));
+            replies.add(confirmGuess(chat, parseLabel(label, today), today));
         }
         if (intents.contains(Label.Intent.RETURN)) {
             ask(chat.id(), "RETURN", null);
@@ -575,6 +672,9 @@ public class ConversationService {
 
     /** "Yes" answers the open question; with no question it confirms what was already done. */
     private String affirmed(Conversation chat, RescheduleParser.Parsed said, LocalDate today, String text) {
+        if ("RETURN".equals(chat.askKind()) && Rules.confirmsReturn(text)) {
+            return returnParcel(chat);
+        }
         if (("RETURN".equals(chat.askKind()) || "PAY".equals(chat.askKind()) || "GUESS".equals(chat.askKind()))
                 && !Rules.clearYes(text)) {
             return chat.say().kept(); // "ok no" and "ok wait" are not a yes
@@ -629,8 +729,7 @@ public class ConversationService {
         if (notAllowed != null) {
             return notAllowed;
         }
-        DecisionService.Result result = decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(), kind,
-                request, deadline());
+        DecisionService.Result result = write(chat, kind, request);
         if (result == DecisionService.Result.OPTED_OUT) {
             markOptedOut(chat.id());
         }
@@ -641,6 +740,13 @@ public class ConversationService {
             case OPTED_OUT -> chat.say().optedOut();
             case TAKEN_OVER -> chat.say().notConfirmed(); // never sent: the chat is silent once taken over
         };
+    }
+
+    private DecisionService.Result write(Conversation chat, WriteKind kind, ObjectNode request) {
+        String apiKey = vault.decrypt(chat.keyEnc());
+        return beforeStop()
+                ? decisions.writeBeforeStop(chat.id(), apiKey, chat.awb(), kind, request, deadline())
+                : decisions.write(chat.id(), apiKey, chat.awb(), kind, request, deadline());
     }
 
     record AddressDraft(String line1, String landmark, String pincode, boolean payAsked) {
@@ -805,8 +911,7 @@ public class ConversationService {
             return notAllowed;
         }
         ObjectNode request = json.createObjectNode().put("date", date.toString()).put("slot", slot);
-        DecisionService.Result result = decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(),
-                WriteKind.REATTEMPT, request, deadline());
+        DecisionService.Result result = write(chat, WriteKind.REATTEMPT, request);
         if (result != DecisionService.Result.UNCONFIRMED) {
             saveDraft(chat.id(), null, null);
         }
@@ -814,7 +919,8 @@ public class ConversationService {
             markOptedOut(chat.id());
         }
         return switch (result) {
-            case DONE -> chat.say().booked(date, slot);
+            // "booked" is said only for DONE: the TMS has it.
+            case DONE -> beforeStop() ? chat.say().bookedLast(date, slot) : chat.say().booked(date, slot);
             case UNCONFIRMED -> chat.say().notConfirmed();
             case REJECTED -> chat.say().rejected();
             case OPTED_OUT -> chat.say().optedOut();

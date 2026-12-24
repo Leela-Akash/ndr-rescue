@@ -54,6 +54,60 @@ public class DecisionService {
 
     public Result write(UUID conversationId, String apiKey, String awb, WriteKind kind, ObjectNode request,
                         Instant deadline) {
+        return write(conversationId, apiKey, awb, kind, request, deadline, false);
+    }
+
+    /**
+     * The one request that came in the same message as the customer's STOP. The opt-out is already on
+     * record and is sent after this: the TMS refuses every write once it has it.
+     */
+    public Result writeBeforeStop(UUID conversationId, String apiKey, String awb, WriteKind kind,
+                                  ObjectNode request, Instant deadline) {
+        return write(conversationId, apiKey, awb, kind, request, deadline, true);
+    }
+
+    /**
+     * Saves a STOP, in one statement: from now on nothing else is written for this shipment, and the
+     * opt-out is sent even after a restart. True if no chat of the shipment had opted out before.
+     */
+    public boolean recordStop(UUID conversationId, String apiKey, String awb) {
+        String keyHash = vault.hash(apiKey);
+        int marked = db.sql("""
+                        WITH dropped AS (
+                            UPDATE decisions SET status = 'SUPERSEDED', updated_at = now()
+                             WHERE key_hash = :key AND awb = :awb AND status IN ('PENDING', 'UNKNOWN')
+                               AND kind <> 'OPT_OUT'),
+                        saved AS (
+                            INSERT INTO decisions (id, conversation_id, key_hash, awb, kind, body, status)
+                            SELECT :id, :conversation, :key, :awb, 'OPT_OUT', '{}', 'PENDING'
+                             WHERE NOT EXISTS (SELECT 1 FROM decisions
+                                                WHERE key_hash = :key AND awb = :awb AND kind = 'OPT_OUT')),
+                        marked AS (
+                            UPDATE conversations SET opted_out = true
+                             WHERE key_hash = :key AND awb = :awb AND NOT opted_out
+                            RETURNING 1)
+                        SELECT count(*) FROM marked""")
+                .param("key", keyHash)
+                .param("awb", awb)
+                .param("id", UUID.randomUUID())
+                .param("conversation", conversationId)
+                .query(Integer.class)
+                .single();
+        retryNeeded.set(true);
+        return marked > 0;
+    }
+
+    /** Sends a saved opt-out that the TMS has not taken yet. The retry job does the same if this fails. */
+    public void sendStop(String apiKey, String awb, Instant deadline) {
+        for (Decision decision : unsettled(vault.hash(apiKey), awb)) {
+            if (decision.kind() == WriteKind.OPT_OUT) {
+                send(decision, apiKey, deadline, false);
+            }
+        }
+    }
+
+    private Result write(UUID conversationId, String apiKey, String awb, WriteKind kind, ObjectNode request,
+                         Instant deadline, boolean beforeStop) {
         String keyHash = vault.hash(apiKey);
         // A parcel on its way back is finished: only STOP may still be written for it.
         if (kind != WriteKind.OPT_OUT && closed(keyHash, awb)) {
@@ -68,7 +122,10 @@ public class DecisionService {
         } else {
             // An older unfinished write must be settled first, or its retry could undo this one.
             for (Decision older : unsettled(keyHash, awb)) {
-                if (send(older, apiKey, deadline) == Result.UNCONFIRMED) {
+                if (beforeStop && older.kind() == WriteKind.OPT_OUT) {
+                    continue; // it goes after this request
+                }
+                if (send(older, apiKey, deadline, false) == Result.UNCONFIRMED) {
                     return Result.UNCONFIRMED;
                 }
             }
@@ -117,7 +174,7 @@ public class DecisionService {
         if (kind != WriteKind.OPT_OUT && takenOver(conversationId)) {
             return finish(decision, "SUPERSEDED", Result.TAKEN_OVER);
         }
-        return send(decision, apiKey, deadline);
+        return send(decision, apiKey, deadline, beforeStop);
     }
 
     public enum Check { YES, NO, UNKNOWN }
@@ -190,7 +247,7 @@ public class DecisionService {
                 continue; // waits until the chat is handed back
             }
             try {
-                send(decision, vault.decrypt(decision.keyEnc()), Instant.now().plus(Duration.ofSeconds(25)));
+                send(decision, vault.decrypt(decision.keyEnc()), Instant.now().plus(Duration.ofSeconds(25)), false);
             } catch (RuntimeException e) {
                 log.warn("Recovery of decision {} failed: {}", decision.id(), e.getClass().getSimpleName());
             }
@@ -259,9 +316,11 @@ public class DecisionService {
                 .list();
     }
 
-    private Result send(Decision decision, String apiKey, Instant deadline) {
-        // STOP beats everything, also a write that was already queued or waiting for a retry.
-        if (decision.kind() != WriteKind.OPT_OUT && stopRecorded(decision.keyHash(), decision.awb())) {
+    private Result send(Decision decision, String apiKey, Instant deadline, boolean beforeStop) {
+        // STOP beats everything, also a write that was already queued or waiting for a retry. The one
+        // exception is the request made in the STOP message itself, and only while that message is handled.
+        if (decision.kind() != WriteKind.OPT_OUT && !beforeStop
+                && stopRecorded(decision.keyHash(), decision.awb())) {
             return finish(decision, "SUPERSEDED", Result.OPTED_OUT);
         }
         if (decision.kind() != WriteKind.OPT_OUT && decision.kind() != WriteKind.RTO
@@ -271,13 +330,14 @@ public class DecisionService {
         try {
             tms.write(apiKey, decision.awb(), decision.kind().path(), decision.body(), decision.id().toString(),
                     deadline, () -> decision.kind() == WriteKind.OPT_OUT
-                            || (!stopRecorded(decision.keyHash(), decision.awb())
+                            || ((beforeStop || !stopRecorded(decision.keyHash(), decision.awb()))
                                     && !takenOver(decision.conversationId())));
             return finish(decision, "SUCCEEDED", Result.DONE);
         } catch (TmsException e) {
             if (TmsClient.WITHDRAWN.equals(e.code())) {
                 return finish(decision, "SUPERSEDED",
-                        stopRecorded(decision.keyHash(), decision.awb()) ? Result.OPTED_OUT : Result.TAKEN_OVER);
+                        !beforeStop && stopRecorded(decision.keyHash(), decision.awb())
+                                ? Result.OPTED_OUT : Result.TAKEN_OVER);
             }
             if (!e.retryable()) {
                 return finish(decision, "FAILED", "OPTED_OUT".equals(e.code()) ? Result.OPTED_OUT : Result.REJECTED);

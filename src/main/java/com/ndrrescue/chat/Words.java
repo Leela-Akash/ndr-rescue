@@ -35,7 +35,9 @@ final class Words {
             Map.entry("kro", "karo"), Map.entry("bhj", "bhej"),
             Map.entry("साम", "शाम"), Map.entry("सुभे", "सुबह"), Map.entry("நாளக்கி", "நாளை"), Map.entry("सुभह", "सुबह"), Map.entry("सुबे", "सुबह"),
             Map.entry("दोपहेर", "दोपहर"), Map.entry("दुपहर", "दोपहर"),
-            Map.entry("நாளைக்கி", "நாளை"), Map.entry("சாய்ந்தரம்", "மாலை"), Map.entry("சாயந்தரம்", "மாலை"),
+            Map.entry("நாளைக்கி", "நாளை"), Map.entry("நாளக்கு", "நாளை"), Map.entry("நாளன்னிக்கு", "நாளன்னைக்கு"),
+            Map.entry("दोपेहर", "दोपहर"), Map.entry("सवेरे", "सुबह"), Map.entry("savere", "subah"),
+            Map.entry("sawere", "subah"), Map.entry("साँझ", "शाम"), Map.entry("सांझ", "शाम"), Map.entry("சாய்ந்தரம்", "மாலை"), Map.entry("சாயந்தரம்", "மாலை"),
             Map.entry("சனிகிழம", "சனிக்கிழமை"), Map.entry("சனிகிழமை", "சனிக்கிழமை"),
             Map.entry("மத்யானம்", "மதியம்"), Map.entry("வேணாம்", "வேண்டாம்"), Map.entry("வேணா", "வேண்டாம்"),
             Map.entry("இல்ல", "இல்லை"));

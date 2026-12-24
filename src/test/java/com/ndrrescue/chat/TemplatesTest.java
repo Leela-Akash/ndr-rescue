@@ -42,7 +42,8 @@ class TemplatesTest {
                 say.optedOut(), say.parcelClosed(), say.cannotCheck(), say.clarify(), say.noPromise(), say.close(),
                 say.redirect(), say.askPay(), say.payDone(), say.askReturn(), say.returnDone(), say.kept(),
                 say.badPincode(), say.notServiceable("999999"), say.askAddress(List.of(Templates.Part.values())),
-                say.addressAlready(), say.payAlready(), say.returnAlready(), say.changed());
+                say.addressAlready(), say.payAlready(), say.returnAlready(), say.changed(),
+                say.bookedLast(DAY, "afternoon"), say.returnNotDone());
 
         assertThat(replies).allSatisfy(reply -> assertThat(reply).hasSizeLessThanOrEqualTo(LONGEST)
                 .doesNotContainPattern(PROMISES));

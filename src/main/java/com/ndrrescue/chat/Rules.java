@@ -99,7 +99,7 @@ final class Rules {
             "\\bcancel\\b|\\breturn (it|this|the|my)\\b|\\bsend (it|this) back\\b|\\btake (it|this) back\\b",
             "\\bnever ordered\\b|\\b(did ?n'?t|did not) order\\b|^\\W*return\\W*$",
             "\\bwapas (le (jao|lo)|bhej|kar)|\\breturn (kar|karo|kardo)\\b|\\border (hi )?(nahi|nahin) (kiya|kia)\\b",
-            "रद्द|कैंसल|कैंसिल|वापस (ले|भेज|कर)|(ऑर्डर|आर्डर) (ही )?नहीं (किया|दिया)",
+            "रद्द|कैंसल|कैंसिल|वापस (ही )?(ले|भेज|कर)|(ऑर्डर|आर्डर) (ही )?नहीं (किया|दिया)",
             "ரத்து|திருப்பி அனுப்ப|திரும்ப (எடுத்து|அனுப்ப)|ஆர்டர் செய்யவில்லை|ஆர்டர் பண்ணல");
     /** "I don't want it" is a return only if the message names no day. */
     private static final List<Pattern> UNWANTED = patterns(
@@ -175,6 +175,44 @@ final class Rules {
                 || any(NO_MORE_CALLS, part) || (callsMatter && any(NO_CALLS, part)));
     }
 
+    private static final Pattern PIECE = Pattern.compile(
+            "[.,?!;।\n]+|\\b(and|but|also|then|aur|lekin)\\b| और | पर |लेकिन|ஆனால்|மற்றும்");
+
+    private static final Pattern TRAILING = Pattern.compile(
+            "(?:[\\s,;.!।]|\\b(?:and|but|also|then|aur|lekin)\\b|और|पर(?![\\p{L}\\p{M}])|लेकिन|ஆனால்|மற்றும்)+$",
+            Pattern.UNICODE_CHARACTER_CLASS);
+
+    /** The message without the parts that ask us to stop, or null if the STOP cannot be told apart. */
+    static String withoutStop(String text) {
+        StringBuilder rest = new StringBuilder();
+        boolean removed = false;
+        var delimiter = PIECE.matcher(text);
+        int from = 0;
+        while (from < text.length()) {
+            boolean found = delimiter.find(from);
+            int end = found ? delimiter.start() : text.length();
+            int next = found ? delimiter.end() : text.length();
+            if (stop(text.substring(from, end))) {
+                removed = true;
+            } else {
+                rest.append(text, from, next);
+            }
+            from = next;
+        }
+        // "return it, and" must read as "return it": the joining word belonged to the part taken out.
+        String kept = TRAILING.matcher(rest).replaceFirst("").strip();
+        return removed && !kept.isEmpty() ? kept : null;
+    }
+
+    private static final List<Pattern> HEDGED = patterns(
+            "\\b(if|unless|maybe|may be|might|perhaps|not sure|shayad|agar|wait|later|think(ing)?|soch\\w*)\\b",
+            "शायद|अगर|यदि|बाद में|सोच|ஒருவேளை|யோசி|என்றால்");
+
+    /** A condition or a second thought: not an instruction to act on without asking. */
+    static boolean hedged(String text) {
+        return any(HEDGED, normalise(text));
+    }
+
     static boolean promise(String text) {
         return any(PROMISE, normalise(text));
     }
@@ -242,8 +280,8 @@ final class Rules {
                     + "(payment |upi )?link bhej( do)?|लिंक भेज( दो| दीजिए)?|லிங்க் அனுப்பு(ங்க|ங்கள்)?");
     private static final Pattern RETURN_PHRASE = phrase(
             "(return|cancel)( it| this| the (parcel|order))?( to the seller)?|(send|take) (it |this )?back|"
-                    + "i (never|didn't|did not) order(ed)?( it| this)?|wapas (bhej|le)( do| lo| jao| dijiye)?|"
-                    + "वापस (ही )?(भेज|ले)( दो| लो| दीजिए)?|திருப்பி அனுப்(புங்கள்|புங்க|பிடுங்க)");
+                    + "i (never|didn't|did not) order(ed)?( it| this)?|wapas (bhej|le|karo|kar)( do| lo| jao| dijiye)?|"
+                    + "वापस (ही )?(भेज|ले|करो|कर)( दो| लो| दीजिए)?|திருப்பி அனுப்(புங்கள்|புங்க|பிடுங்க)");
     private static final Pattern UNWANTED_PHRASE = phrase(
             "(i )?(don't|dont|do not) (want|need) (it|this|the parcel)( any ?more)?|not interested|nahi chahiye|"
                     + "नहीं चाहिए|வேண்டாம்");
@@ -278,6 +316,20 @@ final class Rules {
 
     static boolean question(String text) {
         return any(QUESTION, normalise(text));
+    }
+
+    /** Words that only press a yes harder. */
+    private static final Set<String> EMPHASIS = Set.of(("final finally pakka pakki definitely absolutely sure only "
+            + "100 फाइनल पक्का पक्की कन्फर्म ही கண்டிப்பா கண்டிப்பாக உறுதி உறுதியா தான்").split(" "));
+
+    /**
+     * The answer to "shall we return it?": a yes, the return said again, and nothing but emphasis. A "no",
+     * a condition, a question or any other request has a word outside these sets.
+     */
+    static boolean confirmsReturn(String text) {
+        String said = normalise(text);
+        String rest = RETURN_PHRASE.matcher(said).replaceAll(" ");
+        return affirm(said) && !question(said) && !rest.equals(said) && only(rest, YES_WORDS, EMPHASIS);
     }
 
     /** Saying "return it" again, not refusing it or asking about it. */
