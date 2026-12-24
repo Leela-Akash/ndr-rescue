@@ -13,10 +13,20 @@ Checked on 24 Dec 2026. Live build `87ba44c` (`/health` shows it). Later commits
 | M1 discovery, up to 2 pages | [discovery.md](discovery.md): users, today's process, success measures, scope, risks | not reviewed with a real user |
 | M2 TMS client: retries, backoff, rate limit, pagination, idempotent writes | tests `EvalFlowTest.serverErrorsAndRateLimitsAreRetried`, `lostResponseIsRetriedWithTheSameKeyAndBooksOnce`; `RateLimiterTest`; `QueueTest`; `FeedReminderTest.aFailureAddedJustBeforeTheListGrewANewPageIsNotMissed`, `aFailedReadOfTheNewPageDoesNotDropTheOldOne`. Live: two identical messages at once made one booking; 12 chats back to back, 12/12 correct ([PERF.md](PERF.md)) | the feed's page rollover has not happened live; a restart forgets the call count |
 | M3 agent per failure reason, customer's language, structured outcome | tests `booksInHinglishHindiAndTamilAndRepliesInTheSameLanguage`, `aMissingLandmarkIsAskedForAndAShortAnswerCompletesIt`, `aBadOrUnservedPincodeIsAskedAgainAndTheRestIsKept`, `returnsAreConfirmedFirstInEveryLanguage`. Live: rows below | accuracy is 76.7% on the hardest blind set ([EVAL.md](EVAL.md)) |
-| M3 confirms back, one reminder, polite close on refusal or abuse | every write is answered with what was done; `FeedReminderTest.oneReminderAndNeverASecond`; live reminder check on build `c1d2f9f`; live abuse and refund cases wrote nothing | reminder not re-run on the final build (its code is unchanged) |
+| M3 confirms back, one reminder, polite close on refusal or abuse | every write is answered with what was done; `FeedReminderTest.oneReminderAndNeverASecond`; live on `87ba44c`: one reminder and no second one; live abuse and refund cases wrote nothing | |
 | M4 write-back and per-shipment timeline | live: re-attempt, address, payment link, return and opt-out read back from the TMS; `ConsoleTest.listsChatsWithFiltersTimelineAndMetricsAndNeverTheKey` | delivery itself: the sandbox reports none |
-| M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live checks on `c1d2f9f` including takeover in mid-message; local screenshots of the final layout on desktop and 390 px | the final layout has not been opened with a login on the live link |
+| M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live on `87ba44c`: takeover, also in mid-message, demo address masking and self-refresh; local screenshots of the final layout on desktop and 390 px | how the final layout looks has not been checked on the live link |
 | M6 masked PII, no refund or discount promises, STOP | `addressesAndNumbersNeverReachTheModel`, `GroqClassifierTest.masksNumbersAndHoldsBackAddresses`, `stopWorksInEveryLanguage`, `stopOptsOutAndNothingIsEverSentAgain`. Live: refund, prompt injection and STOP-then-book in several languages | masking uses word lists: a name, or an address with none of the words, can pass |
+
+## Scripted live checks
+
+Run by the author on 24 Dec against build `87ba44c`: all 10 passed.
+
+- The chat page books a re-attempt (`DLVS78DC21B4`).
+- After a takeover: no reply and no write.
+- Takeover while a message was waiting 19 s for the TMS: no reply, nothing written.
+- The demo console hides the address, and the list refreshes itself.
+- An unanswered chat got one reminder, and no second one.
 
 ## Live NDR feed
 
