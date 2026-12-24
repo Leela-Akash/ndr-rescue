@@ -59,6 +59,8 @@ On the four older sets, old and new code have the same wrong writes and no misse
 - A stop word before the message word now opts out ("बंद करो ये मैसेज भेजना"), in all four languages.
 - A condition ("if", "agar", "अगर", "maybe", "depends", spoken Tamil "-ஆ / -ஆல்") is no longer booked
   directly. The customer is asked "Did you mean …?" and it is booked on yes.
+- The same check now covers paying online: "if …, I will pay by UPI" asks first and switches only on a clear
+  yes. A plain "I will pay online" still switches at once.
 
 All five sets were rerun on the old and new code to look for harm only: no new wrong write and no missed STOP.
 Review rounds found that early versions of the STOP change dropped a common polite Hindi request
@@ -86,7 +88,6 @@ Zero wrong writes on 60 cases is weak evidence: a code review between the rounds
 - Heavy typos: a day read from a misspelling is confirmed with the customer, not written, so a one-message case counts as missed.
 - Tamil is the weakest language (11/15 on the third set).
 - A Hinglish condition without "agar" or "if" ("ghar pe raha to aa jana") is still booked.
-- A conditional offer to pay online ("if …, I will pay by UPI") still switches the order to prepaid.
 - With a condition and only a day or only a time, the other half is asked for and the answer books it.
 - "call mat karo message karo" (do not call, send a message) opts the customer out of everything.
 - Only a whole "yes" moves money or returns a parcel. An unusual way of agreeing is asked again.
