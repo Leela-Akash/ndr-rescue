@@ -7,7 +7,9 @@ import com.ndrrescue.write.KeyVault;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,13 +78,16 @@ public class FeedPoller {
         Instant deadline = now.plus(Duration.ofSeconds(25));
         // Usually one call: the page read last time, which also says whether there are more pages now.
         JsonNode page = tms.ndrPage(apiKey, lastPage, PER_PAGE, deadline);
+        List<JsonNode> found = new ArrayList<>();
+        page.path("data").forEach(found::add);
         int newest = Math.max(1, (page.path("total").asInt() + PER_PAGE - 1) / PER_PAGE);
         if (newest != lastPage) {
+            // Keep the page just read: it may have gained entries before the list grew past it.
             lastPage = newest;
-            page = tms.ndrPage(apiKey, lastPage, PER_PAGE, deadline);
+            tms.ndrPage(apiKey, lastPage, PER_PAGE, deadline).path("data").forEach(found::add);
         }
         int started = 0;
-        for (JsonNode ndr : page.path("data")) {
+        for (JsonNode ndr : found) {
             String awb = ndr.path("awb").asText();
             Instant attempted = time(ndr.path("attempted_at").asText());
             if (attempted == null || attempted.isBefore(now.minus(FRESH)) || attempted.isAfter(now.minus(settle))

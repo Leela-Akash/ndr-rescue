@@ -44,6 +44,8 @@ public class FakeTms implements AutoCloseable {
     private ObjectNode shipment;
     public volatile boolean optedOut;
     public volatile String attemptedAt = "";
+    /** Set to serve the NDR list in pages: one body for each page number, from 1. */
+    public volatile List<String> ndrPages;
     public volatile int sandboxStatus = 201;
 
     public FakeTms() {
@@ -93,6 +95,7 @@ public class FakeTms implements AutoCloseable {
         idempotency.clear();
         optedOut = false;
         attemptedAt = "";
+        ndrPages = null;
         sandboxStatus = 201;
         writeDelayMillis = 0;
         reason = "CUSTOMER_NOT_REACHABLE";
@@ -106,6 +109,10 @@ public class FakeTms implements AutoCloseable {
         onRequest.accept(path);
         if (!("Bearer " + KEY).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
             send(exchange, 401, "{\"error\":{\"code\":\"UNAUTHORIZED\"}}");
+        } else if (path.equals("/v1/ndr") && ndrPages != null
+                && exchange.getRequestURI().getQuery().startsWith("page=")) {
+            String query = exchange.getRequestURI().getQuery();
+            send(exchange, 200, ndrPages.get(Integer.parseInt(query.replaceAll(".*\\bpage=(\\d+).*", "$1")) - 1));
         } else if (path.equals("/v1/ndr")) {
             send(exchange, 200, "{\"data\":[{\"ndr_id\":\"N1\",\"awb\":\"AWB1\",\"brand\":\"Plum\",\"reason_code\":\""
                     + reason + "\",\"attempted_at\":\"" + attemptedAt + "\",\"customer\":{\"preferred_language\":null}}],"

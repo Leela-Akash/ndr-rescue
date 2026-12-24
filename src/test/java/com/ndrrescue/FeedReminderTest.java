@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,21 @@ class FeedReminderTest {
         feed.poll();
 
         assertThat(count("SELECT count(*) FROM conversations")).isZero();
+    }
+
+    @Test
+    void aFailureAddedJustBeforeTheListGrewANewPageIsNotMissed() {
+        String old = "{\"data\":[],\"total\":49}";
+        TMS.ndrPages = List.of(old);
+        feed.poll();
+
+        String fresh = Instant.now().minus(Duration.ofMinutes(5)).toString();
+        TMS.ndrPages = List.of(
+                "{\"data\":[{\"awb\":\"AWB1\",\"attempted_at\":\"" + fresh + "\"}],\"total\":51}",
+                "{\"data\":[],\"total\":51}");
+        feed.poll();
+
+        assertThat(count("SELECT count(*) FROM conversations WHERE source = 'FEED'")).isEqualTo(1);
     }
 
     @Test
