@@ -14,7 +14,8 @@ class TemplatesTest {
     private static final Pattern PROMISES = Pattern.compile(
             "(?i)\\b(will|shall) (contact|update|check|confirm|get back|call|talk)\\b|team will|we will deliver"
                     + "|\\b(karegi|karega|batayegi|batayega)\\b|करेगी|करेगा|बताएगी|बताएगा"
-                    + "|தொடர்பு கொள்ளும்|சொல்லும்|உறுதி செய்யும்");
+                    + "|தொடர்பு கொள்ளும்|சொல்லும்|உறுதி செய்யும்"
+                    + "|i will book|book kar doon|बुक कर दूँ|பதிவு செய்கிறேன்");
 
     private static final LocalDate DAY = LocalDate.of(2026, 12, 26);
     /** Longer than this is a wall of text on a phone. The opening has to say who we are and why. */
@@ -45,5 +46,6 @@ class TemplatesTest {
 
         assertThat(replies).allSatisfy(reply -> assertThat(reply).hasSizeLessThanOrEqualTo(LONGEST)
                 .doesNotContainPattern(PROMISES));
+        assertThat(say.askAddress(List.of(Templates.Part.LANDMARK))).doesNotContain(" a nearby");
     }
 }

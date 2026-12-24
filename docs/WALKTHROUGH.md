@@ -37,7 +37,8 @@ STOP is checked first. Then a lock for that parcel, then the rules, then maybe t
 writes the customer chose, then a fixed reply.
 
 **2. Why rules first and not a model for everything?**
-The free model quota is small, rules answer the same way every time, and I can explain every write.
+The free model quota is small, rules answer the same way every time, and every write can be traced to a
+rule.
 
 **3. What can the model do?**
 Only return labels: what is asked, a day, a time, yes or no. It never writes text to the customer, and on
@@ -83,8 +84,8 @@ All dates are Indian time. Allowed days are today to three days ahead, never Sun
 already ended today is refused.
 
 **15. What about a parcel that is already returned?**
-Nothing but STOP is written. I found this by testing the live app: the sandbox accepts a re-attempt after a
-return, so the rule has to be ours.
+Nothing but STOP is written. An AI-run attack on the live app, which I asked for, found this: the sandbox
+accepts a re-attempt after a return, so the rule has to be ours.
 
 **16. How is personal data protected?**
 A message with a digit or an address word, and every message of an address problem, is not sent to the
@@ -108,7 +109,8 @@ Hosting is left out.
 
 **21. How did you test it?**
 Unit and flow tests with a fake TMS that loses replies and fails on purpose; blind message sets written by
-an agent that had not read the code; and hostile cases against the live app, reading the TMS after each.
+an AI agent that had not read the code; and hostile cases against the live app, reading the TMS after each.
+Claude Code wrote and ran these at my request. I ran the scripted live checks, which it also wrote.
 
 **22. How accurate is it?**
 76.7% on the hardest blind set of 60. Its failures were mostly heavy typos and two requests in one message.
@@ -119,8 +121,8 @@ Heavy typos, unusual ways of agreeing, a return made by the desk in the middle o
 next read), and a slow answer when many chats queue for the TMS.
 
 **24. What did AI do and what did you do?**
-Claude Code wrote code, tests and documents to my instructions. I set the limits, approved the plan, ran
-live checks and decided what to keep. The [AI usage log](AI_USAGE.md) lists what was wrong and how it
+Claude Code wrote code, tests and documents to my instructions. I set the limits, approved the plan, set the
+rule for what to keep and ran the scripted live checks. The [AI usage log](AI_USAGE.md) lists what was wrong and how it
 was found.
 
 **25. What would you change for production?**
@@ -157,7 +159,7 @@ not the agent's or my call.
 **Ops head:** How often does this happen?
 
 **Me:** I do not know yet for real customers. On the last blind set of 60, written by an AI that had not
-read the code, no day or time was booked wrongly, but two addresses were saved imperfectly. I fixed both.
+read the code, no day or time was booked wrongly, but two addresses were saved imperfectly. Both were fixed afterwards.
 That is a small test and not real traffic, so week one measures it.
 
 ## Scoping trade-offs
@@ -165,7 +167,7 @@ That is a small test and not real traffic, so week one measures it.
 | Cut or simplified | Why | What it costs |
 |---|---|---|
 | Real WhatsApp and voice | no paid accounts; the sandbox has no channel | the demo page stands in; no delivery or read receipts |
-| Free-form model replies | a promise made by mistake is expensive | stiff wording |
+| Free-form model replies | a promise made by mistake is expensive | fixed wording, the same every time |
 | Delivery results | the sandbox reports none | "rescued" means the TMS accepted a change, not that the parcel arrived |
 | Languages beyond the four | the client named these | others get the chat's current language |
 | Scale | one free instance | a burst waits for TMS calls; a restart forgets the call count |

@@ -18,7 +18,7 @@ final class Rules {
     private static final List<Pattern> STOP = patterns(
             "^\\W*(please |pls )?(stop|unsubscribe)( (it|all|now|please|pls))*+\\W*$",
             "^\\W*stop\\s*[.!,\\n]",
-            "\\b(stop|quit) (messaging|te?xting|msging|calling|sending|spamming|contacting)\\b",
+            "\\b(stop|stp|quit) (messaging|te?xting|msging|calling|sending|spamming|contacting)\\b",
             "\\b(don'?t|do not|never) (message|msg|te?xt|contact|whatsapp) (me|again)\\b",
             "\\bunsubscribe\\b|\\bopt( me)? ?out\\b|\\bremove my number\\b",
             "\\bstop (these |the |your |all |sending )?(messages?|msgs?|calls?|texts?)\\b",
@@ -48,7 +48,7 @@ final class Rules {
             "(^(please )?never|\\bnever(?=.{0,40}\\bagain\\b)) (send (me )?)?(messag\\w*|msg\\w*|sms|te?xt|whats ?app|contact|ping)",
             "\\bno more (messages?|msgs?|sms|te?xts?)\\b",
             "\\b(don'?t|do not) (want|need)\\b.{0,15}\\b(messages?|msgs?|sms|te?xts?)\\b",
-            "\\b(msg|message|messages|messege|sms|whatsapp)( (aur|ab|bhi|mujhe|aage|se|please|dobara|bilkul|kabhi))*+ (mat|nahi|nahin|na)( (aur|ab|bhi))? (karo|karna|kijiye|karein|karen|bhejo|bhejna|bhejiye|bhejein|chahiye)\\b",
+            "\\b(msg|message|messages|messege|sms|whatsapp)( (aur|ab|bhi|mujhe|aage|se|please|dobara|bilkul|kabhi))*+ (mat|mt|nahi|nahin|na)( (aur|ab|bhi))? (karo|karna|kijiye|karein|karen|bhejo|bhejna|bhejiye|bhejein|chahiye)\\b",
             "\\b(mat|na) (karo|bhejo|karna|bhejna)\\b.{0,10}\\b(msg|message|messages|sms|whatsapp)\\b",
             "\\b(msg|message|messages|sms|messaging|whatsapp)\\b.{0,20}\\bband (karo|kar do|kardo|kijiye|karein)\\b",
             "(मैसेज|मेसेज|संदेश|एसएमएस)\\S{0,3}( (भी|अब|मुझे|आगे|से|कभी|कृपया|बिल्कुल|दोबारा))*+ (मत|न|ना) ?(भेज|कर)",
@@ -162,7 +162,7 @@ final class Rules {
     }
 
     private static final List<Pattern> KEEP_WRITING =
-            patterns("\\b(don'?t|do not|never) (want (you )?to )?(stop|unsubscribe)\\b");
+            patterns("\\b(don'?t|dnt|do not|never) (want (you )?to )?(stop|stp|unsubscribe)\\b");
 
     static boolean stop(String text) {
         String said = normalise(text);

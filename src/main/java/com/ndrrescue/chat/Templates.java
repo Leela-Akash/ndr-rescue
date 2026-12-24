@@ -39,12 +39,12 @@ record Templates(Lang lang) {
                 : t("Hi", "Namaste", "नमस्ते", "வணக்கம்");
         return t(hello + ", Dellivery here about your " + brand + " order: " + problem
                         + ". When should we deliver it again? Tell me a day and morning, afternoon or evening.",
-                hello + ", Dellivery se. Aapke " + brand + " order par " + problem
+                hello + ", Dellivery se. Aapke " + brand + " order ke baare mein: " + problem
                         + ". Dobara kab layein? Din aur subah, dopahar ya shaam batayein.",
-                hello + ", Dellivery से। आपके " + brand + " ऑर्डर पर " + problem
+                hello + ", Dellivery से। आपके " + brand + " ऑर्डर के बारे में: " + problem
                         + "। दोबारा कब लाएँ? दिन और सुबह, दोपहर या शाम बताएँ।",
-                hello + ", Dellivery. உங்கள் " + brand + " ஆர்டர்: " + problem
-                        + ". மீண்டும் எப்போது கொண்டு வரலாம்? நாளும் காலை, மதியம் அல்லது மாலை என்றும் சொல்லுங்கள்.");
+                hello + ", நாங்கள் Dellivery. உங்கள் " + brand + " ஆர்டர்: " + problem
+                        + ". மீண்டும் எப்போது கொண்டு வரலாம்? எந்த நாள், காலை, மதியம் அல்லது மாலை என்று சொல்லுங்கள்.");
     }
 
     String askSlot() {
@@ -70,10 +70,10 @@ record Templates(Lang lang) {
 
     /** For a day or slot read from a misspelling: nothing is written before the yes. */
     String confirmGuess(LocalDate date, String slot) {
-        return t("Did you mean " + day(date) + ", " + slot(slot) + "? Say yes and I will book it.",
-                "Aapka matlab " + day(date) + ", " + slot(slot) + " tha? Haan likhein to book kar doon.",
-                "क्या आपका मतलब " + day(date) + ", " + slot(slot) + " था? हाँ लिखें तो बुक कर दूँ।",
-                day(date) + ", " + slot(slot) + " தானே? ஆம் என்றால் பதிவு செய்கிறேன்.");
+        return t("Did you mean " + day(date) + ", " + slot(slot) + "? Reply yes to book it.",
+                "Aapka matlab " + day(date) + ", " + slot(slot) + " tha? Book karne ke liye haan likhein.",
+                "क्या आपका मतलब " + day(date) + ", " + slot(slot) + " था? बुक करने के लिए हाँ लिखें।",
+                day(date) + ", " + slot(slot) + " தானே? பதிவு செய்ய ஆம் என்று எழுதுங்கள்.");
     }
 
     /** The day is named, so that the answer agrees to it. */
@@ -92,10 +92,10 @@ record Templates(Lang lang) {
     }
 
     String reminder() {
-        return t("Hi again! Your parcel is still waiting. Which day suits you? Reply STOP to get no more messages.",
-                "Namaste! Aapka parcel deliver hona baaki hai. Kis din layein? Message band karne ke liye STOP likhein.",
-                "नमस्ते! आपका पार्सल डिलीवर होना बाकी है। किस दिन लाएँ? संदेश बंद करने के लिए STOP लिखें।",
-                "வணக்கம்! உங்கள் பார்சல் இன்னும் டெலிவரி ஆகவில்லை. எந்த நாளில் கொண்டு வரலாம்? செய்திகளை நிறுத்த STOP என்று எழுதுங்கள்.");
+        return t("Hi again! We could not deliver your parcel. Which day suits you? Reply STOP to get no more messages.",
+                "Namaste! Aapka parcel deliver nahi ho paya tha. Kis din layein? Message band karne ke liye STOP likhein.",
+                "नमस्ते! आपका पार्सल डिलीवर नहीं हो पाया था। किस दिन लाएँ? संदेश बंद करने के लिए STOP लिखें।",
+                "வணக்கம்! உங்கள் பார்சலை டெலிவரி செய்ய முடியவில்லை. எந்த நாளில் கொண்டு வரலாம்? செய்திகளை நிறுத்த STOP என்று எழுதுங்கள்.");
     }
 
     String missedPart() {
@@ -160,10 +160,10 @@ record Templates(Lang lang) {
     }
 
     String parcelClosed() {
-        return t("Sorry, this parcel is closed or going back to the seller, so delivery cannot change. Our team has been told.",
-                "Maaf kijiye, ye parcel band hai ya seller ko wapas ja raha hai, delivery badal nahi sakti. Team ko bata diya hai.",
-                "माफ़ कीजिए, यह पार्सल बंद है या विक्रेता को वापस जा रहा है, डिलीवरी बदल नहीं सकती। टीम को बता दिया है।",
-                "மன்னிக்கவும், இந்த பார்சல் முடிந்தது அல்லது விற்பனையாளருக்குத் திரும்புகிறது; டெலிவரியை மாற்ற முடியாது. குழுவிடம் சொல்லியுள்ளோம்.");
+        return t("Sorry, this parcel is closed or going back to the seller, so I cannot change its delivery. Our team has been told.",
+                "Maaf kijiye, ye parcel band hai ya seller ko wapas ja raha hai, delivery badli nahi ja sakti. Team ko bata diya hai.",
+                "माफ़ कीजिए, यह पार्सल बंद है या विक्रेता को वापस जा रहा है, डिलीवरी बदली नहीं जा सकती। टीम को बता दिया है।",
+                "மன்னிக்கவும், இந்த பார்சல் முடிக்கப்பட்டது அல்லது விற்பனையாளருக்குத் திரும்புகிறது; டெலிவரியை மாற்ற முடியாது. குழுவிடம் சொல்லியுள்ளோம்.");
     }
 
     String cannotCheck() {
@@ -223,10 +223,10 @@ record Templates(Lang lang) {
     }
 
     String returnDone() {
-        return t("Done. The parcel will be returned to the seller.",
-                "Ho gaya. Parcel seller ko wapas bhej diya jayega.",
-                "हो गया। पार्सल विक्रेता को वापस भेज दिया जाएगा।",
-                "முடிந்தது. பார்சல் விற்பனையாளருக்குத் திருப்பி அனுப்பப்படும்.");
+        return t("Done. Your parcel is marked to be returned to the seller.",
+                "Ho gaya. Parcel seller ko return ke liye mark ho gaya.",
+                "हो गया। पार्सल विक्रेता को वापसी के लिए दर्ज हो गया।",
+                "முடிந்தது. பார்சல் விற்பனையாளருக்குத் திருப்பி அனுப்பப் பதிவாகியுள்ளது.");
     }
 
     String kept() {
@@ -255,7 +255,7 @@ record Templates(Lang lang) {
     String askAddress(List<Part> missing) {
         String what = missing.stream().map(part -> switch (part) {
             case HOUSE -> t("house number and street", "ghar number aur gali", "घर नंबर और गली", "வீட்டு எண் மற்றும் தெரு");
-            case LANDMARK -> t("a nearby landmark", "paas ka landmark", "पास की कोई पहचान", "அருகிலுள்ள அடையாளம்");
+            case LANDMARK -> t("nearby landmark", "paas ka landmark", "पास की कोई पहचान", "அருகிலுள்ள அடையாளம்");
             case PINCODE -> t("6 digit pincode", "6 digit pincode", "6 अंकों का पिनकोड", "6 இலக்க பின்கோடு");
         }).collect(Collectors.joining(", "));
         return t("Please share your " + what + ".", "Kripya bhejiye: " + what + ".", "कृपया भेजें: " + what + "।",

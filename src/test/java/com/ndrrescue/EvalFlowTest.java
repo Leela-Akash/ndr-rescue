@@ -1127,10 +1127,23 @@ class EvalFlowTest {
     }
 
     @Test
-    void aMistypedRequestToKeepWritingIsNotAStop() {
+    void aLandmarkStartingWithMtIsKeptAsTyped() {
         String id = start("AWB1");
 
-        say(id, "dont stp messaging me");
+        say(id, "New address: Flat 5, Green Park, 560038");
+        say(id, "Mt Carmel school");
+
+        assertThat(address("landmark")).isEqualTo("Mt Carmel school");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"dont stp messaging me", "dnt stp messaging me", "plz dnt stp msg",
+        // STP is a sewage treatment plant and Mt is Mount in an address
+        "STP, sector 5", "Stp, near gate 2", "Mt Carmel school"})
+    void wordsThatOnlyLookLikeAStopDoNotOptOut(String text) {
+        String id = start("AWB1");
+
+        say(id, text);
 
         assertThat(TMS.writes).doesNotContain("opt-out");
     }
