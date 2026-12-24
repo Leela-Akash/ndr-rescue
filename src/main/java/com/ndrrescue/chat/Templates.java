@@ -78,6 +78,14 @@ record Templates(Lang lang) {
                 day(date) + ", " + slot(slot) + " என்று சொன்னீர்களா? பதிவு செய்ய ஆம் என்று எழுதுங்கள்.");
     }
 
+    /** The day is named, so that the answer agrees to it. */
+    String askSlotFor(LocalDate date) {
+        return t("For " + day(date) + ": morning, afternoon or evening?",
+                day(date) + " ke liye: subah, dopahar ya shaam?",
+                day(date) + " के लिए: सुबह, दोपहर या शाम?",
+                day(date) + " அன்று: காலை, மதியம் அல்லது மாலை?");
+    }
+
     String missedPart() {
         return t("I could not follow the rest of your message. Please send that part again.",
                 "Aapke message ka baaki hissa samajh nahi aaya. Woh dobara likhein.",

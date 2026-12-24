@@ -380,8 +380,12 @@ public class ConversationService {
         if (date != null && !openDays(today).contains(date)) {
             return reschedule(chat, said, today); // only says that day is not possible
         }
-        if (date == null || slot == null) {
+        if (date == null) {
             return chat.say().askDay(openDays(today));
+        }
+        if (slot == null) {
+            saveDraft(chat.id(), date, null);
+            return chat.say().askSlotFor(date);
         }
         saveDraft(chat.id(), date, slot);
         ask(chat.id(), "GUESS", null);
@@ -554,7 +558,7 @@ public class ConversationService {
 
     private static final Pattern NOT_AN_ANSWER = Pattern.compile(
             "\\?|(?i)\\b(where|what|when|why|how|who|know|leave|parcel|order|later|wait|kab|kahan|kya|pata nahi"
-                    + "|hold|minute|thanks?|call|ok|okay|one sec|ruk\\w*|dhanyavaad)\\b|रुक|धन्यवाद|நன்றி|இருங்க"
+                    + "|hold|minute|moment|sec|bye|got it|give me|just a|thanks?|call|ok|okay|ruk\\w*|dhanyavaad)\\b|रुक|धन्यवाद|நன்றி|இருங்க"
                     + "|कब|कहाँ|कहां|क्या|पता नहीं|எங்கே|எப்போது|என்ன|தெரியாது");
 
     /** A landmark is a few words, not a question or a refusal. */

@@ -139,4 +139,51 @@ class UnderstandingTest {
     void neitherCashNorATrackingLinkIsPrepaid(String text) {
         assertThat(Rules.payNow(text)).isFalse();
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"right, I'll take the parcel", "sure, send the parcel", "ok deliver it", "ha, parcel chahiye",
+        "ok one sec", "ok give me a sec", "ok, give me some time", "sure, I'll pay at the door",
+        "ok I will pay on delivery", "ok tomorrow morning, I'll give money to the delivery boy",
+        "ok kal subah, ghar pe paise dunga"})
+    void onlyAWholeYesCounts(String text) {
+        assertThat(Rules.clearYes(text)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"did you cancel my order", "who told you to cancel", "who said cancel",
+        "are you going to cancel it", "did I say cancel", "cancel kyun karoge", "cancel panna vendam",
+        "cancel pannadheenga", "no don't return it", "no, I don't want to cancel"})
+    void talkingAboutAReturnIsNotInsisting(String text) {
+        assertThat(Rules.insistsOnReturn(text)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"return it", "no I don't want it, return it", "yes I don't want it", "I don't want it",
+        "cancel it please", "हाँ वापस ही भेज दो", "இனி வேண்டாம், திருப்பி அனுப்புங்கள்", "nahi chahiye, wapas bhej do"})
+    void sayingItAgainIsInsisting(String text) {
+        assertThat(Rules.insistsOnReturn(text)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"I will pay by card at delivery", "I will pay by upi to the courier",
+        "send me the link for the invoice"})
+    void payingAtTheDoorInOtherWords(String text) {
+        assertThat(Rules.payNow(text)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"no message received yet", "no msg came from the courier", "no sms for the OTP",
+        "please delete the old house number and use 14", "remove flat number 4, it is flat number 5",
+        "flat number hata do, house number 7 likho", "मकान नंबर 4 हटाकर 5 लिखें", "number pe call karna jab nikal jao",
+        "ஸ்டாப் பண்ண வேண்டாம்"})
+    void editsAndComplaintsAreNotOptOuts(String text) {
+        assertThat(Rules.stop(text)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"message bilkul mat bhejo", "message kabhi mat karna mujhe", "मैसेज कृपया न भेजें",
+        "stop bothering me with messages", "do not call me again, I am busy", "no more messages", "no messages please"})
+    void stopsThatMustNotBeLost(String text) {
+        assertThat(Rules.stop(text)).isTrue();
+    }
 }

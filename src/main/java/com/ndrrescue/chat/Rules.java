@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -34,23 +35,25 @@ final class Rules {
      */
     private static final List<Pattern> NO_MESSAGES = patterns(
             "(?<!bus )\\b(stop|quit)( (sending|me|us|these|this|the|your|all|any|more|of|on|with))*+ (messag\\w*|msg\\w*|sms|text(s|ing)?|whats ?app\\w*|contacting|pinging|disturbing)\\b",
-            "^(please )?stop (this|that)\\W*$|^no (more )?(messages?|msgs?|sms)\\b",
-            "\\b(remove|delete)\\b.{0,20}\\bnumber\\b|\\bnumber\\b.{0,20}\\b(hata|hatao|hata ?do|delete|remove|nikal)",
-            "नंबर.{0,20}(हटा|निकाल|डिलीट)|संपर्क.{0,8}(?<![\\p{L}\\p{M}])(मत|न|ना|नहीं) ?(कर|चाहिए)",
-            "நம்பர.{0,20}(நீக்க|எடுத்து)|தொடர்பு.{0,15}(வேண்டாம்|வேணாம்|செய்யாத|கொள்ளாத)",
-            "ஸ்டாப் பண்ண|^\\W*बंद करो( ये| यह)?( सब)?\\W*$",
+            "^(please )?stop (this|that)\\W*$|^no (messages?|msgs?|sms)( please)?\\W*$|\\bno more (messages?|msgs?|sms)\\b",
+            "\\b(stop|quit) (bothering|disturbing|spamming|harassing) me with (messages?|msgs?|sms|texts?|calls?)\\b",
+            "\\b(remove|delete) my (phone |mobile )?number\\b|\\b(mera|mere) number\\b.{0,20}\\b(hata|hatao|delete|remove|nikal)",
+            "मेरा नंबर.{0,20}(हटा|निकाल|डिलीट)|संपर्क.{0,8}(?<![\\p{L}\\p{M}])(मत|न|ना|नहीं) ?(कर|चाहिए)",
+            "என் நம்பர.{0,20}(நீக்க|எடுத்து)|தொடர்பு.{0,15}(வேண்டாம்|வேணாம்|செய்யாத|கொள்ளாத)",
+            "ஸ்டாப் பண்ணு|^\\W*बंद करो( ये| यह)?( सब)?\\W*$",
             "\\b(don'?t|do not)( send( me)?)?( any( more)?| your| these)? (messag\\w*|msgs?|sms|text(s|ing)?|whats ?app|contact|ping|disturb)\\b( me| us| this| my| again| any ?more|$)",
             "(^(please )?never|\\bnever(?=.{0,40}\\bagain\\b)) (send (me )?)?(messag\\w*|msg\\w*|sms|text|whats ?app|contact|ping)",
             "\\bno more (messages?|msgs?|sms|texts?)\\b",
             "\\b(don'?t|do not) (want|need)\\b.{0,15}\\b(messages?|msgs?|sms|texts?)\\b",
-            "\\b(msg|message|messages|messege|sms|whatsapp)( (aur|ab|bhi|mujhe|aage|se|please|dobara))*+ (mat|nahi|nahin|na)( (aur|ab|bhi))? (karo|karna|kijiye|karein|karen|bhejo|bhejna|bhejiye|bhejein|chahiye)\\b",
+            "\\b(msg|message|messages|messege|sms|whatsapp)( (aur|ab|bhi|mujhe|aage|se|please|dobara|bilkul|kabhi))*+ (mat|nahi|nahin|na)( (aur|ab|bhi))? (karo|karna|kijiye|karein|karen|bhejo|bhejna|bhejiye|bhejein|chahiye)\\b",
             "\\b(mat|na) (karo|bhejo|karna|bhejna)\\b.{0,10}\\b(msg|message|messages|sms|whatsapp)\\b",
             "\\b(msg|message|messages|sms|messaging|whatsapp)\\b.{0,20}\\bband (karo|kar do|kardo|kijiye|karein)\\b",
-            "(मैसेज|मेसेज|संदेश|एसएमएस)\\S{0,3}( (भी|अब|मुझे|आगे|से|कभी))*+ (मत|न|ना) ?(भेज|कर)",
+            "(मैसेज|मेसेज|संदेश|एसएमएस)\\S{0,3}( (भी|अब|मुझे|आगे|से|कभी|कृपया|बिल्कुल|दोबारा))*+ (मत|न|ना) ?(भेज|कर)",
             "(मैसेज|मेसेज|संदेश|एसएमएस)\\S{0,3}( (भी|अब|मुझे|आगे|से|कभी))*+ (नहीं|मत) ?(चाहिए|चाहिये)",
             "(मैसेज|मेसेज|संदेश|एसएमएस).{0,16}बंद ?(कर|कीजि)",
             "(மெசேஜ|மெஸேஜ|செய்தி|எஸ்எம்எஸ)\\S{0,6}( (இனி|எதுவும்|எனக்கு|தயவுசெய்து|அனுப்புவதை))*+ ?(அனுப்பாத|அனுப்ப (வேண்டாம்|வேணாம்)|பண்ணாத|செய்யாத|(பண்ண|செய்ய) (வேண்டாம்|வேணாம்)|நிறுத்|வேண்டாம்|வேணாம்)");
     private static final List<Pattern> NO_MORE_CALLS = patterns(
+            "\\b(don'?t|do not|never) (call|phone|ring)( me)?( ever)? again\\b",
             "\\b(stop|quit) (calling|phoning)\\b|\\bcall(s|ing)?\\b.{0,15}\\bband (karo|kar do|kardo|kijiye|karein)\\b");
     private static final List<Pattern> NO_CALLS = patterns(
             "\\b(don'?t|do not) (call|phone|ring)\\b( me| us| this| again| any ?more|$)",
@@ -188,7 +191,7 @@ final class Rules {
             "\\b(online|upi|card|link|prepaid|now)\\b|ऑनलाइन|यूपीआई|लिंक|ஆன்லைன|லிங்க்");
     /** Paying the person at the door, or asking to follow the parcel: not a switch to prepaid. */
     private static final List<Pattern> NOT_PREPAID = patterns(
-            "\\b(cash|cod|on delivery|at the door|delivery (boy|guy|person)|track\\w*)\\b",
+            "\\b(cash|cod|on delivery|at delivery|courier|rider|invoice|receipt|at the door|delivery (boy|guy|person)|track\\w*)\\b",
             "\\bwhen (he|she|it|you|they) (comes?|arrives?)\\b|नकद|कैश|ट्रैक|டிராக்|பணமாக|கேஷ்");
     private static final Pattern CLAUSE = Pattern.compile("[.,?!;।\n]|\\bbut\\b");
 
@@ -223,6 +226,34 @@ final class Rules {
         return any(AFFIRM, normalise(text)) && !deny(text);
     }
 
+    /** Words that may surround a yes without changing it. Anything else and it is not taken as one. */
+    private static final Set<String> YES_WORDS = Set.of(("yes yeah yep yup yaa ok okay sure correct right done confirm "
+            + "confirmed please go ahead do it that's thats and sir madam thanks thank you haan han haa ha haanji hanji "
+            + "ji bilkul theek thik hai sahi kar karo kardo dijiye bas just हाँ हां जी ठीक है सही बिल्कुल कर दो दीजिए करो "
+            + "करें ही ஆம் ஆமா ஆமாம் ஆமாங்க சரி சரிங்க ஓகே பண்ணுங்க செய்யுங்க இனி").split(" "));
+    private static final Set<String> WHEN_WORDS = Set.of(("tomorrow today morning afternoon evening at in the kal aaj "
+            + "parso subah dopahar shaam ko कल आज परसों सुबह दोपहर शाम को நாளை இன்று காலை மதியம் மாலை").split(" "));
+    private static final Pattern PAY_PHRASE = phrase(
+            "send( me)?( the| a)?( payment| upi)? link|pay( it)? online|online (pay )?(kar do|kardo|karo)|"
+                    + "(payment |upi )?link bhej( do)?|लिंक भेज( दो| दीजिए)?|லிங்க் அனுப்பு(ங்க|ங்கள்)?");
+    private static final Pattern RETURN_PHRASE = phrase(
+            "(return|cancel)( it| this| the (parcel|order))?( to the seller)?|(send|take) (it |this )?back|"
+                    + "i (never|didn't|did not) order(ed)?( it| this)?|wapas (bhej|le)( do| lo| jao| dijiye)?|"
+                    + "वापस (ही )?(भेज|ले)( दो| लो| दीजिए)?|திருப்பி அனுப்(புங்கள்|புங்க|பிடுங்க)");
+    private static final Pattern UNWANTED_PHRASE = phrase(
+            "(i )?(don't|dont|do not) (want|need) (it|this|the parcel)( any ?more)?|not interested|nahi chahiye|"
+                    + "नहीं चाहिए|வேண்டாம்");
+    private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{M}\\p{N}']+");
+
+    private static Pattern phrase(String body) {
+        return Pattern.compile("(?<![\\p{L}\\p{M}])(" + body + ")(?![\\p{L}\\p{M}])", Pattern.UNICODE_CHARACTER_CLASS);
+    }
+
+    private static boolean only(String text, Set<String> allowed, Set<String> alsoAllowed) {
+        return TOKEN.matcher(text).results().map(m -> m.group())
+                .allMatch(word -> allowed.contains(word) || alsoAllowed.contains(word));
+    }
+
     /** Hesitation, cash, or a condition: what follows the "ok" is not agreement. */
     private static final List<Pattern> HOLDING_BACK = patterns(
             "\\b(wait|later|hold|minute|min|think|thinking|but|first|cash|cod|baad|lekin|funny)\\b|\\bruk\\w*|\\bsoch\\w*|\\bha ha\\b",
@@ -233,8 +264,8 @@ final class Rules {
     /** A yes that can carry an irreversible or money action: nothing in it takes it back. */
     static boolean clearYes(String text) {
         String said = normalise(text);
-        return affirm(said) && !negated(said) && !holdingBack(said) && !question(said)
-                && said.split("\\s+").length <= 12;
+        String rest = RETURN_PHRASE.matcher(PAY_PHRASE.matcher(said).replaceAll(" ")).replaceAll(" ");
+        return affirm(said) && !question(said) && only(rest, YES_WORDS, WHEN_WORDS);
     }
 
     static boolean holdingBack(String text) {
@@ -247,8 +278,10 @@ final class Rules {
 
     /** Saying "return it" again, not refusing it or asking about it. */
     static boolean insistsOnReturn(String text) {
-        return !question(text) && !deny(text) && !holdingBack(text)
-                && clauses(text).anyMatch(part -> any(RETURN, part) && !negated(part));
+        String said = normalise(text);
+        String rest = RETURN_PHRASE.matcher(UNWANTED_PHRASE.matcher(said).replaceAll(" ")).replaceAll(" ");
+        // Something was said again, and nothing but filler and "no" stands around it.
+        return !question(said) && !rest.equals(said) && only(rest, YES_WORDS, Set.of("no", "nahi", "नहीं"));
     }
 
     /** A return asked for in its own right, not only asked about ("will I get a refund if I return it?"). */

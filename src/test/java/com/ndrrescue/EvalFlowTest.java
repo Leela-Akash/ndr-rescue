@@ -951,4 +951,27 @@ class EvalFlowTest {
         say(id, "yes");
         assertThat(TMS.writes).containsExactly("reattempt");
     }
+
+    @Test
+    void aDayTheModelSawIsNamedWhenOnlyTheTimeIsMissing() {
+        String id = start("AWB1");
+        llm.answer = intent(Label.Intent.RESCHEDULE, "tomorrow", null);
+
+        assertThat(say(id, "any time when I am free is fine")).contains("25 Dec");
+        assertThat(TMS.writes).isEmpty();
+
+        say(id, "evening");
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"give me a sec", "just a moment", "got it, bye"})
+    void moreSmallTalkThatIsNotALandmark(String text) {
+        String id = start("AWB1");
+        say(id, "new address Flat 9, Sea View, 600020");
+
+        say(id, text);
+
+        assertThat(TMS.writes).isEmpty();
+    }
 }
