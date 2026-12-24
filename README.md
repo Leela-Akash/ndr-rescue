@@ -24,8 +24,8 @@ transport system (Dellivery TMS sandbox). India AI Open, Round 2.
 | English, Hinglish, Hindi, Tamil | working; measured accuracy and weak points in [EVAL](docs/EVAL.md) |
 | PII masking in model prompts and logs | working |
 | Ops console: list, filters, chat view, human takeover, metrics, shipment timeline, self-refresh | working |
-| Demo chat page | working; needs `TMS_API_KEY` |
-| NDR feed (every 5 min) and one reminder | working; needs `TMS_API_KEY` |
+| Demo chat page | built and tested locally; needs `TMS_API_KEY`, not yet verified on the live link |
+| NDR feed (every 5 min) and one reminder | built and tested locally; needs `TMS_API_KEY`, not yet verified on the live link |
 | Per-brand tone, allowed actions, languages | working; no brand is restricted by default |
 | Cost per rescue in rupees | estimate at list prices, see below |
 | Real WhatsApp, voice calls | not built |
