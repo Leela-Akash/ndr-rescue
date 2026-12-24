@@ -15,6 +15,8 @@ app:
   database-url: ${DATABASE_URL:}
   secret: ${APP_SECRET:}
   eval-enabled: ${EVAL_ENABLED:false}
+  console:
+    password: ${CONSOLE_PASSWORD:}
   groq:
     base-url: https://api.groq.com/openai/v1
     api-key: ${GROQ_API_KEY:}

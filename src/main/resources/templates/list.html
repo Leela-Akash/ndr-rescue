@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="30">
+<title>NDR Rescue - ops console</title>
+<style>
+body{font:15px/1.4 system-ui,sans-serif;margin:0 auto;max-width:1000px;padding:16px}
+.cards{display:flex;flex-wrap:wrap;gap:8px}.card{border:1px solid #ccc;border-radius:8px;padding:8px 14px}
+.card b{display:block;font-size:22px}table{border-collapse:collapse;width:100%;margin-top:12px}
+td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}select,button{font:inherit;padding:4px}
+.NEEDS_HUMAN{color:#b00020;font-weight:600}.RESCUED{color:#0a6b2d;font-weight:600}.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<h1>NDR Rescue</h1>
+<div class="cards">
+  <div class="card">Contacted<b th:text="${metrics.contacted()}">0</b></div>
+  <div class="card">Replied<b th:text="${metrics.replied()}">0</b></div>
+  <div class="card">Rescued<b th:text="|${metrics.rescued()} (${metrics.rescuedPercent()}%)|">0</b></div>
+  <div class="card">Returning<b th:text="${metrics.returning()}">0</b></div>
+  <div class="card">Opted out<b th:text="${metrics.optedOut()}">0</b></div>
+  <div class="card">Needs a person<b th:text="${metrics.needsHuman()}">0</b></div>
+  <div class="card">Minutes to resolve<b th:text="${metrics.minutesToResolve() == null} ? '-' : ${#numbers.formatDecimal(metrics.minutesToResolve(),1,1)}">-</b></div>
+</div>
+<form method="get" th:action="@{/console}">
+  <p>
+    <select name="status" aria-label="Status">
+      <option value="">Any status</option>
+      <option th:each="s : ${ {'OPEN','RESCUED','RETURNING','NEEDS_HUMAN','OPTED_OUT'} }" th:value="${s}" th:text="${s}" th:selected="${s == status}"></option>
+    </select>
+    <select name="reason" aria-label="Reason">
+      <option value="">Any reason</option>
+      <option th:each="s : ${ {'CUSTOMER_NOT_REACHABLE','ADDRESS_ISSUE','COD_NOT_READY','CUSTOMER_REFUSED','FUTURE_DELIVERY_REQUESTED'} }" th:value="${s}" th:text="${s}" th:selected="${s == reason}"></option>
+    </select>
+    <select name="lang" aria-label="Language">
+      <option value="">Any language</option>
+      <option th:each="s : ${ {'EN','HINGLISH','HI','TA'} }" th:value="${s}" th:text="${s}" th:selected="${s == lang}"></option>
+    </select>
+    <button>Filter</button>
+  </p>
+</form>
+<div class="scroll">
+<table>
+  <tr><th>Shipment</th><th>Brand</th><th>Reason</th><th>Language</th><th>Source</th><th>Status</th><th>Started (UTC)</th></tr>
+  <tr th:each="r : ${rows}">
+    <td><a th:href="@{/console/chats/{id}(id=${r.id()})}" th:text="${r.awb()}"></a></td>
+    <td th:text="${r.brand()}"></td><td th:text="${r.reasonCode()}"></td><td th:text="${r.lang()}"></td>
+    <td th:text="${r.source()}"></td><td th:class="${r.status()}" th:text="${r.status()}"></td>
+    <td th:text="${#dates.format(r.createdAt(),'dd MMM HH:mm')}"></td>
+  </tr>
+</table>
+</div>
+<p th:if="${#lists.isEmpty(rows)}">No conversations match.</p>
+</body>
+</html>

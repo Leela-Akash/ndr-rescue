@@ -132,11 +132,12 @@ public class ConversationService {
             Lang.of(stored(text)).ifPresent(lang -> setLanguage(id, lang));
             Conversation chat = find(id).orElseThrow(); // read again: it may have changed while we waited
             save(id, "IN", stored(text));
+            db.sql("UPDATE conversations SET last_in_at = now() WHERE id = ?").param(id).update();
             String reply;
             if (firstStop) {
                 reply = chat.say().optedOut(); // one short confirmation, then silence
-            } else if (chat.optedOut()) {
-                return Optional.of(List.of());
+            } else if (chat.optedOut() || takenOver(id)) {
+                return Optional.of(List.of()); // silent: opted out, or a person is handling this chat
             } else {
                 reply = reply(chat, stored(text));
                 if (find(id).orElseThrow().optedOut() && !reply.equals(chat.say().optedOut())) {
@@ -148,6 +149,24 @@ public class ConversationService {
         } finally {
             lock.unlock();
         }
+    }
+
+    public boolean takenOver(UUID id) {
+        return db.sql("SELECT taken_over FROM conversations WHERE id = ?").param(id).query(Boolean.class)
+                .optional().orElse(false);
+    }
+
+    /** While a person has the chat the agent neither replies nor writes. STOP still opts out. */
+    public void takeOver(UUID id, boolean on) {
+        db.sql("UPDATE conversations SET taken_over = ? WHERE id = ?").params(on, id).update();
+    }
+
+    /** A message typed by the ops desk. Refused for a customer who has opted out. */
+    public void opsReply(UUID id, String text) {
+        db.sql("INSERT INTO messages (conversation_id, direction, body, by_ops) "
+                        + "SELECT id, 'OUT', ?, true FROM conversations WHERE id = ? AND taken_over AND NOT opted_out")
+                .params(stored(text), id)
+                .update();
     }
 
     private static boolean acquire(ReentrantLock lock) {

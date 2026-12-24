@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title th:text="|${chat.awb()} - NDR Rescue|">Chat</title>
+<style>
+body{font:15px/1.4 system-ui,sans-serif;margin:0 auto;max-width:700px;padding:16px}
+.msg{border-radius:10px;padding:8px 12px;margin:6px 0;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}
+.IN{background:#eee}.OUT{background:#dcefff;margin-left:auto}.ops{background:#ffe7b3}
+input[type=text]{font:inherit;padding:6px;width:70%}button{font:inherit;padding:6px 12px}
+small{color:#555}
+</style>
+</head>
+<body>
+<p><a th:href="@{/console}">&larr; All conversations</a></p>
+<h1 th:text="${chat.awb()}"></h1>
+<p th:text="|${chat.brand()} · ${chat.reasonCode()} · ${chat.lang()} · ${chat.status()}|"></p>
+<form method="post" th:action="@{/console/chats/{id}/takeover(id=${chat.id()})}">
+  <input type="hidden" name="on" th:value="${!takenOver}">
+  <button th:text="${takenOver} ? 'Hand back to the agent' : 'Take over'">Take over</button>
+</form>
+<div th:each="m : ${messages}" th:class="|msg ${m.direction()}${m.byOps() ? ' ops' : ''}|">
+  <span th:text="${m.body()}"></span><br>
+  <small th:text="|${m.direction() == 'IN' ? 'Customer' : m.byOps() ? 'Ops desk' : 'Agent'} · ${#dates.format(m.at(),'HH:mm:ss')} UTC|"></small>
+</div>
+<form method="post" th:if="${takenOver and chat.status() != 'OPTED_OUT'}" th:action="@{/console/chats/{id}/reply(id=${chat.id()})}">
+  <p><input type="text" name="text" maxlength="500" required aria-label="Reply as ops" placeholder="Reply as the ops desk"> <button>Send</button></p>
+</form>
+<form method="post" th:action="@{/console/chats/{id}/customer(id=${chat.id()})}">
+  <p><input type="text" name="text" maxlength="1000" required aria-label="Customer message" placeholder="Type as the customer (demo)"> <button>Send as customer</button></p>
+</form>
+<h2>Shipment timeline</h2>
+<ul>
+  <li th:each="e : ${events}" th:text="|${#dates.format(e.at(),'dd MMM HH:mm:ss')} · ${e.type()} · ${e.detail()}|"></li>
+</ul>
+</body>
+</html>

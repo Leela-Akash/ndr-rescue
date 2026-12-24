@@ -2,6 +2,7 @@ package com.ndrrescue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ndrrescue.chat.ConversationService;
 import com.ndrrescue.llm.Classifier;
 import com.ndrrescue.llm.Label;
@@ -105,13 +106,89 @@ class EvalHarness {
     @Autowired CountingLlm llm;
     @Autowired JdbcClient db;
 
-    @Test
-    void score() throws IOException {
+    private void loadCache() throws IOException {
         if (Files.exists(CACHE)) {
             JSON.readTree(CACHE.toFile()).properties().forEach(e -> llm.cache.put(e.getKey(), new Label(
                     Label.Intent.valueOf(e.getValue().path("intent").asText()),
                     e.getValue().path("day").textValue(), e.getValue().path("slot").textValue())));
         }
+    }
+
+    /**
+     * Messages written by someone who never saw the rules. A WRONG write changed something the customer
+     * did not ask for; a MISSED one left the parcel as it was.
+     *   mvn test -Dtest=EvalHarness#blind -Deval.pack=... -Deval.blind=src/test/resources/eval/blind.jsonl
+     */
+    @Test
+    @EnabledIfSystemProperty(named = "eval.blind", matches = ".+")
+    void blind() throws IOException {
+        loadCache();
+        Map<String, int[]> groups = new TreeMap<>();
+        List<String> failures = new ArrayList<>();
+        int right = 0;
+        int wrong = 0;
+        List<JsonNode> cases = read(Path.of(System.getProperty("eval.blind")));
+        for (JsonNode sample : cases) {
+            ObjectNode gold = sample.deepCopy();
+            ObjectNode turns = JSON.createObjectNode();
+            turns.set("customer_turns", sample.path("turns"));
+            turns.put("reason_code", sample.path("writes").toString().contains("address")
+                    ? "ADDRESS_ISSUE" : "CUSTOMER_NOT_REACHABLE");
+            List<String> replies = play(turns);
+            List<String> expected = new ArrayList<>();
+            gold.path("writes").forEach(w -> expected.add(w.asText()));
+            List<String> extra = new ArrayList<>(TMS.writes);
+            expected.forEach(extra::remove);
+            List<String> missing = new ArrayList<>(expected);
+            TMS.writes.forEach(missing::remove);
+            boolean badValue = TMS.writes.stream().anyMatch(w -> expected.contains(w) && !valuesMatch(w, gold));
+            boolean harmful = !extra.isEmpty() || badValue;
+            boolean ok = !harmful && missing.isEmpty();
+            right += ok ? 1 : 0;
+            wrong += harmful ? 1 : 0;
+            for (String group : List.of("language " + gold.path("language").asText(),
+                    "kind " + gold.path("kind").asText())) {
+                int[] count = groups.computeIfAbsent(group, k -> new int[2]);
+                count[0] += ok ? 1 : 0;
+                count[1]++;
+            }
+            if (!ok) {
+                failures.add((harmful ? "WRONG " : "MISSED ") + gold.path("id").asText() + " " + gold.path("turns")
+                        + " expected " + expected + " wrote " + TMS.writes + (badValue ? " (bad value)" : "")
+                        + " | " + replies.get(replies.size() - 1));
+            }
+        }
+        System.out.printf("== blind: %d/%d = %.1f%% | wrong writes %d | missed %d%n", right, cases.size(),
+                100.0 * right / cases.size(), wrong, cases.size() - right - wrong);
+        groups.forEach((k, v) -> System.out.println("   " + k + " " + v[0] + "/" + v[1]));
+        failures.forEach(f -> System.out.println("   " + f));
+        System.out.println("model: unsure=" + llm.unsure + " new Groq calls=" + llm.calls + " unanswered="
+                + llm.unanswered);
+        saveCache();
+    }
+
+    private boolean valuesMatch(String write, JsonNode gold) {
+        JsonNode state = TMS.state();
+        if (write.equals("reattempt")) {
+            return state.path("next_attempt").path("date").asText().equals(gold.path("date").asText())
+                    && state.path("next_attempt").path("slot").asText().equals(gold.path("slot").asText());
+        }
+        if (write.equals("address")) {
+            return List.of("line1", "landmark", "pincode").stream().allMatch(f ->
+                    state.path("address").path(f).asText().equalsIgnoreCase(gold.path(f).asText()));
+        }
+        return true;
+    }
+
+    private void saveCache() throws IOException {
+        if (Boolean.getBoolean("eval.groq")) {
+            JSON.writerWithDefaultPrettyPrinter().writeValue(CACHE.toFile(), llm.cache);
+        }
+    }
+
+    @Test
+    void score() throws IOException {
+        loadCache();
         Set<String> held = Set.copyOf(Files.readAllLines(Path.of("src/test/resources/eval/held-out-ids.txt")));
         List<JsonNode> samples = read(Path.of(System.getProperty("eval.pack")));
         report("dev", samples.stream().filter(s -> !held.contains(s.path("conversation_id").asText())).toList(), false);
@@ -119,9 +196,7 @@ class EvalHarness {
         report("reworded", read(Path.of("src/test/resources/eval/reworded.jsonl")), true);
         System.out.println("model: messages the rules could not read=" + llm.unsure + " new Groq calls=" + llm.calls
                 + " unanswered=" + llm.unanswered);
-        if (Boolean.getBoolean("eval.groq")) {
-            JSON.writerWithDefaultPrettyPrinter().writeValue(CACHE.toFile(), llm.cache);
-        }
+        saveCache();
     }
 
     private void report(String name, List<JsonNode> samples, boolean showFailures) {

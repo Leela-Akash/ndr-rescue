@@ -27,6 +27,15 @@ class BodyLimitFilter extends OncePerRequestFilter {
     private static final String TOO_LONG =
             "{\"messages\":[{\"text\":\"That message is too long for me. Please send it in a few short lines.\"}]}";
 
+    /**
+     * Console forms are left to Tomcat (2 MB limit, password needed): reading the body here would leave the
+     * form fields empty. The servlet path is decoded, so an encoded path cannot claim to be the console.
+     */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return request.getServletPath().startsWith("/console");
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
