@@ -111,12 +111,15 @@ class EvalFlowTest {
     @Autowired TestRestTemplate http;
     @Autowired JdbcClient db;
     @Autowired DecisionService decisions;
+    @Autowired com.ndrrescue.llm.ModelBudget budget;
 
     @BeforeEach
     void clean() {
         TMS.reset();
         llm.sent.clear();
         llm.answer = null;
+        // All tests share one key: without this, the day's model allowance runs out half way through.
+        org.springframework.test.util.ReflectionTestUtils.setField(budget, "day", null);
         db.sql("TRUNCATE conversations, messages, decisions, events").update();
     }
 
@@ -1519,5 +1522,34 @@ class EvalFlowTest {
         say(start("AWB1"), "நாளை மாலை இருந்தா வாங்க. மெசேஜ் அனுப்பாதீங்க");
 
         assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"मैसेज भेजना बंद कर दीजिए", "मैसेज बंद कर दीजिए", "कृपया मैसेज करना बंद कर दीजिए",
+        "अब मैसेज बंद कर दीजिये", "मुझे मैसेज भेजना बंद कर दीजिए", "मैसेज भेजना बंद कर दिजिए",
+        "मैसेज मत भेजो ना बंद करो", "msg mat bhejo na band karo"})
+    void aPoliteHindiStopStillOptsOut(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"घंटी मत करो मैसेज कर देना", "घंटी मत करो फोन करना", "गेट पर शोर मत करो कॉल कर लेना",
+        "गेट बंद करो मैसेज करना", "gate band karo please msg before coming",
+        "பார்சலை அனுப்ப வேண்டாம் மெசேஜ் போதும்", "when will these messages stop"})
+    void anInstructionAboutTheDoorIsNotAStop(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).doesNotContain("opt-out");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"நாளை மாலை பணம் கிடைச்சா வாங்க", "நாளை மாலை லீவு கெடைச்சா வாங்க",
+        "நாளை மாலை வேலை சீக்கிரம் முடிச்சா வாங்க", "நாளை மாலை மழை பெய்யலைனா வாங்க"})
+    void moreSpokenTamilConditionsAreAskedAbout(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).isEmpty();
     }
 }
