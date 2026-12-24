@@ -29,11 +29,14 @@ flowchart LR
 
 ## One customer message
 
-1. STOP is checked first, and recorded before anything queues behind it.
+1. STOP is checked first, and saved before anything queues behind it. A clear, complete request in the same
+   message is sent to the TMS next, then the opt-out, then one last reply. That order is needed: the sandbox
+   refuses every write once it has the opt-out. A restart still sends the saved opt-out, and not the request.
 2. A lock per shipment makes messages about one parcel take turns. A parcel that is returned or closed gets
    no more writes: the sandbox would accept them, so this rule is ours.
 3. Rules read the message (four languages). Only if they cannot, or only in part, is the masked text
-   sent to Groq, which returns fixed labels. It never writes a reply.
+   sent to Groq, which returns fixed labels. It never writes a reply. If the rules read a day without a time
+   or a time without a day, the model may supply the other half, and the customer must say yes to it.
 4. A write goes through `DecisionService`: the decision and its idempotency key are saved, then sent.
    If it has to wait for a free TMS call, STOP and takeover are checked again just before sending.
 5. The reply comes from a fixed template, so nothing can promise a refund or a discount.

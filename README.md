@@ -24,7 +24,7 @@ transport system (Dellivery TMS sandbox). India AI Open, Round 2.
 | Bonus: pincode serviceability check before an address is saved | working on the live link |
 | Bonus: replies in Hindi and Tamil script | working on the live link |
 | Bonus: outbound voice call | not built |
-| English, Hinglish, Hindi, Tamil | working; 76.7% on the hardest blind set, weak points in [EVAL](docs/EVAL.md) |
+| English, Hinglish, Hindi, Tamil | working; latest blind set 83.3% on the first message, 90% after one "yes", weak points in [EVAL](docs/EVAL.md) |
 | PII masking in model prompts and logs | working |
 | Ops console: list, filters, chat view, human takeover, metrics, shipment timeline, self-refresh; fits a phone | working |
 | Returned or closed parcel: nothing but STOP is written | working |

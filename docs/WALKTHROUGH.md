@@ -74,7 +74,10 @@ It is recorded before anything else, even before waiting for the lock. It is che
 queued write is sent. One confirmation, then silence, and the TMS opt-out call is retried until it lands.
 
 **12. What if the customer says STOP and also asks for delivery?**
-STOP wins. Nothing else is written. Legal risk is worse than a missed booking.
+The opt-out is saved first, so it cannot be lost. A clear and complete request from that same message is
+then carried out, then the opt-out goes to the TMS, then one last reply. Anything doubtful is left alone:
+only plain request words are accepted, because nothing can be asked afterwards. A return is done only if we
+had already asked "return it?" and this is the yes.
 
 **13. Why ask before a return but not before a reschedule?**
 A return cannot be undone. A wrong day can be changed, and the reply states what was booked.
@@ -113,7 +116,9 @@ an AI agent that had not read the code; and hostile cases against the live app, 
 Claude Code wrote and ran these at my request. I ran the scripted live checks, which it also wrote.
 
 **22. How accurate is it?**
-76.7% on the hardest blind set of 60. Its failures were mostly heavy typos and two requests in one message.
+On the latest set of 60 messages written without sight of the code: 83.3% right on the first message, 90%
+after one "yes" to our question. That run had 3 wrong writes (one booked a conditional "if I am home", two
+saved an address without the word "near") and 1 missed STOP.
 The 100% on the pilot pack is a regression check, not real accuracy.
 
 **23. What are the weak spots?**
