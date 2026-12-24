@@ -1634,4 +1634,16 @@ class EvalFlowTest {
 
         assertThat(TMS.writes).doesNotContain("rto");
     }
+
+    @Test
+    void anAddressDoesNotBringASecondQuestionBack() {
+        String id = start("AWB1");
+
+        String reply = say(id, "if I am home tomorrow evening I will pay by UPI. "
+                + "Address: Flat 5, Green Park, near SBI ATM, 600020");
+
+        assertThat(reply).doesNotContain("payment link").contains("25 Dec");
+        say(id, "yes");
+        assertThat(TMS.writes).containsExactly("address", "reattempt");
+    }
 }

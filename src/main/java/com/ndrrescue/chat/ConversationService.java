@@ -525,9 +525,13 @@ public class ConversationService {
             replies.add(completed.isPresent() ? completed.get()
                     : doubtful ? confirmGuess(chat, said, today) : reschedule(chat, said, today));
             // One question at a time: the yes belongs to "did you mean", so the payment is not asked with it.
-            if (conditionalPay && "GUESS".equals(find(chat.id()).orElseThrow().askKind())
-                    && replies.remove(chat.say().askPay())) {
-                replies.add(chat.say().missedPart());
+            if (conditionalPay && "GUESS".equals(find(chat.id()).orElseThrow().askKind())) {
+                String payment = chat.say().askPay(); // may be joined to "address saved"
+                if (replies.stream().anyMatch(one -> one.contains(payment))) {
+                    replies.replaceAll(one -> one.replace(payment, "").strip());
+                    replies.removeIf(String::isEmpty);
+                    replies.add(chat.say().missedPart());
+                }
             }
         }
         if (!replies.isEmpty()) {
