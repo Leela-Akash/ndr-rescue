@@ -20,6 +20,29 @@ class RateLimiterTest {
     }
 
     @Test
+    void backgroundWorkLeavesAThirdOfTheLimitForCustomers() {
+        RateLimiter limiter = new RateLimiter(6);
+        for (int i = 0; i < 4; i++) {
+            assertThat(limiter.tryAcquire("a", 0, true)).isZero();
+        }
+
+        assertThat(limiter.tryAcquire("a", 0, true)).isPositive();
+        assertThat(limiter.tryAcquire("a", 0)).isZero();
+        assertThat(limiter.tryAcquire("a", 0)).isZero();
+        assertThat(limiter.tryAcquire("a", 0)).isPositive();
+    }
+
+    @Test
+    void aRefusalFromTheTmsHoldsEveryoneBack() {
+        RateLimiter limiter = new RateLimiter(10);
+
+        limiter.pause("a", 0, 5);
+
+        assertThat(limiter.tryAcquire("a", SECOND)).isEqualTo(4 * SECOND);
+        assertThat(limiter.tryAcquire("a", 5 * SECOND)).isZero();
+    }
+
+    @Test
     void eachKeyHasItsOwnBudget() {
         RateLimiter limiter = new RateLimiter(1);
 

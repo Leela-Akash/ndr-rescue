@@ -122,6 +122,15 @@ class ConsoleTest {
     }
 
     @Test
+    void theListAndTheOpenChatRefreshThemselvesWhileVisible() {
+        String id = start();
+
+        for (String url : new String[] {"/console", "/console/chats/" + id}) {
+            assertThat(page(url)).contains("data-live=", "setInterval", "document.hidden");
+        }
+    }
+
+    @Test
     void takeoverInTheMiddleOfAMessageStopsTheWriteAndTheReply() {
         String id = start();
         TMS.onRequest = path -> {
@@ -130,7 +139,7 @@ class ConsoleTest {
             }
         };
 
-        JsonNode reply = say(id, "new address Flat 9, Sea View, near City Mall, 600020");
+        JsonNode reply = say(id, "new address Flat 9, Sea View, near City Mall, 600099");
 
         assertThat(reply.get("messages")).isEmpty();
         assertThat(TMS.writes).isEmpty();

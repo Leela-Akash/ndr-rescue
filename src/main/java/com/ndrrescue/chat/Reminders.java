@@ -75,7 +75,7 @@ public class Reminders {
         boolean unsure = false;
         for (Due chat : due) {
             try {
-                send(chat);
+                TmsClient.inBackground(() -> send(chat));
             } catch (TmsException e) {
                 unsure = true; // whether they opted out could not be checked: say nothing for now
             }

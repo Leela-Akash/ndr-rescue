@@ -40,12 +40,21 @@ public class ConversationService {
     private static final Logger log = LoggerFactory.getLogger(ConversationService.class);
 
     /**
-     * Longest a customer is kept waiting on the TMS, which may ask for 30 s of quiet. A write that does not
-     * get through is retried in the background and the customer is told it is not confirmed yet.
+     * Longest one request may take, mostly spent queueing for the TMS's 30 calls a minute. Just under one
+     * window, so a burst is served rather than refused. A write that still does not get through is
+     * retried in the background and the customer is told it is not confirmed yet.
      */
-    private static final Duration BUDGET = Duration.ofSeconds(10);
-    /** Starting a chat has nothing to fall back on, so it may wait longer. */
-    private static final Duration START_BUDGET = Duration.ofSeconds(25);
+    private static final Duration MAX_WAIT = Duration.ofSeconds(55);
+    /** A booking this new is taken as standing when the TMS has no calls to spare. */
+    private static final Duration FRESH = Duration.ofMinutes(2);
+    /** When the request being served on this thread has to be answered. */
+    private static final ThreadLocal<Instant> DEADLINE = new ThreadLocal<>();
+
+    private static Instant deadline() {
+        Instant set = DEADLINE.get();
+        return set != null ? set : Instant.now().plus(MAX_WAIT);
+    }
+
     private static final int DAYS_AHEAD = 3;
     private static final int MAX_TEXT = 4_000;
     private static final Pattern SPACES = Pattern.compile("\\s++");
@@ -99,21 +108,22 @@ public class ConversationService {
 
     /** source is EVAL (grader hook), WEB (demo chat page) or FEED (NDR feed). */
     public Optional<Started> start(String apiKey, String awb, String source) {
-        Instant deadline = Instant.now().plus(START_BUDGET);
+        Instant deadline = Instant.now().plus(MAX_WAIT);
         // Reading from the TMS first also proves the key is valid before anything is stored.
         JsonNode ndr = tms.ndr(apiKey, awb, deadline).path("data").path(0);
         if (ndr.isMissingNode()) {
             return Optional.empty();
         }
-        boolean optedOut = tms.shipment(apiKey, awb, deadline).path("opted_out").asBoolean()
-                || decisions.stopRequested(apiKey, awb);
+        JsonNode shipment = tms.shipment(apiKey, awb, deadline);
+        boolean optedOut = shipment.path("opted_out").asBoolean() || decisions.stopRequested(apiKey, awb);
         UUID id = UUID.randomUUID();
         String keyHash = vault.hash(apiKey);
         String brand = ndr.path("brand").asText();
         String reason = ndr.path("reason_code").asText();
-        db.sql("INSERT INTO conversations (id, key_hash, key_enc, awb, brand, reason_code, source) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?)")
-                .params(id, keyHash, vault.encrypt(apiKey), awb, brand, reason, source)
+        db.sql("INSERT INTO conversations (id, key_hash, key_enc, awb, brand, reason_code, source, city) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+                .params(id, keyHash, vault.encrypt(apiKey), awb, brand, reason, source,
+                        shipment.path("address").path("city").textValue())
                 .update();
         db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, 'CONVERSATION_STARTED', ?)")
                 .params(keyHash, awb, reason)
@@ -138,18 +148,27 @@ public class ConversationService {
         if (found.isEmpty()) {
             return Optional.empty();
         }
+        DEADLINE.set(Instant.now().plus(MAX_WAIT));
+        try {
+            return answer(id, text, found.get());
+        } finally {
+            DEADLINE.remove();
+        }
+    }
+
+    private Optional<List<String>> answer(UUID id, String text, Conversation before) {
         boolean stop = Rules.stop(stored(text));
-        boolean firstStop = stop && !found.get().optedOut();
+        boolean firstStop = stop && !before.optedOut();
         if (stop) {
             // Recorded before we queue for the shipment, so no other message can write or reply after it.
-            markShipmentOptedOut(found.get());
-            optOut(found.get());
+            markShipmentOptedOut(before);
+            optOut(before);
         }
-        String shipment = found.get().keyHash() + "|" + found.get().awb();
+        String shipment = before.keyHash() + "|" + before.awb();
         ReentrantLock lock = locks[Math.floorMod(shipment.hashCode(), locks.length)];
         if (!acquire(lock)) {
             // Far too many messages at once for one parcel: answer, do not hold a thread for ever.
-            return Optional.of(List.of(found.get().say().clarify()));
+            return Optional.of(List.of(before.say().clarify()));
         }
         try {
             Brands.Brand rules = brands.of(brandOf(id));
@@ -206,7 +225,7 @@ public class ConversationService {
 
     private static boolean acquire(ReentrantLock lock) {
         try {
-            return lock.tryLock(BUDGET.toSeconds(), TimeUnit.SECONDS);
+            return lock.tryLock(Duration.between(Instant.now(), deadline()).toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;
@@ -259,7 +278,7 @@ public class ConversationService {
             return;
         }
         decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(), WriteKind.OPT_OUT,
-                json.createObjectNode(), Instant.now().plus(BUDGET));
+                json.createObjectNode(), deadline());
     }
 
     /** Postgres cannot hold a zero byte, and nothing sensible needs more than this. */
@@ -539,8 +558,15 @@ public class ConversationService {
         if (kind == WriteKind.REATTEMPT) {
             return confirmBooking(chat, today);
         }
+        if (justWrote(chat, kind)) {
+            return switch (kind) {
+                case ADDRESS -> chat.say().addressAlready();
+                case PAYMENT -> chat.say().payAlready();
+                default -> chat.say().returnAlready();
+            };
+        }
         return switch (decisions.check(vault.decrypt(chat.keyEnc()), chat.awb(), kind, tree(chat.doneBody()),
-                Instant.now().plus(BUDGET))) {
+                deadline())) {
             case YES -> switch (kind) {
                 case ADDRESS -> chat.say().addressAlready();
                 case PAYMENT -> chat.say().payAlready();
@@ -567,7 +593,7 @@ public class ConversationService {
             return notAllowed;
         }
         DecisionService.Result result = decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(), kind,
-                request, Instant.now().plus(BUDGET));
+                request, deadline());
         if (result == DecisionService.Result.OPTED_OUT) {
             markOptedOut(chat.id());
         }
@@ -614,7 +640,11 @@ public class ConversationService {
             }
             return chat.say().askAddress(missing);
         }
-        String city = currentCity(apiKey, chat.awb());
+        String city = db.sql("SELECT city FROM conversations WHERE id = ?").param(chat.id())
+                .query(String.class).optional().orElse(null);
+        if (city == null) {
+            city = currentCity(apiKey, chat.awb()); // a chat started before the city was kept
+        }
         if (city == null) {
             ask(chat.id(), "ADDRESS",
                     json.valueToTree(new AddressDraft(line1, landmark, pincode, payAsked)).toString());
@@ -654,7 +684,7 @@ public class ConversationService {
     /** If the lookup itself fails, carry on: the TMS refuses a bad pincode on the write anyway. */
     private boolean serviceable(String apiKey, String pincode) {
         try {
-            JsonNode answer = tms.pincode(apiKey, pincode, Instant.now().plus(Duration.ofSeconds(8)));
+            JsonNode answer = tms.pincode(apiKey, pincode, deadline());
             return answer.path("valid").asBoolean() && answer.path("serviceable").asBoolean();
         } catch (TmsException e) {
             return true;
@@ -663,7 +693,7 @@ public class ConversationService {
 
     private String currentCity(String apiKey, String awb) {
         try {
-            return tms.shipment(apiKey, awb, Instant.now().plus(Duration.ofSeconds(8)))
+            return tms.shipment(apiKey, awb, deadline())
                     .path("address").path("city").asText();
         } catch (TmsException e) {
             return null; // better not to write than to blank the city
@@ -740,7 +770,7 @@ public class ConversationService {
         }
         ObjectNode request = json.createObjectNode().put("date", date.toString()).put("slot", slot);
         DecisionService.Result result = decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(),
-                WriteKind.REATTEMPT, request, Instant.now().plus(BUDGET));
+                WriteKind.REATTEMPT, request, deadline());
         if (result != DecisionService.Result.UNCONFIRMED) {
             saveDraft(chat.id(), null, null);
         }
@@ -761,12 +791,28 @@ public class ConversationService {
         ObjectNode request = json.createObjectNode()
                 .put("date", chat.bookedDate().toString())
                 .put("slot", chat.bookedSlot());
+        if (justWrote(chat, WriteKind.REATTEMPT)) {
+            return chat.say().alreadyBooked(chat.bookedDate(), chat.bookedSlot());
+        }
         return switch (decisions.check(vault.decrypt(chat.keyEnc()), chat.awb(), WriteKind.REATTEMPT, request,
-                Instant.now().plus(BUDGET))) {
+                deadline())) {
             case YES -> chat.say().alreadyBooked(chat.bookedDate(), chat.bookedSlot());
             case NO -> chat.say().changedSince(openDays(today));
             case UNKNOWN -> chat.say().cannotCheck();
         };
+    }
+
+    /**
+     * Only when the TMS has few calls left: our own successful write of a moment ago stands for a read.
+     * Nothing is ever written on the strength of this, it only answers "yes, that's right".
+     */
+    private boolean justWrote(Conversation chat, WriteKind kind) {
+        return !tms.roomy(vault.decrypt(chat.keyEnc()))
+                && db.sql("SELECT count(*) FROM decisions WHERE conversation_id = ? AND kind = ? "
+                        + "AND status = 'SUCCEEDED' AND updated_at > now() - make_interval(secs => ?)")
+                .params(chat.id(), kind.name(), (double) FRESH.toSeconds())
+                .query(Integer.class)
+                .single() > 0;
     }
 
     /** Today to three days ahead, never a Sunday. */

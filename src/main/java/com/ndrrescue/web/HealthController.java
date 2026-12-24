@@ -14,7 +14,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class HealthController {
 
-    private static final Map<String, String> UP = Map.of("status", "up");
+    /** Render sets this, so anyone can see which commit is live. */
+    private static final Map<String, String> UP = up(System.getenv("RENDER_GIT_COMMIT"));
+
+    private static Map<String, String> up(String commit) {
+        return commit == null || commit.length() < 7 ? Map.of("status", "up")
+                : Map.of("status", "up", "commit", commit.substring(0, 7));
+    }
 
     @GetMapping("/health")
     ResponseEntity<Map<String, String>> health() {

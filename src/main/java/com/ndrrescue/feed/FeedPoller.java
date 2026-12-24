@@ -36,6 +36,7 @@ public class FeedPoller {
     private final String apiKey;
     /** Leaves the demo page time to open its own chat for the delivery it has just created. */
     private final Duration settle;
+    private int lastPage = 1;
     private final Set<String> seen = new LinkedHashSet<>();
 
     FeedPoller(TmsClient tms, ConversationService conversations, KeyVault vault, JdbcClient db,
@@ -63,16 +64,25 @@ public class FeedPoller {
         seen.clear();
     }
 
-    public synchronized void poll() {
+    public void poll() {
+        TmsClient.inBackground(this::contactNew);
+    }
+
+    private synchronized void contactNew() {
         if (apiKey.isEmpty()) {
             return;
         }
         Instant now = Instant.now();
         Instant deadline = now.plus(Duration.ofSeconds(25));
-        int total = tms.ndrPage(apiKey, 1, 1, deadline).path("total").asInt();
-        int lastPage = Math.max(1, (total + PER_PAGE - 1) / PER_PAGE);
+        // Usually one call: the page read last time, which also says whether there are more pages now.
+        JsonNode page = tms.ndrPage(apiKey, lastPage, PER_PAGE, deadline);
+        int newest = Math.max(1, (page.path("total").asInt() + PER_PAGE - 1) / PER_PAGE);
+        if (newest != lastPage) {
+            lastPage = newest;
+            page = tms.ndrPage(apiKey, lastPage, PER_PAGE, deadline);
+        }
         int started = 0;
-        for (JsonNode ndr : tms.ndrPage(apiKey, lastPage, PER_PAGE, deadline).path("data")) {
+        for (JsonNode ndr : page.path("data")) {
             String awb = ndr.path("awb").asText();
             Instant attempted = time(ndr.path("attempted_at").asText());
             if (attempted == null || attempted.isBefore(now.minus(FRESH)) || attempted.isAfter(now.minus(settle))

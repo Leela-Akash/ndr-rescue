@@ -7,8 +7,8 @@ Sources: client brief, kick-off transcript, 2,000 NDR events, 300 sample convers
 | User | Needs |
 |---|---|
 | COD customer whose delivery failed | fix it in one short chat, in their own language; be left alone if they say STOP |
-| NDR desk (40 people, lead: Fatima) | see every chat, take over the hard ones, no double work |
-| Ops head (Ritu) | know how many shipments were rescued and what each cost |
+| NDR desk (40 people and a desk lead) | see every chat, take over the hard ones, no double work |
+| Ops head | know how many shipments were rescued and what each cost |
 | Brand | fewer returns, no promises it did not authorise |
 
 ## Today

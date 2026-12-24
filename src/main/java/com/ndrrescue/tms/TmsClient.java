@@ -11,6 +11,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +47,26 @@ public class TmsClient {
         this.backoffMillis = backoffMillis;
     }
 
+    private static final ThreadLocal<Boolean> BACKGROUND = ThreadLocal.withInitial(() -> false);
+
+    /** Calls made by this work give way to customers. */
+    public static void inBackground(Runnable work) {
+        boolean before = BACKGROUND.get();
+        BACKGROUND.set(true);
+        try {
+            work.run();
+        } finally {
+            BACKGROUND.set(before);
+        }
+    }
+
+    /** False when calls are running short and anything optional should be skipped. */
+    public boolean roomy(String apiKey) {
+        return limiter.roomy(apiKey, System.nanoTime());
+    }
+
+    private final Map<String, JsonNode> pincodes = new ConcurrentHashMap<>();
+
     public JsonNode ndr(String apiKey, String awb, Instant deadline) {
         return call(apiKey, "/v1/ndr?awb=" + encode(awb), null, null, deadline);
     }
@@ -54,7 +76,16 @@ public class TmsClient {
     }
 
     public JsonNode pincode(String apiKey, String pincode, Instant deadline) {
-        return call(apiKey, "/v1/pincodes/" + encode(pincode), null, null, deadline);
+        // Whether a pincode is served does not change within a day of running: ask once.
+        JsonNode known = pincodes.get(pincode);
+        if (known != null) {
+            return known;
+        }
+        JsonNode answer = call(apiKey, "/v1/pincodes/" + encode(pincode), null, null, deadline);
+        if (pincodes.size() < 1_000) {
+            pincodes.put(pincode, answer);
+        }
+        return answer;
     }
 
     public JsonNode ndrPage(String apiKey, int page, int perPage, Instant deadline) {
@@ -104,6 +135,9 @@ public class TmsClient {
                 log.warn("timing tms {} {} in {} ms (rate limit wait {} ms, retry-after {} s)", shown(path), e.status(),
                         ms(asked, System.nanoTime()), ms(queued, asked), e.retryAfterSeconds());
                 last = e;
+                if (e.status() == 429) {
+                    limiter.pause(apiKey, System.nanoTime(), Math.max(1, e.retryAfterSeconds()));
+                }
                 if (!e.retryable()) {
                     break;
                 }
@@ -165,7 +199,7 @@ public class TmsClient {
 
     private boolean waitForSlot(String apiKey, Instant deadline) {
         long wait;
-        while ((wait = limiter.tryAcquire(apiKey, System.nanoTime())) > 0) {
+        while ((wait = limiter.tryAcquire(apiKey, System.nanoTime(), BACKGROUND.get())) > 0) {
             if (!sleepBefore(deadline, Duration.ofNanos(wait).toMillis() + 1)) {
                 return false;
             }
