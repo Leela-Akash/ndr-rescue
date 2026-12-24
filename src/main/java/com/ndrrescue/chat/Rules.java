@@ -13,7 +13,7 @@ final class Rules {
 
     /** "stop" alone, or stop/no more messages. Not "stop wasting my time", which is only anger. */
     private static final List<Pattern> STOP = patterns(
-            "^\\W*(please |pls )?(stop|unsubscribe)( (it|all|now|please|pls))*\\W*$",
+            "^\\W*(please |pls )?(stop|unsubscribe)( (it|all|now|please|pls))*+\\W*$",
             "^\\W*stop\\s*[.!,\\n]",
             "\\b(stop|quit) (messaging|texting|msging|calling|sending|spamming|contacting)\\b",
             "\\b(don'?t|do not|never) (message|msg|text|contact|whatsapp) (me|again)\\b",
@@ -87,7 +87,24 @@ final class Rules {
             "मैसेज|मेसेज|संदेश|फोन|फ़ोन|कॉल|नंबर",
             "மெசேஜ்|செய்தி|போன்|கால்|அழைக்க|நம்பர்");
 
+    /** "Don't cancel it", "cancel mat karo": the customer wants to keep the parcel. */
+    private static final List<Pattern> KEEPS = patterns(
+            "\\b(don'?t|do not|never|not to) (cancel|return|send (it |this )?back|take (it |this )?back)\\b",
+            "\\b(cancel|return|wapas) (mat|nahi|nahin|na)\\b|\\b(mat|nahi|nahin) (cancel|return|wapas)\\b",
+            "(रद्द|कैंसल|कैंसिल|वापस) (मत|नहीं|ना )|(मत|नहीं) ?(रद्द|कैंसल|कैंसिल|वापस)",
+            "(ரத்து|கேன்சல்) (செய்ய |பண்ண )?(வேண்டாம்|செய்யாதீ|பண்ணாதீ)|திருப்பி அனுப்பாத|திருப்பி அனுப்ப வேண்டாம்");
+    private static final List<Pattern> NEGATION = patterns(
+            "\\b(no|not|don'?t|never|nope|nahi|nahin|mat)\\b|नहीं|(?<![\\p{L}\\p{M}])मत(?![\\p{L}\\p{M}])|வேண்டாம்|இல்லை");
+
     private Rules() {
+    }
+
+    static boolean keeps(String text) {
+        return any(KEEPS, normalise(text));
+    }
+
+    static boolean negated(String text) {
+        return any(NEGATION, normalise(text));
     }
 
     static boolean mentionsContact(String text) {

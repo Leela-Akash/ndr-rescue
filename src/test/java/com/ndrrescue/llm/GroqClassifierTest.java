@@ -87,8 +87,9 @@ class GroqClassifierTest {
     @Test
     void masksNumbersAndHoldsBackAddresses() {
         assertThat(Masker.mask("call 98765 43210 or a.b@c.com")).isEqualTo("call [number] or [email]");
-        assertThat(Masker.looksLikeAddress("leave it near the temple")).isTrue();
-        assertThat(Masker.looksLikeAddress("घर के पास छोड़ दो")).isTrue();
-        assertThat(Masker.looksLikeAddress("I will be home after lunch")).isFalse();
+        assertThat(Masker.holdBack("leave it near the temple")).isTrue();
+        assertThat(Masker.holdBack("घर के पास छोड़ दो")).isTrue();
+        assertThat(Masker.holdBack("९८७६ pe call karo")).isTrue();
+        assertThat(Masker.holdBack("I will be home after lunch")).isFalse();
     }
 }

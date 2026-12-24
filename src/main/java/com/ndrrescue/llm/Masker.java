@@ -12,14 +12,21 @@ public final class Masker {
     private static final Pattern ADDRESS = Pattern.compile(
             "(?i)\\b(address|flat|house|plot|door|floor|street|road|lane|nagar|colony|sector|apartments?|society|"
                     + "building|tower|block|landmark|near|opposite|behind|beside|pin ?code|gali|mohalla|ghar number|"
-                    + "paas|peeche|samne)\\b|पता|गली|मोहल्ला|मकान|के पास|के पीछे|के सामने|முகவரி|தெரு|அருகில்|அருகே|பின்னால்");
+                    + "paas|peeche|samne|rd|marg|main road|cross|enclave|vihar|chowk|market|village|post)\\b|nagar\\b|puram\\b|"
+                    + "घर|सड़क|मार्ग|नगर|कॉलोनी|चौक|गांव|வீடு|வீட்டு|சாலை|நகர்|புரம்|पता|गली|मोहल्ला|मकान|के पास|के पीछे|के सामने|முகவரி|தெரு|அருகில்|அருகே|பின்னால்");
+    private static final Pattern DIGIT = Pattern.compile("\\p{Nd}");
     private static final int MAX = 400;
 
     private Masker() {
     }
 
-    public static boolean looksLikeAddress(String text) {
-        return ADDRESS.matcher(text).find();
+    /**
+     * True if the message must not leave this server: it has a digit (phone, house number, pincode) or a
+     * word used in addresses. A word list cannot catch every address, so ADDRESS_ISSUE chats are never
+     * sent either.
+     */
+    public static boolean holdBack(String text) {
+        return DIGIT.matcher(text).find() || ADDRESS.matcher(text).find();
     }
 
     public static String mask(String text) {

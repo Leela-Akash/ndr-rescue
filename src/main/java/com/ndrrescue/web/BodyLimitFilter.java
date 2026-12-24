@@ -9,7 +9,6 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -24,13 +23,9 @@ class BodyLimitFilter extends OncePerRequestFilter {
 
     static final int MAX_BYTES = 8 * 1024;
     static final int MAX_MESSAGE_BYTES = 256 * 1024;
+    private static final int MAX_DRAIN_BYTES = 1024 * 1024;
     private static final String TOO_LONG =
             "{\"messages\":[{\"text\":\"That message is too long for me. Please send it in a few short lines.\"}]}";
-
-    @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/");
-    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -40,7 +35,7 @@ class BodyLimitFilter extends OncePerRequestFilter {
         byte[] body = request.getInputStream().readNBytes(limit + 1);
         if (body.length > limit) {
             if (customerMessage) {
-                request.getInputStream().transferTo(OutputStream.nullOutputStream()); // read it all, then answer
+                request.getInputStream().readNBytes(MAX_DRAIN_BYTES); // take some of the rest, then answer
                 response.setContentType("application/json");
                 response.getOutputStream().write(TOO_LONG.getBytes(StandardCharsets.UTF_8));
             } else {

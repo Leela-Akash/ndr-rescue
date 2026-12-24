@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ndrrescue.llm.Classifier;
 import com.ndrrescue.llm.Label;
 import com.ndrrescue.llm.Masker;
+import com.ndrrescue.llm.ModelBudget;
 import com.ndrrescue.tms.TmsClient;
 import com.ndrrescue.tms.TmsException;
 import com.ndrrescue.write.DecisionService;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -38,7 +40,7 @@ public class ConversationService {
     public record Started(UUID conversationId, List<String> messages) {
     }
 
-    record Conversation(UUID id, String keyHash, String keyEnc, String awb, LocalDate draftDate, String draftSlot,
+    record Conversation(UUID id, String keyHash, String keyEnc, String awb, String reasonCode, LocalDate draftDate, String draftSlot,
                         LocalDate bookedDate, String bookedSlot, boolean optedOut,
                         String askKind, String askBody, String doneKind, String doneBody, String lang) {
 
@@ -54,11 +56,13 @@ public class ConversationService {
     private final Clock clock;
     private final ObjectMapper json;
     private final Classifier classifier;
+    private final ModelBudget budget;
     /** Messages about one shipment, from any chat, are handled one after the other. */
     private final ReentrantLock[] locks = new ReentrantLock[64];
 
     ConversationService(JdbcClient db, TmsClient tms, DecisionService decisions, KeyVault vault, Clock clock,
-                        ObjectMapper json, Classifier classifier) {
+                        ObjectMapper json, Classifier classifier,
+                        ModelBudget budget) {
         this.db = db;
         this.tms = tms;
         this.decisions = decisions;
@@ -66,6 +70,7 @@ public class ConversationService {
         this.clock = clock;
         this.json = json;
         this.classifier = classifier;
+        this.budget = budget;
         for (int i = 0; i < locks.length; i++) {
             locks[i] = new ReentrantLock();
         }
@@ -108,14 +113,17 @@ public class ConversationService {
         if (found.isEmpty()) {
             return Optional.empty();
         }
-        boolean stop = Rules.stop(text);
+        boolean stop = Rules.stop(stored(text));
         if (stop && !found.get().optedOut()) {
             // Recorded before we queue for the shipment, so a message still being handled stays silent.
             markShipmentOptedOut(found.get());
         }
         String shipment = found.get().keyHash() + "|" + found.get().awb();
         ReentrantLock lock = locks[Math.floorMod(shipment.hashCode(), locks.length)];
-        lock.lock();
+        if (!acquire(lock)) {
+            // Far too many messages at once for one parcel: answer, do not hold a thread for ever.
+            return Optional.of(List.of(found.get().say().clarify()));
+        }
         try {
             Lang.of(stored(text)).ifPresent(lang -> setLanguage(id, lang));
             Conversation chat = find(id).orElseThrow(); // read again: it may have changed while we waited
@@ -135,6 +143,15 @@ public class ConversationService {
             return Optional.of(List.of(reply));
         } finally {
             lock.unlock();
+        }
+    }
+
+    private static boolean acquire(ReentrantLock lock) {
+        try {
+            return lock.tryLock(BUDGET.toSeconds(), TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         }
     }
 
@@ -169,6 +186,13 @@ public class ConversationService {
         if (Rules.promise(text)) {
             return chat.say().noPromise(); // nothing is written on a conditional demand
         }
+        // A return or payment question is open for one message only: an "ok" much later must not do it.
+        if ("RETURN".equals(chat.askKind()) || "PAY".equals(chat.askKind())) {
+            ask(chat.id(), null, null);
+        }
+        if (Rules.keeps(text) && !namesDay(text, today)) {
+            return chat.say().kept();
+        }
         AddressReader.Address address = AddressReader.read(text);
         AddressDraft draft = draft(chat);
         boolean hasAddress = address.present()
@@ -178,11 +202,10 @@ public class ConversationService {
         boolean namesDay = said.date() != null || said.slot() != null || said.ambiguous()
                 || !said.refusedDates().isEmpty() || !said.refusedSlots().isEmpty();
 
-        if (!hasAddress && (Rules.returnIt(text) || (!namesDay && Rules.unwanted(text)))) {
+        if (!hasAddress && !Rules.keeps(text) && (Rules.returnIt(text) || (!namesDay && Rules.unwanted(text)))) {
             // A return cannot be undone, so it waits for a yes, or for the customer to insist.
             boolean asked = "RETURN".equals(chat.askKind());
             if (asked && Rules.bareNo(text)) {
-                ask(chat.id(), null, null);
                 return chat.say().kept();
             }
             if (asked) {
@@ -213,19 +236,18 @@ public class ConversationService {
             replies.add(address(chat, bareAnswer(address, draft, text), draft));
         }
         if (namesDay) {
-            if (chat.askKind() != null && !hasAddress && !Rules.pay(spoken)) {
-                ask(chat.id(), null, null); // they chose a day instead of answering
-            }
             replies.add(reschedule(chat, said, today));
         }
         if (!replies.isEmpty()) {
             return String.join(" ", replies);
         }
         if (Rules.affirm(text)) {
-            return affirmed(chat, said, today);
+            return affirmed(chat, said, today, text);
         }
         if (Rules.deny(text) && chat.askKind() != null) {
-            ask(chat.id(), null, null);
+            if ("ADDRESS".equals(chat.askKind())) {
+                ask(chat.id(), null, null);
+            }
             return chat.say().kept();
         }
         if (Rules.anger(text)) {
@@ -235,9 +257,11 @@ public class ConversationService {
             return chat.say().redirect();
         }
         // The rules found nothing. Only now is a model asked, and never about an address.
-        Optional<Label> label = Masker.looksLikeAddress(text) || chat.askKind() != null && draft != null
-                ? Optional.empty()
-                : classifier.classify(Masker.mask(text));
+        boolean sensitive = Masker.holdBack(text) || chat.reasonCode().equals("ADDRESS_ISSUE") || draft != null
+                || "ADDRESS".equals(chat.doneKind());
+        Optional<Label> label = !sensitive && budget.take(chat.id(), chat.keyHash())
+                ? classifier.classify(Masker.mask(text))
+                : Optional.empty();
         if (label.isPresent() && label.get().intent() != Label.Intent.UNCLEAR) {
             return act(chat, label.get(), text, said, today);
         }
@@ -275,11 +299,19 @@ public class ConversationService {
                 markShipmentOptedOut(chat);
                 yield optOut(chat);
             }
-            case YES -> affirmed(chat, said, today);
-            case NO -> {
-                ask(chat.id(), null, null);
-                yield chat.say().kept();
+            // A model's yes never completes anything: the customer is asked again, plainly.
+            case YES -> {
+                if ("RETURN".equals(chat.askKind())) {
+                    ask(chat.id(), "RETURN", null);
+                    yield chat.say().askReturn();
+                }
+                if ("PAY".equals(chat.askKind())) {
+                    ask(chat.id(), "PAY", null);
+                    yield chat.say().askPay();
+                }
+                yield chat.say().clarify();
             }
+            case NO -> chat.say().kept();
             case ANGRY -> chat.say().close();
             case WANTS_MONEY_OFF -> chat.say().noPromise();
             case OFF_TOPIC -> chat.say().redirect();
@@ -288,7 +320,10 @@ public class ConversationService {
     }
 
     /** "Yes" answers the open question; with no question it confirms what was already done. */
-    private String affirmed(Conversation chat, RescheduleParser.Parsed said, LocalDate today) {
+    private String affirmed(Conversation chat, RescheduleParser.Parsed said, LocalDate today, String text) {
+        if (("RETURN".equals(chat.askKind()) || "PAY".equals(chat.askKind())) && Rules.negated(text)) {
+            return chat.say().kept(); // "ok no" is not a yes
+        }
         if ("RETURN".equals(chat.askKind())) {
             return returnParcel(chat);
         }
@@ -431,6 +466,11 @@ public class ConversationService {
                 .update();
     }
 
+    private static boolean namesDay(String text, LocalDate today) {
+        RescheduleParser.Parsed said = RescheduleParser.parse(text, today);
+        return said.date() != null || said.slot() != null;
+    }
+
     private String reschedule(Conversation chat, RescheduleParser.Parsed said, LocalDate today) {
         // Keep what was said earlier (after a booking, "no, evening" keeps the booked day),
         // but never a day or slot the customer has just refused.
@@ -514,7 +554,7 @@ public class ConversationService {
     }
 
     private Optional<Conversation> find(UUID id) {
-        return db.sql("SELECT id, key_hash, key_enc, awb, draft_date, draft_slot, booked_date, booked_slot, "
+        return db.sql("SELECT id, key_hash, key_enc, awb, reason_code, draft_date, draft_slot, booked_date, booked_slot, "
                         + "opted_out, ask_kind, ask_body, done_kind, done_body, lang FROM conversations WHERE id = ?")
                 .param(id)
                 .query(Conversation.class)

@@ -584,7 +584,9 @@ class EvalFlowTest {
         say(id, "ring me on 9876543210 sometime");
         say(id, "leave it with the watchman behind the temple");
 
-        assertThat(llm.sent).containsExactly("ring me on [number] sometime");
+        assertThat(llm.sent).isEmpty();
+        say(id, "ping me sometime maybe");
+        assertThat(llm.sent).containsExactly("ping me sometime maybe");
     }
 
     @Test
@@ -625,5 +627,80 @@ class EvalFlowTest {
         say(start("AWB1"), "mera pata Flat 8B, Lake View Towers, City Mall ke samne, 560038 hai");
 
         assertThat(address("line1")).isEqualTo("Flat 8B, Lake View Towers");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"no, don't cancel it", "No don't return it", "ok but do not cancel",
+        "nahi, cancel mat karo", "हाँ पर रद्द मत करो", "ok no"})
+    void aRefusalAfterTheReturnQuestionNeverReturnsTheParcel(String refusal) {
+        String id = start("AWB1");
+        say(id, "cancel it");
+
+        say(id, refusal);
+        say(id, "ok");
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void anOldReturnQuestionIsForgottenAfterAnotherTopic() {
+        String id = start("AWB1");
+        say(id, "cancel it");
+        say(id, "What is the cricket score today?");
+
+        say(id, "ok");
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void aModelsYesNeverConfirmsAReturn() {
+        String id = start("AWB1");
+        say(id, "cancel it");
+        llm.answer = new Label(Label.Intent.YES, null, null);
+
+        assertThat(say(id, "hmm whatever")).contains("return");
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"12 MG Rd, Indiranagar, Bangalore", "B-402 Prestige Shantiniketan, Whitefield",
+        "मेरा घर गांधी मार्ग पर है", "காந்தி சாலை, அண்ணா நகர்", "reach me 987.654.3210", "(987) 654-3210"})
+    void addressesAndNumbersNeverReachTheModel(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(llm.sent).isEmpty();
+    }
+
+    @Test
+    void oneChatCannotUseUpTheModelQuota() {
+        String id = start("AWB1");
+
+        for (int i = 0; i < 12; i++) {
+            say(id, "hmm " + "a".repeat(i + 1));
+        }
+
+        assertThat(llm.sent).hasSize(5);
+    }
+
+    @Test
+    void anEncodedPathDoesNotSkipTheBodyLimit() {
+        var headers = new org.springframework.http.HttpHeaders();
+        headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        String huge = "{\"awb\":\"AWB1\",\"tms_api_key\":\"" + "k".repeat(20_000) + "\"}";
+
+        ResponseEntity<String> response = http.exchange(java.net.URI.create(
+                        http.getRootUri() + "/%61pi/eval/conversations"), org.springframework.http.HttpMethod.POST,
+                new org.springframework.http.HttpEntity<>(huge, headers), String.class);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(413);
+    }
+
+    @Test
+    void aLongRunOfStopWordsIsAnsweredNotCrashed() {
+        String id = start("AWB1");
+
+        assertThat(send(id, "stop" + " it".repeat(60_000) + " x")).hasSize(1);
     }
 }
