@@ -16,6 +16,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /** A brand's limits are enforced, and the console puts a rupee figure on a rescue. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.context.annotation.Import(EvalFlowTest.FixedClock.class)
 class BrandCostTest {
 
     static final FakeTms TMS = new FakeTms();

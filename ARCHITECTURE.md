@@ -1,0 +1,70 @@
+# Architecture
+
+One Spring Boot application (Java 21) and one Postgres database. No queue service, no cache, no
+front-end build: everything fits a free 512 MB instance and can be explained line by line.
+
+```mermaid
+flowchart LR
+  G[Grader] -->|/api/eval| E[EvalController]
+  C[Customer demo page] -->|/chat/api| W[ChatController]
+  D[Ops desk] -->|/console| O[ConsoleController]
+  P[cron-job.org] -->|/health| H[HealthController]
+  E --> S[ConversationService<br/>rules decide what to say]
+  W --> S
+  O --> S
+  F[FeedPoller] --> S
+  S --> M[Masker + GroqClassifier]
+  S --> X[DecisionService<br/>one write per decision]
+  X --> T[TmsClient + RateLimiter]
+  S --> T
+  F --> T
+  R[Reminders] --> T
+  T --> TMS[(Dellivery TMS)]
+  M -->|masked text only| GQ[(Groq)]
+  S --> DB[(Neon Postgres)]
+  X --> DB
+  O --> DB
+  R --> DB
+```
+
+## One customer message
+
+1. STOP is checked first, and recorded before anything queues behind it.
+2. A lock per shipment makes messages about one parcel take turns.
+3. Rules read the message (four languages). Only if they cannot, or only in part, is the masked text
+   sent to Groq, which returns fixed labels. It never writes a reply.
+4. A write goes through `DecisionService`: the decision and its idempotency key are saved, then sent.
+   If it has to wait for a free TMS call, STOP and takeover are checked again just before sending.
+5. The reply comes from a fixed template, so nothing can promise a refund or a discount.
+
+## Data model
+
+| Table | One row is | Notable columns |
+|---|---|---|
+| `conversations` | one chat about one shipment | `source` (EVAL, WEB, FEED), `key_hash`, `key_enc` (AES-GCM), `ask_kind` (open question), `draft_*`, `booked_*`, `opted_out`, `taken_over`, `needs_human`, `reminded_at`, `city` |
+| `messages` | one message in or out | `direction`, `body`, `by_ops` |
+| `decisions` | one change the customer decided on | `id` = idempotency key, exact `body`, `status` (PENDING, UNKNOWN, SUCCEEDED, FAILED, SUPERSEDED) |
+| `events` | one line of a shipment's timeline | `type`, `detail` (never message or address text) |
+| `model_usage` | tokens of one model call | `model`, token counts |
+
+A partial unique index allows only one unfinished write per shipment (STOP excepted).
+
+## Trade-offs
+
+| Choice | Gain | Cost |
+|---|---|---|
+| Rules first, model second | works with no model quota; predictable; every write is explainable | unusual phrasing gets a question instead of an action |
+| Model returns labels, never text | cannot invent a promise or leak data in a reply | replies sound fixed |
+| Messages that may hold an address are never sent to the model | no address reaches a third party | address parsing is ours, and simple |
+| Ask before anything that costs money or cannot be undone | no wrong returns or payments | one more message |
+| Idempotency key per decision, saved before the call | retries and restarts cannot book twice | one extra insert per write |
+| Rate limit and pincode cache in memory | no extra service | after a restart or deploy the count starts again, so one minute can exceed 30; the TMS answers 429, which pauses all calls |
+| A request may wait up to 55 s for a free TMS call | a burst is served, not refused | a slow answer under load; a client with a shorter timeout would give up |
+| Server-rendered console that re-reads itself every 5 s | no front-end build | not push; stops after 10 idle minutes so Neon can sleep |
+| Free tiers (Render, Neon, Groq) | costs nothing | cold start about 45 s without the pinger; 100 model calls a day per model |
+
+## What would change for production
+
+A real WhatsApp provider and its opt-in rules; a shared rate limiter and more than one instance;
+delivery results from the TMS to measure real rescues; single sign-on and an audit log for the desk;
+a paid model tier with a larger labelled test set from real chats.

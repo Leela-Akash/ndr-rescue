@@ -28,6 +28,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /** The public chat page a judge uses: a sandbox NDR is made and the customer types in the browser. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.context.annotation.Import(EvalFlowTest.FixedClock.class)
 class ChatPageTest {
 
     static final FakeTms TMS = new FakeTms();

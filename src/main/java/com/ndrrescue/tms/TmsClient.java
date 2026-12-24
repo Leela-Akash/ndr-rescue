@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,6 +47,9 @@ public class TmsClient {
         this.baseUrl = baseUrl;
         this.backoffMillis = backoffMillis;
     }
+
+    /** The code of the exception for a write that was dropped before it was sent. */
+    public static final String WITHDRAWN = "WITHDRAWN";
 
     private static final ThreadLocal<Boolean> BACKGROUND = ThreadLocal.withInitial(() -> false);
 
@@ -103,13 +107,21 @@ public class TmsClient {
         if (!waitForSlot(apiKey, deadline)) {
             throw new TmsException(429, "RATE_LIMITED", 0);
         }
-        return send(apiKey, "/v1/sandbox/ndr", body, null, deadline).path("awb").asText();
+        try {
+            return send(apiKey, "/v1/sandbox/ndr", body, null, deadline).path("awb").asText();
+        } catch (TmsException e) {
+            if (e.status() == 429) {
+                limiter.pause(apiKey, System.nanoTime(), Math.max(1, e.retryAfterSeconds()));
+            }
+            throw e;
+        }
     }
 
     /** action is the last part of the path: reattempt, address, payment-mode, rto or opt-out. */
     public JsonNode write(String apiKey, String awb, String action, String body, String idempotencyKey,
-                          Instant deadline) {
-        return call(apiKey, "/v1/shipments/" + encode(awb) + "/" + action, body, idempotencyKey, deadline);
+                          Instant deadline, BooleanSupplier stillWanted) {
+        return call(apiKey, "/v1/shipments/" + encode(awb) + "/" + action, body, idempotencyKey, deadline,
+                stillWanted);
     }
 
     private static String encode(String value) {
@@ -117,6 +129,12 @@ public class TmsClient {
     }
 
     private JsonNode call(String apiKey, String path, String body, String idempotencyKey, Instant deadline) {
+        return call(apiKey, path, body, idempotencyKey, deadline, () -> true);
+    }
+
+    /** stillWanted is asked after any queueing, just before each send. */
+    private JsonNode call(String apiKey, String path, String body, String idempotencyKey, Instant deadline,
+                          BooleanSupplier stillWanted) {
         TmsException last = new TmsException(429, "RATE_LIMITED", 0);
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
             long queued = System.nanoTime();
@@ -125,6 +143,12 @@ public class TmsClient {
             if (!slot) {
                 log.warn("timing tms {} gave up after waiting {} ms for our own rate limit", shown(path), ms(queued, asked));
                 break;
+            }
+            if (!stillWanted.getAsBoolean()) {
+                if (attempt == 0) {
+                    throw new TmsException(409, WITHDRAWN, 0); // nothing was sent
+                }
+                break; // an earlier attempt may have landed: the caller looks
             }
             try {
                 JsonNode answer = send(apiKey, path, body, idempotencyKey, deadline);

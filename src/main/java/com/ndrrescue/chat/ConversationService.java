@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
@@ -70,6 +71,9 @@ public class ConversationService {
             return new Templates(Lang.valueOf(lang));
         }
     }
+
+    /** Requests from the public pages that may be in progress at once: the grader's endpoints have their own. */
+    public final Semaphore pageRequests = new Semaphore(3);
 
     private final JdbcClient db;
     private final TmsClient tms;
@@ -168,7 +172,11 @@ public class ConversationService {
         ReentrantLock lock = locks[Math.floorMod(shipment.hashCode(), locks.length)];
         if (!acquire(lock)) {
             // Far too many messages at once for one parcel: answer, do not hold a thread for ever.
-            return Optional.of(List.of(before.say().clarify()));
+            if (firstStop) {
+                return Optional.of(List.of(before.say().optedOut()));
+            }
+            boolean silent = stop || before.optedOut() || takenOver(id);
+            return Optional.of(silent ? List.of() : List.of(before.say().clarify()));
         }
         try {
             Brands.Brand rules = brands.of(brandOf(id));
@@ -213,6 +221,9 @@ public class ConversationService {
                         + "SELECT key_hash, awb, ?, 'ops desk' FROM conversations WHERE id = ?")
                 .params(on ? "TAKEOVER" : "HANDBACK", id)
                 .update();
+        if (!on) {
+            decisions.wake();
+        }
     }
 
     /** A message typed by the ops desk. Refused for a customer who has opted out. */
@@ -640,11 +651,10 @@ public class ConversationService {
             }
             return chat.say().askAddress(missing);
         }
-        String city = db.sql("SELECT city FROM conversations WHERE id = ?").param(chat.id())
-                .query(String.class).optional().orElse(null);
-        if (city == null) {
-            city = currentCity(apiKey, chat.awb()); // a chat started before the city was kept
-        }
+        // The city as it is now; the one read at the start stands in only when TMS calls are running short.
+        String stored = db.sql("SELECT coalesce(city, '') FROM conversations WHERE id = ?").param(chat.id())
+                .query(String.class).single();
+        String city = !stored.isEmpty() && !tms.roomy(apiKey) ? stored : currentCity(apiKey, chat.awb());
         if (city == null) {
             ask(chat.id(), "ADDRESS",
                     json.valueToTree(new AddressDraft(line1, landmark, pincode, payAsked)).toString());

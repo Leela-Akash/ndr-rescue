@@ -23,6 +23,7 @@ import org.springframework.util.LinkedMultiValueMap;
 
 /** The ops console end to end: login, list, chat view, takeover and metrics. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.context.annotation.Import(EvalFlowTest.FixedClock.class)
 class ConsoleTest {
 
     static final FakeTms TMS = new FakeTms();

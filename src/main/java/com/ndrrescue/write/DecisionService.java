@@ -170,13 +170,20 @@ public class DecisionService {
             // A young PENDING row is being sent by a request right now, so it is left alone.
             resend(open("(d.status = 'UNKNOWN' OR (d.status = 'PENDING' "
                     + "AND d.updated_at < now() - interval '60 seconds'))"));
-            checked = db.sql("SELECT count(*) FROM decisions WHERE " + OPEN)
+            // Writes of a chat a person holds wait for the hand-back; they must not keep the database awake.
+            checked = db.sql("SELECT count(*) FROM decisions d WHERE " + OPEN + " AND (kind = 'OPT_OUT' OR NOT EXISTS "
+                            + "(SELECT 1 FROM conversations c WHERE c.id = d.conversation_id AND c.taken_over))")
                     .query(Integer.class).single() == 0;
         } finally {
             if (!checked) {
                 retryNeeded.set(true);
             }
         }
+    }
+
+    /** A chat was handed back: its unfinished writes are looked at again. */
+    public void wake() {
+        retryNeeded.set(true);
     }
 
     private boolean takenOver(UUID conversationId) {
@@ -221,9 +228,15 @@ public class DecisionService {
         }
         try {
             tms.write(apiKey, decision.awb(), decision.kind().path(), decision.body(), decision.id().toString(),
-                    deadline);
+                    deadline, () -> decision.kind() == WriteKind.OPT_OUT
+                            || (!stopRecorded(decision.keyHash(), decision.awb())
+                                    && !takenOver(decision.conversationId())));
             return finish(decision, "SUCCEEDED", Result.DONE);
         } catch (TmsException e) {
+            if (TmsClient.WITHDRAWN.equals(e.code())) {
+                return finish(decision, "SUPERSEDED",
+                        stopRecorded(decision.keyHash(), decision.awb()) ? Result.OPTED_OUT : Result.TAKEN_OVER);
+            }
             if (!e.retryable()) {
                 return finish(decision, "FAILED", "OPTED_OUT".equals(e.code()) ? Result.OPTED_OUT : Result.REJECTED);
             }

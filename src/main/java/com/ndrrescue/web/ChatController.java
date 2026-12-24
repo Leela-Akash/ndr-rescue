@@ -14,7 +14,6 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -64,8 +63,6 @@ class ChatController {
     private final String apiKey;
     private final KeyVault vault;
     private final Deque<Instant> starts = new ArrayDeque<>();
-    /** The server has 16 threads and the grader's endpoints use up to 12: this page gets 3. */
-    private final Semaphore busy = new Semaphore(3);
 
     ChatController(ConversationService conversations, TmsClient tms, JdbcClient db,
                    KeyVault vault, @Value("${app.tms.demo-api-key}") String apiKey) {
@@ -127,13 +124,13 @@ class ChatController {
     }
 
     private <T> T limited(Supplier<T> work) {
-        if (!busy.tryAcquire()) {
+        if (!conversations.pageRequests.tryAcquire()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Busy, try again");
         }
         try {
             return work.get();
         } finally {
-            busy.release();
+            conversations.pageRequests.release();
         }
     }
 

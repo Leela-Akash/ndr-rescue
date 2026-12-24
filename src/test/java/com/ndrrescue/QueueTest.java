@@ -18,6 +18,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /** The TMS allows few calls a minute: spend as few as possible, and wait rather than fail. */
 @SpringBootTest
+@org.springframework.context.annotation.Import(EvalFlowTest.FixedClock.class)
 class QueueTest {
 
     static final FakeTms TMS = new FakeTms();
@@ -61,10 +62,41 @@ class QueueTest {
         return conversations.handle(id, text).orElseThrow().get(0);
     }
 
+    /** Runs while the window is full, so the write inside it has to queue. */
+    private void sayWhileQueued(UUID id, Runnable meanwhile) throws Exception {
+        var customer = java.util.concurrent.CompletableFuture.runAsync(() -> conversations.handle(id, "tomorrow morning")); // silent is fine
+        Thread.sleep(2_000);
+        meanwhile.run();
+        customer.get(60, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
     @Test
-    void anAddressChangeDoesNotReadTheShipmentAgain() {
+    void aTakeoverWhileAWriteIsQueuedStopsIt() throws Exception {
+        UUID first = start();
+        start();
+        start();
+
+        sayWhileQueued(first, () -> conversations.takeOver(first, true));
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void aStopWhileAWriteIsQueuedStopsIt() throws Exception {
+        UUID first = start();
+        start();
+        start();
+
+        sayWhileQueued(first, () -> conversations.handle(first, "STOP"));
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @Test
+    void whenCallsRunShortAnAddressChangeUsesTheCityAlreadyRead() {
         UUID id = start();
         assertThat(calls).containsExactly("/v1/ndr", "/v1/shipments/AWB1");
+        start();
         calls.clear();
 
         say(id, "Flat 302, Shanti Apartments, Sector 21, near SBI ATM, pincode 560038");

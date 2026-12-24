@@ -4,7 +4,7 @@ server:
   address: 0.0.0.0
   tomcat:
     threads:
-      max: 16
+      max: 32
       min-spare: 2
     accept-count: 20
     max-connections: 200

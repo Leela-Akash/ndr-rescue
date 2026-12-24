@@ -3,51 +3,72 @@
 A chat agent that rescues failed cash-on-delivery deliveries and writes the result back to the
 transport system (Dellivery TMS sandbox). India AI Open, Round 2.
 
+**Live:** <https://ndr-rescue-85co.onrender.com> (`/health` shows the commit that is running)
+
+## Test logins
+
+| Page | Login |
+|---|---|
+| `/` customer demo chat | none |
+| `/console` ops console, demo view | `demo` / `rescue-demo` (addresses and numbers hidden; can act on demo chats only) |
+| `/console` ops console, full view | `ops` / the value of `CONSOLE_PASSWORD` (not published) |
+| `/api/eval/conversations` | none; the caller sends their own TMS key |
+
 ## Feature status
 
 | Feature | Status |
 |---|---|
-| Grader endpoints `/api/eval/conversations` | working |
-| TMS client: rate limit, retries, one write per customer decision, resume after restart | working |
-| Reschedule | working |
-| Address, prepaid, return, opt-out; Hinglish, Hindi, Tamil; masking | working, limits in [EVAL](docs/EVAL.md) |
-| Ops console: list, filters, chat view, takeover, metrics. Login `ops` (`CONSOLE_PASSWORD`) or `demo` / `rescue-demo` (masked) | working |
-| Demo chat page at `/` (needs `TMS_API_KEY`) | working |
-| NDR feed (every 5 min, needs `TMS_API_KEY`) and one reminder | working |
-| Per-brand tone, allowed actions and languages (`app.brands` in application.yml) | working |
-| Cost per rescue in rupees on the console (estimate at list prices) | working |
+| Grader endpoints: start a chat, send a message | working |
+| TMS client: rate limit with a queue, retries, one write per customer decision, resume after restart | working |
+| Reschedule, corrected address with pincode check, prepaid, return, opt-out | working |
+| English, Hinglish, Hindi, Tamil | working; measured accuracy and weak points in [EVAL](docs/EVAL.md) |
+| PII masking in model prompts and logs | working |
+| Ops console: list, filters, chat view, human takeover, metrics, shipment timeline, self-refresh | working |
+| Demo chat page | working; needs `TMS_API_KEY` |
+| NDR feed (every 5 min) and one reminder | working; needs `TMS_API_KEY` |
+| Per-brand tone, allowed actions, languages | working; no brand is restricted by default |
+| Cost per rescue in rupees | estimate at list prices, see below |
+| Real WhatsApp, voice calls | not built |
+| Delivery results ("was it really delivered?") | not available from the sandbox |
 
-## Run locally
+## Set up
 
-Needs JDK 21 and a Postgres database.
+Needs JDK 21, Maven and a Postgres database.
 
 ```
 cp .env.example .env      # fill in the values
 set -a; . ./.env; set +a  # bash; on Windows set the same variables in your shell
-mvn spring-boot:run
+mvn spring-boot:run       # http://localhost:10000
 ```
 
-Tests need no database or network (embedded Postgres, fake TMS): `mvn test`.
-Real-sandbox check: `mvn test -Dsandbox=true -Dtest=SandboxSmokeTest` (uses `TMS_API_KEY` from `.env`).
+A sandbox key: `POST https://d2fx6o52qv8n2b.cloudfront.net/v1/sandbox/tenants` with `{"name":"..."}`.
+
+Tests need no database or network (embedded Postgres, fake TMS): `mvn test`. GitHub Actions runs
+them on every push. Real-sandbox check: `mvn test -Dsandbox=true -Dtest=SandboxSmokeTest`.
 
 ## Deploy (Render free, Docker)
 
-Environment variables: `DATABASE_URL`, `APP_SECRET`, `EVAL_ENABLED=true`. Health check path: `/health`.
-An external cron pings `/health` every 10 minutes; it never touches the database.
-
-## Documents
-
-- [Discovery note](docs/discovery.md)
-- [Build plan](docs/PLAN.md)
-- [Measurements](docs/PERF.md)
-- [How understanding is measured](docs/EVAL.md)
-- [AI usage log](docs/AI_USAGE.md)
+Docker web service from this repository, health check path `/health`, the variables from
+`.env.example`. Deploys are manual: **Manual Deploy > Deploy latest commit**. An external cron pings
+`/health` every 10 minutes; it never touches the database.
 
 ## Cost per rescue
 
-Shown on the console: (model tokens + messages sent) / rescued shipments. It is an estimate for a real rollout; the demo runs on free tiers and costs nothing. Assumptions, all in `application.yml`:
+Shown on the console: (model tokens + messages sent) / rescued shipments. An estimate for a real
+rollout; the demo runs on free tiers. Assumptions, all in `application.yml`:
 
 - Groq list prices from <https://console.groq.com/docs/models>, checked 24 Dec 2026.
 - ₹92 to the dollar (about the mid-December 2026 rate).
-- ₹0.115 per outbound message, the WhatsApp utility rate for India as reported by third parties. Not checked against Meta's own rate card.
-- Hosting and database are left out. Model tokens are counted from 24 Dec 2026 onwards.
+- ₹0.115 per outbound message, the WhatsApp utility rate for India as reported by third parties, not
+  checked against Meta's own rate card.
+- Hosting and database are left out. Model tokens are counted from 24 Dec 2026.
+
+## Documents
+
+- [Architecture](ARCHITECTURE.md)
+- [Walkthrough notes](docs/WALKTHROUGH.md)
+- [Discovery note](docs/discovery.md)
+- [How understanding is measured](docs/EVAL.md)
+- [AI usage log](docs/AI_USAGE.md)
+- [Performance measurements](docs/PERF.md)
+- [Build plan](docs/PLAN.md)

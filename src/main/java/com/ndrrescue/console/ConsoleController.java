@@ -81,7 +81,15 @@ class ConsoleController {
     @PostMapping("/chats/{id}/customer")
     String customer(@PathVariable UUID id, @RequestParam String text, @RequestAttribute boolean demo) {
         allow(id, demo);
-        conversations.handle(id, text);
+        // Public demo login: the same limit on requests in progress as the chat page.
+        if (!conversations.pageRequests.tryAcquire()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Busy, try again");
+        }
+        try {
+            conversations.handle(id, text);
+        } finally {
+            conversations.pageRequests.release();
+        }
         return back(id);
     }
 

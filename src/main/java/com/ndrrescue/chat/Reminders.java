@@ -6,6 +6,7 @@ import com.ndrrescue.write.KeyVault;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,6 +29,7 @@ public class Reminders {
 
     private static final String UNANSWERED = "source IN ('FEED', 'WEB') AND last_in_at IS NULL "
             + "AND reminded_at IS NULL AND NOT opted_out AND NOT taken_over "
+            + "AND created_at > now() - interval '24 hours' "
             // A person handling any chat about the parcel silences them all.
             + "AND NOT EXISTS (SELECT 1 FROM conversations o WHERE o.key_hash = conversations.key_hash "
             + "AND o.awb = conversations.awb AND o.taken_over)";
@@ -36,7 +38,7 @@ public class Reminders {
     private final Duration feedAfter;
     private final Duration webAfter;
     /** When to look next. The epoch after a restart: something may have been waiting. */
-    private Instant next = Instant.EPOCH;
+    private final AtomicReference<Instant> next = new AtomicReference<>(Instant.EPOCH);
 
     private final TmsClient tms;
     private final KeyVault vault;
@@ -51,10 +53,10 @@ public class Reminders {
     }
 
     /** A chat has just been opened. */
-    synchronized void opened(String source) {
+    void opened(String source) {
         if (!source.equals("EVAL")) {
             Instant due = Instant.now().plus(source.equals("WEB") ? webAfter : feedAfter);
-            next = due.isBefore(next) ? due : next;
+            noLaterThan(due);
         }
     }
 
@@ -64,9 +66,10 @@ public class Reminders {
     }
 
     public synchronized void sendDue(Instant now) {
-        if (now.isBefore(next)) {
+        if (now.isBefore(next.get())) {
             return; // nothing can be due: leave the database alone
         }
+        next.set(Instant.MAX); // a chat opened while we work brings this forward again
         var due = db.sql("SELECT id, key_hash, key_enc, awb, lang FROM conversations WHERE " + UNANSWERED
                         + " AND created_at <= CASE source WHEN 'WEB' THEN ?::timestamptz ELSE ?::timestamptz END")
                 .params(now.minus(webAfter).toString(), now.minus(feedAfter).toString())
@@ -76,11 +79,21 @@ public class Reminders {
         for (Due chat : due) {
             try {
                 TmsClient.inBackground(() -> send(chat));
-            } catch (TmsException e) {
-                unsure = true; // whether they opted out could not be checked: say nothing for now
+            } catch (RuntimeException e) {
+                if (e instanceof TmsException tmsError && tmsError.retryable()) {
+                    unsure = true; // whether they opted out could not be checked: say nothing for now
+                } else {
+                    // It can never be checked, so it is never sent, and never asked about again.
+                    log.warn("No reminder for conversation {}: {}", chat.id(), e.getClass().getSimpleName());
+                    db.sql("UPDATE conversations SET reminded_at = now() WHERE id = ?").param(chat.id()).update();
+                }
             }
         }
-        next = unsure ? now.plus(Duration.ofMinutes(5)) : nextDue();
+        noLaterThan(unsure ? now.plus(Duration.ofMinutes(5)) : nextDue());
+    }
+
+    private void noLaterThan(Instant when) {
+        next.accumulateAndGet(when, (current, proposed) -> proposed.isBefore(current) ? proposed : current);
     }
 
     private void send(Due chat) {

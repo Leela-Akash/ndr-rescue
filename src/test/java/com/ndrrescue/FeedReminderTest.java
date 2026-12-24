@@ -20,6 +20,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /** New failed deliveries are contacted once, and reminded once if nothing comes back. */
 @SpringBootTest
+@org.springframework.context.annotation.Import(EvalFlowTest.FixedClock.class)
 class FeedReminderTest {
 
     static final FakeTms TMS = new FakeTms();
@@ -118,6 +119,17 @@ class FeedReminderTest {
         reminders.sendDue(later(31));
 
         assertThat(count("SELECT count(*) FROM events WHERE type = 'REMINDER_SENT'")).isZero();
+    }
+
+    @Test
+    void aShipmentThatCanNeverBeCheckedIsGivenUpOn() {
+        conversations.start(FakeTms.KEY, "AWB1", "FEED").orElseThrow();
+        db.sql("UPDATE conversations SET awb = 'GONE'").update();
+
+        reminders.sendDue(later(31));
+
+        assertThat(count("SELECT count(*) FROM messages")).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM conversations WHERE reminded_at IS NOT NULL")).isEqualTo(1);
     }
 
     @Test
