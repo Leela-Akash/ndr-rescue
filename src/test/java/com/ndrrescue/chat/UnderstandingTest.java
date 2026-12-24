@@ -175,14 +175,17 @@ class UnderstandingTest {
     @ValueSource(strings = {"no message received yet", "no msg came from the courier", "no sms for the OTP",
         "please delete the old house number and use 14", "remove flat number 4, it is flat number 5",
         "flat number hata do, house number 7 likho", "मकान नंबर 4 हटाकर 5 लिखें", "number pe call karna jab nikal jao",
-        "ஸ்டாப் பண்ண வேண்டாம்"})
+        "ஸ்டாப் பண்ண வேண்டாம்", "don't send anything to the old address", "இனி பார்சல் அனுப்ப வேண்டாம்"})
     void editsAndComplaintsAreNotOptOuts(String text) {
         assertThat(Rules.stop(text)).isFalse();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"message bilkul mat bhejo", "message kabhi mat karna mujhe", "मैसेज कृपया न भेजें",
-        "stop bothering me with messages", "do not call me again, I am busy", "no more messages", "no messages please"})
+        "stop bothering me with messages", "do not call me again, I am busy", "no more messages", "no messages please",
+        "do not call or msg this number again", "எனக்கு மெசேஜ் அனுப்புறத நிறுத்துங்க",
+        "தயவு செய்து தொந்தரவு பண்ணாதீங்க, இனி எதுவும் அனுப்பாதீங்க", "don't send me anything again",
+        "अब कुछ भी मत भेजना", "aage se kuch mat bhejna"})
     void stopsThatMustNotBeLost(String text) {
         assertThat(Rules.stop(text)).isTrue();
     }

@@ -31,3 +31,11 @@ Where AI (Claude Code) helped, what we checked, what was wrong, and how it was f
 | Separate Java review agent | Read each finding against the code; wrote failing tests first | Repeating a choice after an unconfirmed write could book twice; "not tomorrow" then "morning" still booked; opted-out customers still got replies | Compare with the latest booking; remember refused days; store the opt-out |
 | Separate security review agent | Read each finding against the code | No cap on busy threads or body size; non-ASCII key could reach the logs | 12-request cap, 8 KB filter, ASCII-only key pattern |
 | Wrote the measurement script | Compared its number with the app's own start log | It reported a 355 s start: `curl` could not write to `/dev/null` with path conversion off | Re-measured three times: 48 to 50 s |
+
+## 24 Dec 2026 - phase B understanding
+
+| Where AI helped | What we checked | What was wrong | How it was fixed |
+|---|---|---|---|
+| Wrote rules for STOP, payment, return and addresses in four languages | Sets of 60 messages written by separate agents that did not see the code | First set: 66.7% rules only, two addresses saved without the house word | Fixed causes, tests first; scores in EVAL.md |
+| Separate Java review agent | Ran its inputs as tests | Block-lists let "ok wait" return a parcel and complaints opt a customer out | Money and returns need a whole "yes" from an allow-list; STOP needs the negation next to the contact word |
+| Ran the eval with the model | Read the unanswered count | The key was not passed to the test, so the model was silently skipped | Key exported; only runs with every call answered are reported |
