@@ -22,12 +22,17 @@ final class AddressReader {
     private static final Pattern PINCODE_PHRASE = Pattern.compile(
             "(\\b(and )?(pin ?code|pin)\\b|पिन ?कोड|பின் ?கோடு)?\\s*(is |:|-)?\\s*(?<!\\d)\\d{5,7}(?!\\d)", CI);
     private static final Pattern HOUSE = Pattern.compile(
-            "(?<![\\p{L}\\d])(flat|house|plot|door|shop|villa|room|h\\.? ?no\\.?|मकान)\\s*(no\\.?|number|#)?\\s*[a-z]?-?\\d",
+            "(?<![\\p{L}\\d])(flat|house|plot|door|shop|villa|room|h\\.? ?no\\.?|मकान|फ्लैट|प्लॉट|घर|दुकान|कमरा|ब्लॉक"
+                    + "|எண்|பிளாட்|ப்ளாட்)\\s*(no\\.?|number|#|नं\\.?|नंबर|संख्या|எண்)?\\s*[:#]?\\s*[a-z]?-?\\d",
             CI);
     private static final Pattern HOUSE_START = Pattern.compile(
-            "(?<![\\p{L}\\d])((flat|house|plot|door|shop|villa|room|block|h\\.? ?no|मकान)(?![\\p{L}])|[a-z]-?\\d|#?\\d)", CI);
+            "(?<![\\p{L}\\d])((flat|house|plot|door|shop|villa|room|block|h\\.? ?no|मकान|फ्लैट|प्लॉट|घर|दुकान|कमरा|ब्लॉक"
+                    + "|(?:வீட்டு |கதவு )?எண்|பிளாட்|ப்ளாட்)(?![\\p{L}\\p{M}])|[a-z]-?\\d|#?\\d)", CI);
+    /** Words that introduce an address and are not part of it. */
+    private static final Pattern LABEL_WORD = Pattern.compile(
+            "address|\\b(to|is|at|my|the)\\b|पता|முகவரி|அட்ரஸ்", CI);
     private static final Pattern ADDRESS_CHANGE = Pattern.compile(
-            "(address|पता|முகவரி).*(wrong|change|new|missing|update|correct|galat|badal|गलत|बदल|தவறு|மாற்ற)"
+            "(address|पता|முகவரி|அட்ரஸ்).*(wrong|change|new|missing|update|correct|galat|badal|गलत|बदल|தவறு|மாற்ற|மாத்த)"
                     + "|(wrong|new|change|update|correct|galat) .{0,20}(address|पता)", CI);
     private static final Pattern LEAD_IN = Pattern.compile(
             "^.*(address is|address:|new address|full address|पता है|पता:|முகவரி:)\\s*:?", CI | Pattern.DOTALL);
@@ -35,7 +40,9 @@ final class AddressReader {
             "wrong|missing|galat|गलत|தவறு|change|update|not correct|sorry|moved", CI);
     private static final List<Pattern> LANDMARKS = List.of(
             Pattern.compile("\\b(?:landmark(?: is)?:?|near(?: to)?|opposite|opp\\.?|behind|beside|next to)\\s+([^,.;।\\n]+)", CI),
-            Pattern.compile("([^,.;।\\n]+?)\\s+(?:ke paas|ke pass|ke samne|के पास|के सामने|அருகில்|அருகே)", CI));
+            Pattern.compile("([^,.;।\\n]+?)\\s+(?:ke paas|ke pass|ke samne|ke saamne|ke peeche|ke piche|ke bagal(?: mein| me)?"
+                    + "|के पास|के सामने|के पीछे|के बगल में|के नज़दीक|के करीब"
+                    + "|அருகில்|அருகே|எதிரில்|எதிரே|பக்கத்தில்|பின்னால்|பின்புறம்)", CI));
     private static final Pattern NOT_ADDRESS = Pattern.compile(
             "\\b(deliver|delivery|come|send|tomorrow|today|tmrw|morning|afternoon|evening|please|pay|kal|parso|aaj|subah|"
                     + "dopahar|shaam)\\b|कल|परसों|आज|सुबह|दोपहर|शाम|நாளை|இன்று|காலை|மதியம்|மாலை", CI);
@@ -68,10 +75,11 @@ final class AddressReader {
         String line1 = null;
         Matcher start = HOUSE_START.matcher(remaining);
         if (start.find()) {
-            String before = remaining.substring(0, start.start());
-            rest.add(before);
+            // A house word marks the start itself; a bare number may have a name before it.
+            int from = start.group().matches("(?s)([A-Za-z]-?\\d|#?\\d).*") ? lineStart(remaining, start.start()) : start.start();
+            rest.add(remaining.substring(0, from));
             List<String> parts = new ArrayList<>();
-            for (String part : remaining.substring(start.start()).split("[,;\\n।]|\\.\\s")) {
+            for (String part : remaining.substring(from).split("[,;\\n।]|\\.\\s")) {
                 if (NOT_ADDRESS.matcher(part).find() || COMPLAINT.matcher(part).find()) {
                     rest.add(part);
                 } else {
@@ -89,6 +97,21 @@ final class AddressReader {
             rest.add(remaining);
         }
         return new Address(present, line1, landmark, pincode, badPincode, String.join(". ", rest));
+    }
+
+    /**
+     * An unknown word before the number ("Gali 4", "Wing 2") belongs to the address. It is kept unless
+     * it reads like the sentence around the address.
+     */
+    private static int lineStart(String text, int match) {
+        int from = match;
+        while (from > 0 && ",;\n।.:?!".indexOf(text.charAt(from - 1)) < 0) {
+            from--;
+        }
+        String before = text.substring(from, match).strip();
+        boolean partOfIt = !before.isEmpty() && before.split("\\s+").length <= 3 && !NOT_ADDRESS.matcher(before).find()
+                && !COMPLAINT.matcher(before).find() && !LABEL_WORD.matcher(before).find();
+        return partOfIt ? from : match;
     }
 
     /** True if the text has a house word or says the address changes, not just some number. */

@@ -70,6 +70,21 @@ record Templates(Lang lang) {
                         + " நேரத்திற்கு பதிவு செய்யப்பட்டது. மாற்ற வேறு நாள் அல்லது நேரம் சொல்லுங்கள்.");
     }
 
+    /** For a day or slot read from a misspelling: nothing is written before the yes. */
+    String confirmGuess(LocalDate date, String slot) {
+        return t("Did you mean " + day(date) + ", " + slot(slot) + "? Reply yes to book it.",
+                "Kya aapka matlab " + day(date) + ", " + slot(slot) + " tha? Book karne ke liye haan likhein.",
+                "क्या आपका मतलब " + day(date) + ", " + slot(slot) + " था? बुक करने के लिए हाँ लिखें।",
+                day(date) + ", " + slot(slot) + " என்று சொன்னீர்களா? பதிவு செய்ய ஆம் என்று எழுதுங்கள்.");
+    }
+
+    String missedPart() {
+        return t("I could not follow the rest of your message. Please send that part again.",
+                "Aapke message ka baaki hissa samajh nahi aaya. Woh dobara likhein.",
+                "आपके संदेश का बाकी हिस्सा समझ नहीं आया। वह दोबारा लिखें।",
+                "உங்கள் செய்தியின் மீதி பகுதி புரியவில்லை. அதை மீண்டும் எழுதுங்கள்.");
+    }
+
     String alreadyBooked(LocalDate date, String slot) {
         return t("Your delivery is already booked for " + day(date) + ", " + slot(slot) + ". Thank you.",
                 "Aapki delivery " + day(date) + ", " + slot(slot) + " ke liye pehle se book hai. Dhanyavaad.",

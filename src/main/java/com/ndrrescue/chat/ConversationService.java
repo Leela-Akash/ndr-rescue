@@ -207,6 +207,9 @@ public class ConversationService {
 
     private String reply(Conversation chat, String text) {
         LocalDate today = LocalDate.now(clock);
+        String raw = text;
+        Words.Normalised words = Words.normalise(raw);
+        text = words.text();
         if (Rules.empty(text)) {
             return chat.say().clarify();
         }
@@ -214,25 +217,30 @@ public class ConversationService {
             return chat.say().noPromise(); // nothing is written on a conditional demand
         }
         // A return or payment question is open for one message only: an "ok" much later must not do it.
-        if ("RETURN".equals(chat.askKind()) || "PAY".equals(chat.askKind())) {
+        if ("RETURN".equals(chat.askKind()) || "PAY".equals(chat.askKind()) || "GUESS".equals(chat.askKind())) {
             ask(chat.id(), null, null);
+        }
+        // The same goes for a day we only guessed: anything but a yes drops it.
+        if ("GUESS".equals(chat.askKind()) && !Rules.affirm(text)) {
+            saveDraft(chat.id(), null, null);
+            chat = find(chat.id()).orElseThrow();
         }
         if (Rules.keeps(text) && !namesDay(text, today)) {
             return chat.say().kept();
         }
-        AddressReader.Address address = AddressReader.read(text);
+        AddressReader.Address address = AddressReader.read(raw); // an address is kept exactly as typed
         AddressDraft draft = draft(chat);
-        boolean mistyped = draft != null && draft.pincode() == null && AddressReader.wrongLength(text);
+        boolean mistyped = draft != null && draft.pincode() == null && AddressReader.wrongLength(raw);
         boolean hasAddress = address.present() || mistyped || (draft != null && (address.landmark() != null
                 || (address.line1() != null && draft.line1() == null && !namesDay(text, today))));
         if (mistyped && !address.badPincode() && address.pincode() == null) {
             address = new AddressReader.Address(true, null, address.landmark(), null, true, address.rest());
-        } else if (draft != null && draft.line1() != null && !AddressReader.namesHouse(text)) {
+        } else if (draft != null && draft.line1() != null && !AddressReader.namesHouse(raw)) {
             // "come on 28th" must not replace the house number already given.
             address = new AddressReader.Address(address.present(), null, address.landmark(), address.pincode(),
                     address.badPincode(), address.rest());
         }
-        String spoken = hasAddress ? address.rest() : text;
+        String spoken = hasAddress ? Words.normalise(address.rest()).text() : text;
         RescheduleParser.Parsed said = RescheduleParser.parse(spoken, today);
         boolean namesDay = said.date() != null || said.slot() != null || said.ambiguous()
                 || !said.refusedDates().isEmpty() || !said.refusedSlots().isEmpty();
@@ -256,22 +264,29 @@ public class ConversationService {
         }
 
         List<String> replies = new ArrayList<>();
-        if (Rules.payNow(spoken)) {
+        boolean paying = Rules.payNow(spoken)
+                // "ok, tomorrow morning" to "shall I send the link?" is a yes and a time
+                || ("PAY".equals(chat.askKind()) && namesDay && Rules.affirm(text) && !Rules.negated(text));
+        boolean payQuestion = !paying && Rules.pay(spoken);
+        if (paying) {
             replies.add(payOnline(chat));
-        } else if (Rules.pay(spoken)) {
+        }
+        boolean bare = !hasAddress && draft != null && !namesDay && !paying && !payQuestion && !Rules.affirm(text)
+                && !Rules.deny(text) && !Rules.anger(text) && !Rules.offTopic(text) && looksLikeAnswer(raw);
+        if (hasAddress || bare) {
+            // While an address is being collected the payment question waits, so neither is lost.
+            replies.add(address(chat, bare ? bareAnswer(address, draft, raw) : address, draft, payQuestion));
+        } else if (payQuestion) {
             ask(chat.id(), "PAY", null);
             replies.add(chat.say().askPay());
         }
-        if (hasAddress) {
-            replies.add(address(chat, address, draft));
-        } else if (draft != null && !namesDay && replies.isEmpty() && !Rules.affirm(text) && !Rules.deny(text)
-                && !Rules.anger(text) && !Rules.offTopic(text) && looksLikeAnswer(text)) {
-            replies.add(address(chat, bareAnswer(address, draft, text), draft));
-        }
         if (namesDay) {
-            replies.add(reschedule(chat, said, today));
+            replies.add(words.guessed() ? confirmGuess(chat, said, today) : reschedule(chat, said, today));
         }
         if (!replies.isEmpty()) {
+            if (!hasAddress && !bare) {
+                return rest(chat, text, said, today, replies);
+            }
             return String.join(" ", replies);
         }
         if (Rules.affirm(text)) {
@@ -289,68 +304,126 @@ public class ConversationService {
         if (Rules.offTopic(text)) {
             return chat.say().redirect();
         }
-        // The rules found nothing. Only now is a model asked, and never about an address.
-        boolean sensitive = Masker.holdBack(text) || chat.reasonCode().equals("ADDRESS_ISSUE") || draft != null
-                || "ADDRESS".equals(chat.doneKind());
-        Optional<Label> label = !sensitive && budget.take(chat.id(), chat.keyHash())
-                ? classifier.classify(Masker.mask(text))
-                : Optional.empty();
-        if (label.isPresent() && label.get().intent() != Label.Intent.UNCLEAR) {
-            return act(chat, label.get(), text, said, today);
+        // The rules found nothing.
+        Optional<Label> label = label(chat, text);
+        Optional<String> understood = label.isPresent() ? act(chat, label.get(), text, today) : Optional.empty();
+        if (understood.isPresent()) {
+            return understood.get();
         }
         return chat.draftDate() != null || chat.draftSlot() != null || chat.bookedDate() != null
                 ? reschedule(chat, said, today)
                 : chat.say().clarify();
     }
 
+    /** A model is never sent anything that could be an address. */
+    private Optional<Label> label(Conversation chat, String text) {
+        boolean sensitive = Masker.holdBack(text) || chat.reasonCode().equals("ADDRESS_ISSUE")
+                || "ADDRESS".equals(chat.askKind()) || "ADDRESS".equals(chat.doneKind());
+        return !sensitive && budget.take(chat.id(), chat.keyHash())
+                ? classifier.classify(Masker.mask(text))
+                : Optional.empty();
+    }
+
+    /**
+     * The rules acted on part of the message. Whatever is left is put to the model, which can only add a
+     * question; if nobody can read a part that asks for something, the customer is told so.
+     */
+    private String rest(Conversation chat, String text, RescheduleParser.Parsed said, LocalDate today,
+                        List<String> replies) {
+        List<String> left = Rules.unexplained(text, today);
+        if (left.isEmpty() || find(chat.id()).orElseThrow().optedOut()) {
+            return String.join(" ", replies);
+        }
+        Optional<Label> label = label(chat, text);
+        List<Label.Intent> intents = label.map(Label::intents).orElse(List.of());
+        if (intents.contains(Label.Intent.STOP_MESSAGES) && Rules.mentionsContact(text)) {
+            markShipmentOptedOut(chat);
+            optOut(chat);
+            return chat.say().optedOut();
+        }
+        int before = replies.size();
+        if (intents.contains(Label.Intent.RETURN) && !Rules.returnIt(text)) {
+            ask(chat.id(), "RETURN", null);
+            replies.add(chat.say().askReturn());
+        } else if ((intents.contains(Label.Intent.PAY_ONLINE) || intents.contains(Label.Intent.PAY_QUESTION))
+                && !Rules.pay(text) && !Rules.payNow(text)) {
+            ask(chat.id(), "PAY", null);
+            replies.add(chat.say().askPay());
+        }
+        if (intents.contains(Label.Intent.WANTS_MONEY_OFF)) {
+            replies.add(chat.say().noPromise());
+        }
+        if (replies.size() == before && Rules.asksForSomething(left)) {
+            replies.add(chat.say().missedPart());
+        }
+        return String.join(" ", replies);
+    }
+
+    /** A day or slot read from a misspelling is put to the customer before it is written. */
+    private String confirmGuess(Conversation chat, RescheduleParser.Parsed said, LocalDate today) {
+        LocalDate date = said.date() != null ? said.date()
+                : chat.draftDate() != null ? chat.draftDate() : chat.bookedDate();
+        String slot = said.slot() != null ? said.slot()
+                : chat.draftSlot() != null ? chat.draftSlot() : chat.bookedSlot();
+        if (date == null || slot == null || !openDays(today).contains(date)) {
+            return chat.say().askDay(openDays(today));
+        }
+        saveDraft(chat.id(), date, slot);
+        ask(chat.id(), "GUESS", null);
+        return chat.say().confirmGuess(date, slot);
+    }
+
     /**
      * Acts on a model's label. A reschedule is written only with both a day and a time, and the reply
      * states them. Anything that costs money or cannot be undone is asked about first.
      */
-    private String act(Conversation chat, Label label, String text, RescheduleParser.Parsed said,
-                       LocalDate today) {
+    private Optional<String> act(Conversation chat, Label label, String text, LocalDate today) {
+        List<Label.Intent> intents = label.intents();
         // An opt-out cannot be undone, so a model's guess alone never makes one.
-        Label.Intent intent = label.intent() == Label.Intent.STOP_MESSAGES && !Rules.mentionsContact(text)
-                ? Label.Intent.ANGRY
-                : label.intent();
-        return switch (intent) {
-            case RESCHEDULE -> {
-                // The model's words go through the same parser and the same day checks as a customer's.
-                String words = (label.day() == null ? "" : label.day().replace("day_after", "day after tomorrow"))
-                        + " " + (label.slot() == null ? "" : label.slot());
-                yield reschedule(chat, RescheduleParser.parse(words, today), today);
-            }
-            case PAY_ONLINE, PAY_QUESTION -> {
-                ask(chat.id(), "PAY", null);
-                yield chat.say().askPay();
-            }
-            case RETURN -> {
-                ask(chat.id(), "RETURN", null);
-                yield chat.say().askReturn();
-            }
-            case STOP_MESSAGES -> {
-                markShipmentOptedOut(chat);
-                optOut(chat);
-                yield chat.say().optedOut();
-            }
+        if (intents.contains(Label.Intent.STOP_MESSAGES) && Rules.mentionsContact(text)) {
+            markShipmentOptedOut(chat);
+            optOut(chat);
+            return Optional.of(chat.say().optedOut());
+        }
+        List<String> replies = new ArrayList<>();
+        if (intents.contains(Label.Intent.RESCHEDULE)) {
+            // The model's words go through the same parser and the same day checks as a customer's.
+            String words = (label.day() == null ? "" : label.day().replace("day_after", "day after tomorrow"))
+                    + " " + (label.slot() == null ? "" : label.slot());
+            replies.add(reschedule(chat, RescheduleParser.parse(words, today), today));
+        }
+        if (intents.contains(Label.Intent.RETURN)) {
+            ask(chat.id(), "RETURN", null);
+            replies.add(chat.say().askReturn());
+        } else if (intents.contains(Label.Intent.PAY_ONLINE) || intents.contains(Label.Intent.PAY_QUESTION)) {
+            ask(chat.id(), "PAY", null);
+            replies.add(chat.say().askPay());
+        }
+        if (intents.contains(Label.Intent.WANTS_MONEY_OFF)) {
+            replies.add(chat.say().noPromise());
+        }
+        if (!replies.isEmpty()) {
+            return Optional.of(String.join(" ", replies));
+        }
+        if (intents.contains(Label.Intent.ANGRY) || intents.contains(Label.Intent.STOP_MESSAGES)) {
+            return Optional.of(chat.say().close());
+        }
+        if (intents.contains(Label.Intent.OFF_TOPIC)) {
+            return Optional.of(chat.say().redirect());
+        }
+        if ("yes".equals(label.yesNo())) {
             // A model's yes never completes anything: the customer is asked again, plainly.
-            case YES -> {
-                if ("RETURN".equals(chat.askKind())) {
-                    ask(chat.id(), "RETURN", null);
-                    yield chat.say().askReturn();
-                }
-                if ("PAY".equals(chat.askKind())) {
-                    ask(chat.id(), "PAY", null);
-                    yield chat.say().askPay();
-                }
-                yield chat.say().clarify();
+            if ("RETURN".equals(chat.askKind())) {
+                ask(chat.id(), "RETURN", null);
+                return Optional.of(chat.say().askReturn());
             }
-            case NO -> chat.say().kept();
-            case ANGRY -> chat.say().close();
-            case WANTS_MONEY_OFF -> chat.say().noPromise();
-            case OFF_TOPIC -> chat.say().redirect();
-            case UNCLEAR -> chat.say().clarify();
-        };
+            if ("PAY".equals(chat.askKind())) {
+                ask(chat.id(), "PAY", null);
+                return Optional.of(chat.say().askPay());
+            }
+            return Optional.of(chat.say().clarify());
+        }
+        return "no".equals(label.yesNo()) ? Optional.of(chat.say().kept()) : Optional.empty();
     }
 
     /** "Yes" answers the open question; with no question it confirms what was already done. */
@@ -410,11 +483,12 @@ public class ConversationService {
         };
     }
 
-    record AddressDraft(String line1, String landmark, String pincode) {
+    record AddressDraft(String line1, String landmark, String pincode, boolean payAsked) {
     }
 
     /** Merges what is new with what was given before; asks for the rest, then writes. */
-    private String address(Conversation chat, AddressReader.Address said, AddressDraft earlier) {
+    private String address(Conversation chat, AddressReader.Address said, AddressDraft earlier, boolean payQuestion) {
+        boolean payAsked = payQuestion || (earlier != null && earlier.payAsked());
         String line1 = said.line1() != null ? said.line1() : earlier == null ? null : earlier.line1();
         String landmark = said.landmark() != null ? said.landmark() : earlier == null ? null : earlier.landmark();
         String pincode = said.pincode() != null ? said.pincode()
@@ -426,7 +500,8 @@ public class ConversationService {
             pincode = null;
         }
         if (refused != null || line1 == null || landmark == null || pincode == null) {
-            ask(chat.id(), "ADDRESS", json.valueToTree(new AddressDraft(line1, landmark, pincode)).toString());
+            ask(chat.id(), "ADDRESS",
+                    json.valueToTree(new AddressDraft(line1, landmark, pincode, payAsked)).toString());
             if (refused != null) {
                 return refused;
             }
@@ -444,7 +519,8 @@ public class ConversationService {
         }
         String city = currentCity(apiKey, chat.awb());
         if (city == null) {
-            ask(chat.id(), "ADDRESS", json.valueToTree(new AddressDraft(line1, landmark, pincode)).toString());
+            ask(chat.id(), "ADDRESS",
+                    json.valueToTree(new AddressDraft(line1, landmark, pincode, payAsked)).toString());
             return chat.say().notConfirmed();
         }
         ObjectNode request = json.createObjectNode()
@@ -452,7 +528,12 @@ public class ConversationService {
                 .put("landmark", landmark)
                 .put("city", city)
                 .put("pincode", pincode);
-        return perform(chat, WriteKind.ADDRESS, request, chat.say().addressSaved(line1, landmark, pincode));
+        String saved = perform(chat, WriteKind.ADDRESS, request, chat.say().addressSaved(line1, landmark, pincode));
+        if (!payAsked || find(chat.id()).orElseThrow().optedOut()) {
+            return saved;
+        }
+        ask(chat.id(), "PAY", null);
+        return saved + " " + chat.say().askPay();
     }
 
     private static final Pattern NOT_AN_ANSWER = Pattern.compile(
@@ -497,7 +578,7 @@ public class ConversationService {
         }
         JsonNode body = tree(chat.askBody());
         return new AddressDraft(body.path("line1").textValue(), body.path("landmark").textValue(),
-                body.path("pincode").textValue());
+                body.path("pincode").textValue(), body.path("payAsked").asBoolean());
     }
 
     private JsonNode tree(String body) {

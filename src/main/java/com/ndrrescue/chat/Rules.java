@@ -1,5 +1,6 @@
 package com.ndrrescue.chat;
 
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +27,37 @@ final class Rules {
             "(मैसेज|मेसेज|संदेश|एसएमएस).{0,12}(मत|ना) ?(भेज|कर)|भेजना बंद|^\\W*(स्टॉप|बंद करो)\\W*$",
             "(மெசேஜ்|செய்தி).{0,20}(அனுப்பாத|அனுப்ப வேண்டாம்)|அனுப்புவதை நிறுத்த|^\\W*(ஸ்டாப்|நிறுத்து|நிறுத்துங்கள்)\\W*$");
 
+    /*
+     * Beyond the fixed phrases above, a request to stop is "something that reaches the customer" plus
+     * "do not", within one clause. Written messages always count. A phone call only counts when the
+     * message is not an instruction about the delivery ("don't call, just come").
+     */
+    private static final List<Pattern> NO_MESSAGES = patterns(
+            "\\b(stop|quit)\\b.{0,25}\\b(messag\\w*|msg\\w*|sms|text(s|ing)?|whats ?app\\w*|contacting|pinging|disturbing)\\b",
+            "\\b(don'?t|do not)( send( me)?)?( any( more)?| your| these)? (messag\\w*|msgs?|sms|text(s|ing)?|whats ?app|contact|ping|disturb)\\b( me| us| this| my| again| any ?more|$)",
+            "(^(please )?never|\\bnever(?=.{0,40}\\bagain\\b)) (send (me )?)?(messag\\w*|msg\\w*|sms|text|whats ?app|contact|ping)",
+            "\\bno more (messages?|msgs?|sms|texts?)\\b",
+            "\\b(don'?t|do not) (want|need)\\b.{0,15}\\b(messages?|msgs?|sms|texts?)\\b",
+            "\\b(msg|message|messages|messege|sms|whatsapp)\\b.{0,15}\\b(mat|nahi|nahin|na)\\b.{0,10}\\b(karo|karna|kijiye|karein|karen|bhejo|bhejna|bhejiye|bhejein|chahiye)\\b",
+            "\\b(mat|na) (karo|bhejo|karna|bhejna)\\b.{0,10}\\b(msg|message|messages|sms|whatsapp)\\b",
+            "\\b(msg|message|messages|sms|messaging|whatsapp)\\b.{0,20}\\bband (karo|kar do|kardo|kijiye|karein)\\b",
+            "(मैसेज|मेसेज|संदेश|एसएमएस).{0,14}(?<![\\p{L}\\p{M}])(मत|न|ना) ?(भेज|कर)",
+            "(मैसेज|मेसेज|संदेश|एसएमएस).{0,14}(नहीं|मत) ?(चाहिए|चाहिये)",
+            "(मैसेज|मेसेज|संदेश|एसएमएस).{0,16}बंद ?(कर|कीजि)",
+            "(மெசேஜ|மெஸேஜ|செய்தி|எஸ்எம்எஸ).{0,25}(அனுப்பாத|அனுப்ப (வேண்டாம்|வேணாம்)|பண்ணாத|செய்யாத|(பண்ண|செய்ய) (வேண்டாம்|வேணாம்)|நிறுத்|வேண்டாம்|வேணாம்)");
+    private static final List<Pattern> NO_MORE_CALLS = patterns(
+            "\\b(stop|quit) (calling|phoning)\\b|\\bcall(s|ing)?\\b.{0,15}\\bband (karo|kar do|kardo|kijiye|karein)\\b");
+    private static final List<Pattern> NO_CALLS = patterns(
+            "\\b(don'?t|do not) (call|phone|ring)\\b( me| us| this| again| any ?more|$)",
+            "(^(please )?never|\\bnever(?=.{0,30}\\bagain\\b)) (call|phone|ring)\\b",
+            "\\bno more (phone )?calls?\\b",
+            "\\b(call|phone)\\b.{0,12}\\b(mat|nahi|nahin|na)\\b.{0,10}\\b(karo|karna|kijiye|karein|karen|chahiye)\\b",
+            "\\b(mat|na) (karo|karna)\\b.{0,10}\\b(call|phone)\\b",
+            "(फोन|फ़ोन|कॉल).{0,10}(?<![\\p{L}\\p{M}])(मत|न|ना) ?कर",
+            "(கால்|போன்|ஃபோன்).{0,12}(பண்ணாத|செய்யாத|(பண்ண|செய்ய) (வேண்டாம்|வேணாம்))");
+    private static final List<Pattern> DELIVERY_ASKED = patterns(
+            "\\b(come|deliver|bring|drop)\\b|\\baa ?(jana|jao|jaana)\\b|\\ble aana\\b|आ जा|आना|வாங்க|வந்து|கொண்டு வா");
+
     private static final List<Pattern> PROMISE = patterns(
             "\\b(discount|refund|cash ?back|free delivery|money back|compensation|coupon)\\b|\\d+ ?% off",
             "\\b(paise|paisa) wapas\\b|\\bfree (mein|me) (bhej|deliver)",
@@ -37,7 +69,7 @@ final class Rules {
             "\\b(online|upi|prepaid) (payment|pay)\\b|\\b(upi|payment) link\\b|\\bprepaid\\b",
             "\\bpay (via|by|using|through) (upi|card)\\b",
             "\\b(online|upi)\\b.{0,30}\\b(pay|payment|bhej)|\\blink bhej",
-            "ऑनलाइन.{0,20}(भुगतान|पेमेंट|पे )|(भुगतान|पेमेंट).{0,20}ऑनलाइन|(यूपीआई|upi).{0,20}(लिंक|भेज)|लिंक भेज",
+            "ऑनलाइन.{0,20}(भुगतान|पेमेंट|पे |पैसे)|(भुगतान|पेमेंट).{0,20}ऑनलाइन|(यूपीआई|upi).{0,20}(लिंक|भेज)|लिंक भेज",
             "ஆன்லைன|upi.{0,20}(லிங்க்|அனுப்ப)|லிங்க் அனுப்ப");
     private static final List<Pattern> PAY_QUESTION = patterns(
             "\\b(can|could|may) (i|we)\\b|\\bis (it|that) possible\\b|\\bdo you (take|accept)\\b|\\bis .* available\\b",
@@ -64,13 +96,13 @@ final class Rules {
             "வேண்டாம்");
 
     private static final List<Pattern> AFFIRM = patterns(
-            "^\\W*(yes|yeah|yep|yup|ok|okay|sure|correct|right|confirm(ed)?|that'?s (right|correct)|go ahead|please do)\\b",
-            "^\\W*(haan|han|haa|ji|theek hai|thik hai|sahi hai)\\b",
-            "^\\W*(हाँ|हां|जी|ठीक है|सही है)",
-            "^\\W*(ஆம்|ஆமாம்|சரி)");
+            "^\\W*(yes|yeah|yep|yup|yaa|ok|okay|sure|correct|right|done|confirm(ed)?|that'?s (right|correct)|go ahead|please do|do it)\\b",
+            "^\\W*(haan|han|haa|ha|haanji|hanji|ji|bilkul|theek hai|thik hai|sahi hai|kar dijiye|kar do|kardo)\\b",
+            "^\\W*(हाँ|हां|जी|बिल्कुल|ठीक है|सही है|कर दीजिए|कर दो)",
+            "^\\W*(ஆம்|ஆமா|சரி|ஓகே|பண்ணுங்க|செய்யுங்க)");
     private static final List<Pattern> DENY = patterns(
-            "^\\W*(no|nope|nah|nahi|nahin|mat|ji nahi)\\b",
-            "^\\W*(नहीं|मत|जी नहीं)",
+            "^\\W*(no|nope|nah|nahi|nahin|mat|ji nahi|rehne do|rahne do)\\b",
+            "^\\W*(नहीं|मत|जी नहीं|रहने दो|रहने दीजिए)",
             "^\\W*(இல்லை|வேண்டாம்)");
 
     private static final List<Pattern> ANGER = patterns(
@@ -120,7 +152,12 @@ final class Rules {
 
     static boolean stop(String text) {
         String said = normalise(text);
-        return any(STOP, said) && !any(KEEP_WRITING, said);
+        if (any(KEEP_WRITING, said)) {
+            return false;
+        }
+        boolean callsMatter = !any(DELIVERY_ASKED, said);
+        return any(STOP, said) || clauses(text).map(String::strip).anyMatch(part -> any(NO_MESSAGES, part)
+                || any(NO_MORE_CALLS, part) || (callsMatter && any(NO_CALLS, part)));
     }
 
     static boolean promise(String text) {
@@ -129,12 +166,18 @@ final class Rules {
 
     /** The customer says they will pay, or asks for the link. Only this writes without asking. */
     private static final List<Pattern> PAY_NOW = patterns(
-            "\\b(i will|i'll|i shall|let me|i want to|i would like to|i can|i'm going to) (just |now )?pay\\b",
+            "\\b(i will|i'll|i shall|let me|i want to|i would like to|i'd like to|i'd rather|i would rather|i prefer to|i can|i'm going to) (just |now )?pay\\b",
+            "\\b(online|upi)\\b.{0,15}\\b(pay|payment) kar(na|ni) (hai|he|chahta|chahti)\\b",
+            "(पैसे|पेमेंट|भुगतान) (देने|देना|करना|करनी) (हैं|है)",
+            "கட்டுறேன்|கட்டறேன்|செலுத்தறேன்|பண்றேன்",
             "\\bsend (me )?(a |the )?((upi|payment|pay) )?link\\b|\\bpaying (online|now)\\b|^\\W*(upi|online) link\\b",
             "\\b(pay|payment) (kar(ta|ti|unga|ungi| dunga| doonga| deta| dungi)|kar(u|oo)nga|d(u|oo)ng[ai])",
             "\\b(online|upi)\\b.{0,20}\\b(d(u|oo)ng[ai]|kar(ta|ti|unga|ungi| dunga))\\b|\\blink (send|bhej)",
             "(भुगतान|पेमेंट|पे ).{0,10}(करूँगा|करूंगा|करूँगी|करूंगी|करता|करती|कर दूँ|कर दूं)|लिंक भेज|पैसे दे (दूँ|दूं)",
             "செலுத்துகிறேன்|கட்டுகிறேன்|செலுத்துவேன்|கட்டுவேன்|லிங்க் அனுப்ப");
+    /** Without one of these, "I will pay" may well mean cash at the door. */
+    private static final List<Pattern> ONLINE_CUE = patterns(
+            "\\b(online|upi|card|link|prepaid|now)\\b|ऑनलाइन|यूपीआई|लिंक|ஆன்லைன|லிங்க்");
     private static final Pattern CLAUSE = Pattern.compile("[.,?!;।\n]|\\bbut\\b");
 
     /** Paying online is mentioned in a part of the message that does not refuse it. */
@@ -144,7 +187,7 @@ final class Rules {
 
     static boolean payNow(String text) {
         return !payQuestion(text) && !normalise(text).endsWith("?")
-                && clauses(text).anyMatch(part -> any(PAY_NOW, part) && !negated(part));
+                && clauses(text).anyMatch(part -> any(PAY_NOW, part) && any(ONLINE_CUE, part) && !negated(part));
     }
 
     private static Stream<String> clauses(String text) {
@@ -195,6 +238,35 @@ final class Rules {
 
     private static boolean any(List<Pattern> patterns, String text) {
         return patterns.stream().anyMatch(p -> p.matcher(text).find());
+    }
+
+    private static final Pattern PART = Pattern.compile(
+            "[.,?!;।\n]|\\b(and|also|but|aur|plus)\\b| और |மேலும்|அப்புறம்");
+    private static final List<Pattern> ASKING = patterns(
+            "\\b(please|can you|could|want|need|also|kindly|change|send|make|chahiye|karo|kar do)\\b|करें|करो|चाहिए|வேண்டும்|பண்ணுங்க|செய்யுங்க");
+
+    /** Parts of the message, three words or more, in which no rule found anything. */
+    static List<String> unexplained(String text, LocalDate today) {
+        return PART.splitAsStream(normalise(text))
+                .map(String::strip)
+                .filter(part -> part.split("\\s+").length >= 3)
+                .filter(part -> !explained(part, today))
+                .toList();
+    }
+
+    /** An unexplained part that reads like a request must not be passed over in silence. */
+    static boolean asksForSomething(List<String> parts) {
+        return parts.stream().anyMatch(part -> any(ASKING, part));
+    }
+
+    private static boolean explained(String part, LocalDate today) {
+        RescheduleParser.Parsed said = RescheduleParser.parse(part, today);
+        return said.date() != null || said.slot() != null || said.ambiguous() || !said.refusedDates().isEmpty()
+                || !said.refusedSlots().isEmpty() || pay(part) || payNow(part) || returnIt(part) || unwanted(part)
+                || keeps(part) || anger(part)
+                // "please do the other thing" starts like a yes and is not one
+                || (part.split("\\s+").length <= 4 && (affirm(part) || deny(part))) || offTopic(part) || promise(part)
+                || stop(part);
     }
 
     /** Unicode classes, so that \W never swallows Hindi or Tamil words as if they were punctuation. */

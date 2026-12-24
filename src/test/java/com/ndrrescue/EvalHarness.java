@@ -108,9 +108,9 @@ class EvalHarness {
 
     private void loadCache() throws IOException {
         if (Files.exists(CACHE)) {
-            JSON.readTree(CACHE.toFile()).properties().forEach(e -> llm.cache.put(e.getKey(), new Label(
-                    Label.Intent.valueOf(e.getValue().path("intent").asText()),
-                    e.getValue().path("day").textValue(), e.getValue().path("slot").textValue())));
+            for (var entry : JSON.readTree(CACHE.toFile()).properties()) {
+                llm.cache.put(entry.getKey(), JSON.treeToValue(entry.getValue(), Label.class));
+            }
         }
     }
 

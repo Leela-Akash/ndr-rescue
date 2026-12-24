@@ -34,7 +34,7 @@ class GroqClassifierTest {
                 exchange.sendResponseHeaders(429, -1);
             } else {
                 byte[] answer = ("{\"choices\":[{\"message\":{\"content\":"
-                        + "\"{\\\"intent\\\":\\\"RETURN\\\",\\\"day\\\":null,\\\"slot\\\":null}\"}}]}")
+                        + "\"{\\\"intents\\\":[\\\"RETURN\\\",\\\"MADE_UP\\\"],\\\"day\\\":null,\\\"slot\\\":null}\"}}]}")
                         .getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, answer.length);
                 exchange.getResponseBody().write(answer);
@@ -59,7 +59,7 @@ class GroqClassifierTest {
         exhausted = "first";
         GroqClassifier groq = classifier("k");
 
-        assertThat(groq.classify("send it back")).map(Label::intent).contains(Label.Intent.RETURN);
+        assertThat(groq.classify("send it back")).map(Label::intents).contains(List.of(Label.Intent.RETURN));
         assertThat(groq.classify("send it back")).isPresent();
 
         assertThat(asked).containsExactly("first", "second", "second");

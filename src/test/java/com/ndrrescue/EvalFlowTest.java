@@ -74,6 +74,14 @@ class EvalFlowTest {
 
     @Autowired FakeLlm llm;
 
+    static Label intent(Label.Intent intent, String day, String slot) {
+        return new Label(List.of(intent), day, slot, null);
+    }
+
+    static Label answer(String yesOrNo) {
+        return new Label(List.of(), null, null, yesOrNo);
+    }
+
     static EmbeddedPostgres start() {
         try {
             return EmbeddedPostgres.start();
@@ -592,7 +600,7 @@ class EvalFlowTest {
     @Test
     void aModelReturnOrPaymentIsOnlyAskedAbout() {
         String id = start("AWB1");
-        llm.answer = new Label(Label.Intent.RETURN, null, null);
+        llm.answer = intent(Label.Intent.RETURN, null, null);
 
         assertThat(say(id, "please take your box away")).contains("return");
 
@@ -602,17 +610,17 @@ class EvalFlowTest {
     @Test
     void aModelRescheduleWritesOnlyAnAllowedDayWithATime() {
         String id = start("AWB1");
-        llm.answer = new Label(Label.Intent.RESCHEDULE, "sunday", "morning");
+        llm.answer = intent(Label.Intent.RESCHEDULE, "sunday", "morning");
         assertThat(say(id, "whenever the week ends")).contains("Sunday");
         assertThat(TMS.writes).isEmpty();
 
-        llm.answer = new Label(Label.Intent.RESCHEDULE, "tomorrow", "afternoon");
+        llm.answer = intent(Label.Intent.RESCHEDULE, "tomorrow", "afternoon");
         assertThat(say(id, "after lunch once I have slept on it")).contains("booked", "25 Dec", "afternoon");
     }
 
     @Test
     void aModelsStopOnAnAngryMessageDoesNotOptAnyoneOut() {
-        llm.answer = new Label(Label.Intent.STOP_MESSAGES, null, null);
+        llm.answer = intent(Label.Intent.STOP_MESSAGES, null, null);
         String id = start("AWB1");
 
         say(id, "buzz off");
@@ -657,7 +665,7 @@ class EvalFlowTest {
     void aModelsYesNeverConfirmsAReturn() {
         String id = start("AWB1");
         say(id, "cancel it");
-        llm.answer = new Label(Label.Intent.YES, null, null);
+        llm.answer = answer("yes");
 
         assertThat(say(id, "hmm whatever")).contains("return");
 
@@ -761,5 +769,102 @@ class EvalFlowTest {
         }
 
         assertThat((System.nanoTime() - started) / 1_000_000).isLessThan(8_000);
+    }
+
+    @Test
+    void twoClearRequestsInOneMessageAreBothDone() {
+        String id = start("AWB1");
+
+        String reply = say(id, "I'd like to pay by UPI and please bring it tomorrow morning");
+
+        assertThat(TMS.writes).containsExactly("payment-mode", "reattempt");
+        assertThat(reply).contains("payment link", "booked");
+    }
+
+    @Test
+    void cashIsNeverTurnedIntoPrepaid() {
+        say(start("AWB1"), "I will pay cash when you come tomorrow morning");
+
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
+
+    @Test
+    void theModelIsAskedAboutThePartTheRulesCannotRead() {
+        String id = start("AWB1");
+        llm.answer = new Label(List.of(Label.Intent.RESCHEDULE, Label.Intent.PAY_ONLINE), "tomorrow", "morning", null);
+
+        String reply = say(id, "bring it tomorrow morning, also sort that money thing through my phone app");
+
+        assertThat(llm.sent).hasSize(1);
+        assertThat(TMS.writes).containsExactly("reattempt"); // payment from a model is only asked about
+        assertThat(reply).contains("booked", "Shall I send");
+        say(id, "ஆமா");
+        assertThat(TMS.writes).containsExactly("reattempt", "payment-mode");
+    }
+
+    @Test
+    void aRequestNobodyCanReadIsSaidSoNotDropped() {
+        String id = start("AWB1");
+
+        String reply = say(id, "bring it tomorrow morning and also please do the other thing for me");
+
+        assertThat(reply).contains("booked", "rest");
+    }
+
+    @Test
+    void aMisspeltDayIsConfirmedBeforeWriting() {
+        String id = start("AWB1");
+
+        assertThat(say(id, "saturdya morning")).contains("26 Dec", "morning", "yes");
+        assertThat(TMS.writes).isEmpty();
+
+        assertThat(say(id, "yes")).contains("booked");
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
+
+    @Test
+    void sayingNoToAGuessWritesNothing() {
+        String id = start("AWB1");
+        say(id, "saturdya morning");
+
+        say(id, "no");
+
+        assertThat(say(id, "yes")).doesNotContain("booked");
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Door No 4, Rose Street, opposite bus stand, 600020 | Door No 4, Rose Street | bus stand",
+        "पता बदलिए: मकान नंबर 12, गांधी मार्ग, शिव मंदिर के पीछे, 411021 | मकान नंबर 12, गांधी मार्ग | शिव मंदिर",
+        "नया पता: प्लॉट 7, नेहरू नगर, पानी की टंकी के बगल में, 411021 | प्लॉट 7, नेहरू नगर | पानी की टंकी",
+        "முகவரியை மாத்துங்க: எண் 18, காமராஜ் தெரு, முருகன் கோவில் எதிரில், 600020 | எண் 18, காமராஜ் தெரு | முருகன் கோவில்",
+        "புது அட்ரஸ் வீட்டு எண் 3, பாரதி சாலை, தபால் நிலையம் பக்கத்தில், 600020 | வீட்டு எண் 3, பாரதி சாலை | தபால் நிலையம்"})
+    void houseWordsAreKeptAndIndicLandmarksAreRead(String text, String line1, String landmark) {
+        String reply = say(start("AWB1"), text);
+
+        assertThat(address("line1")).isEqualTo(line1);
+        assertThat(address("landmark")).isEqualTo(landmark);
+        assertThat(reply).contains(line1); // read back to the customer
+        assertThat(llm.sent).isEmpty();
+    }
+
+    @Test
+    void anAddressAndATimeInOneMessageAreBothDone() {
+        say(start("AWB1"), "Change address to Flat 9, Sea View, near City Mall, 600020. Deliver tomorrow evening.");
+
+        assertThat(TMS.writes).containsExactly("address", "reattempt");
+        assertThat(llm.sent).isEmpty();
+    }
+
+    @Test
+    void aPaymentQuestionIsNotForgottenWhileTheAddressIsCompleted() {
+        String id = start("AWB1");
+
+        say(id, "Can I pay online? Also my new address is Flat 9, Sea View, 600020");
+        assertThat(say(id, "City Mall")).contains("Shall I send");
+        say(id, "yes");
+
+        assertThat(TMS.writes).containsExactly("address", "payment-mode");
     }
 }

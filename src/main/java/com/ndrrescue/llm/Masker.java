@@ -13,7 +13,7 @@ public final class Masker {
             "(?i)\\b(address|flat|house|plot|door|floor|street|road|lane|nagar|colony|sector|apartments?|society|"
                     + "building|tower|block|landmark|near|opposite|behind|beside|pin ?code|gali|mohalla|ghar number|"
                     + "paas|peeche|samne|rd|marg|main road|cross|enclave|vihar|chowk|market|village|post)\\b|nagar\\b|puram\\b|"
-                    + "घर|सड़क|मार्ग|नगर|कॉलोनी|चौक|गांव|வீடு|வீட்டு|சாலை|நகர்|புரம்|पता|गली|मोहल्ला|मकान|के पास|के पीछे|के सामने|முகவரி|தெரு|அருகில்|அருகே|பின்னால்");
+                    + "घर|सड़क|मार्ग|नगर|कॉलोनी|चौक|गांव|வீடு|வீட்டு|சாலை|நகர்|புரம்|पता|गली|मोहल्ला|मकान|के पास|के पीछे|के सामने|முகவரி|தெரு|அருகில்|அருகே|பின்னால்|எதிரில்|எதிரே|பக்கத்தில்|के बगल|घर|अट्रेस|அட்ரஸ்");
     private static final Pattern DIGIT = Pattern.compile("\\p{Nd}");
     private static final int MAX = 400;
 

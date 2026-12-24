@@ -1,0 +1,102 @@
+package com.ndrrescue.chat;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDate;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** STOP, yes/no, short forms and payment intent, without any model. */
+class UnderstandingTest {
+
+    private static final LocalDate THURSDAY = LocalDate.of(2026, 12, 24);
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "please don't send me any more messages", "stop sending me texts", "no more calls please",
+        "do not contact me ever again", "never message this number again", "i don't want your messages",
+        "mujhe aage se msg mat bhejna", "ab koi message mat karo", "mujhe sms nahi chahiye",
+        "aap log call karna band karo", "message bhejna band kijiye",
+        "कृपया मुझे आगे से कोई मैसेज न भेजें।", "मुझे दोबारा फोन मत करना", "संदेश भेजना बंद कीजिए",
+        "मुझे आपके मैसेज नहीं चाहिए",
+        "எனக்கு இனி எந்த மெசேஜும் அனுப்ப வேண்டாம்", "இனிமே கால் பண்ணாதீங்க", "செய்தி அனுப்புவதை நிறுத்துங்கள்",
+        "எனக்கு மெசேஜ் அனுப்பாதீங்க", "STOP"})
+    void aRequestToStopIsAnOptOut(String text) {
+        assertThat(Rules.stop(text)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "stop wasting my time", "I didn't get any message", "please don't stop messaging me",
+        "don't call, just come tomorrow evening", "message nahi aaya", "call mat karna, kal shaam ko aa jana",
+        "मैसेज नहीं मिला", "तुम लोग बेकार हो, परेशान मत करो", "कॉल मत करना, कल शाम को आ जाना",
+        "மெசேஜ் வரவில்லை", "I will message you later", "send me a message when you arrive",
+        "cancel the order, don't send it", "you people never call before coming",
+        "फोन नहीं आया था मुझे", "இனி பார்சல் அனுப்ப வேண்டாம்"})
+    void otherMessagesAreNot(String text) {
+        assertThat(Rules.stop(text)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"yes", "ys", "yaa", "yup", "yes please", "ok done", "haanji", "ji haan", "bilkul",
+        "theek hai", "kar dijiye", "हाँ", "जी हाँ", "बिल्कुल", "सही है", "कर दीजिए",
+        "ஆமா", "ஆமாங்க", "சரிங்க", "ஓகே", "பண்ணுங்க", "ஆம், சரி"})
+    void spokenFormsOfYes(String text) {
+        assertThat(Rules.affirm(Words.normalise(text).text())).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"no", "nope", "nahi ji", "nhi", "rehne do", "नहीं", "रहने दो", "இல்ல", "வேணாம்",
+        "வேண்டாம்"})
+    void spokenFormsOfNo(String text) {
+        String said = Words.normalise(text).text();
+        assertThat(Rules.deny(said)).isTrue();
+        assertThat(Rules.affirm(said)).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "tmrw evng, 2026-12-25, evening", "2moro mrng plz, 2026-12-25, morning", "kl subh, 2026-12-25, morning",
+        "prso dopher ko, 2026-12-26, afternoon", "aj sham, 2026-12-24, evening",
+        "कल साम को, 2026-12-25, evening", "परसो सुभह, 2026-12-26, morning", "आज दोपहेर, 2026-12-24, afternoon",
+        "நாளைக்கி சாய்ந்தரம், 2026-12-25, evening", "சனிகிழம மத்யானம், 2026-12-26, afternoon"})
+    void knownShortFormsAreCertain(String text, LocalDate date, String slot) {
+        Words.Normalised said = Words.normalise(text);
+        RescheduleParser.Parsed parsed = RescheduleParser.parse(said.text(), THURSDAY);
+
+        assertThat(parsed.date()).isEqualTo(date);
+        assertThat(parsed.slot()).isEqualTo(slot);
+        assertThat(said.guessed()).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"saturdya morning", "tomorow evenign", "firday afternon"})
+    void aCloseMisspellingIsOnlyAGuess(String text) {
+        Words.Normalised said = Words.normalise(text);
+
+        assertThat(RescheduleParser.parse(said.text(), THURSDAY).date()).isNotNull();
+        assertThat(said.guessed()).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"I have the money", "I am moving house", "kal shaam"})
+    void ordinaryWordsAreNotCorrected(String text) {
+        assertThat(Words.normalise(text).guessed()).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"I'd rather pay online this time", "I would like to pay by UPI", "i want to pay online",
+        "mujhe online pay karna hai", "मुझे ऑनलाइन पैसे देने हैं", "நான் ஆன்லைன்ல பணம் கட்டுறேன்",
+        "send me the payment link"})
+    void sayingYouWillPayOnline(String text) {
+        assertThat(Rules.payNow(text)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"I will pay cash at the door", "i want to pay in cash", "cash de dunga",
+        "मैं नकद पैसे दूँगा", "நான் பணமாகவே கட்டுறேன்", "I will pay when it arrives", "can I pay online?"})
+    void payingCashNeverSwitchesToPrepaid(String text) {
+        assertThat(Rules.payNow(text)).isFalse();
+    }
+}
