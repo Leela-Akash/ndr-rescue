@@ -25,8 +25,21 @@ final class Rules {
             "\\b(messages?|msgs?) band (karo|kar do|kardo)\\b|\\bband karo (ye )?(messages?|msgs?)\\b",
             "\\bstop (karo|kar do|kardo|kijiye)\\b|\\b(bhejna|karna) band (karo|kar do|kardo)\\b",
             "\\b(message|msg|sms)e?s? (mat|nahi|na) (karo|bhejo|karna|bhejna|bhejiye)\\b",
-            "(मैसेज|मेसेज|संदेश|एसएमएस).{0,12}(मत|ना) ?(भेज|कर)|भेजना बंद|^\\W*(स्टॉप|बंद करो)\\W*$",
-            "(மெசேஜ்|செய்தி).{0,20}(அனுப்பாத|அனுப்ப வேண்டாம்)|அனுப்புவதை நிறுத்த|^\\W*(ஸ்டாப்|நிறுத்து|நிறுத்துங்கள்)\\W*$");
+            "(मैसेज|मेसेज|संदेश|एसएमएस).{0,12}(मत|ना) ?(भेज|कर)|भेजना बंद(?! ?(कर दि|कर दी|क्यों|हो |हो गय|है|था))|^\\W*(स्टॉप|बंद करो)\\W*$",
+            "(மெசேஜ்|செய்தி).{0,20}(அனுப்பாத|அனுப்ப வேண்டாம்)|அனுப்புவதை நிறுத்த|^\\W*(ஸ்டாப்|நிறுத்து|நிறுத்துங்கள்)\\W*$",
+            "^(?!.*\\b(why|did|don'?t|dnt|not|never|has|have)\\b).*\\b(messages?|msgs?|messaging|sms|te?xts?|calls?)\\b"
+                    + "[\\s,]+(please |pls )?stop( (it|them|this|now|please|pls))*+\\W*$");
+
+    private static final String FILLER = "( (ye|yeh|apne|sab|saare|aise|mujhe|please|ab|bhi|ka|ke))*+";
+    private static final String NOT_ASKED_FOR = "(?! (karo|kar do|kardo|kar|bhejo|bhej|kijiye|karein)\\b)";
+    private static final String HINDI_STOP_FIRST = "(?<![\\p{L}\\p{M}])((बंद|रोक) ?(करो|करिए|करिये|कीजिए|कीजिये|करें"
+            + "|कर दो|कर दीजिए|कर दें|दो)|(मत|न|ना) (भेजो|भेजिए|भेजें|करो|करिए|कीजिए))";
+    private static final String HINDI_FILLER = "( (ये|यह|अपने|अपना|सब|सारे|ऐसे|मुझे|प्लीज|प्लीज़|कृपया|अब|भी|का|के))*+";
+    private static final String HINDI_NOT_ASKED_FOR = "(?! (करो|कर दो|कीजिए|करें|करिए|भेजो|भेज दो|भेजिए)(?![\\p{L}\\p{M}]))";
+    private static final String TAMIL_STOP_FIRST = "(?<![\\p{L}\\p{M}])(நிறுத்து(ங்க|ங்கள்)?|அனுப்பாதீ(ங்க|ர்கள்)?"
+            + "|அனுப்ப (வேண்டாம்|வேணாம்))";
+    private static final String TAMIL_FILLER = "( (இந்த|இந்தமாதிரி|எனக்கு|இனி|இனிமே|எல்லா|தயவுசெய்து))*+";
+    private static final String TAMIL_NOT_ASKED_FOR = "(?!\\S{0,6} ?(அனுப்பு|பண்ணு|செய்))";
 
     /*
      * Beyond the fixed phrases above, a request to stop is "something that reaches the customer" plus
@@ -49,15 +62,22 @@ final class Rules {
             "\\bno more (messages?|msgs?|sms|te?xts?)\\b",
             "\\b(don'?t|do not) (want|need)\\b.{0,15}\\b(messages?|msgs?|sms|te?xts?)\\b",
             "\\b(msg|message|messages|messege|sms|whatsapp)( (aur|ab|bhi|mujhe|aage|se|please|dobara|bilkul|kabhi))*+ (mat|mt|nahi|nahin|na)( (aur|ab|bhi))? (karo|karna|kijiye|karein|karen|bhejo|bhejna|bhejiye|bhejein|chahiye)\\b",
-            "\\b(mat|na) (karo|bhejo|karna|bhejna)\\b.{0,10}\\b(msg|message|messages|sms|whatsapp)\\b",
+            "\\b(mat|mt|na) (karo|bhejo|karna|bhejna)\\b.{0,10}\\b(msg|message|messages|sms|whatsapp)\\b" + NOT_ASKED_FOR,
+            // The stop word first: "band karo ye msg bhejna", "बंद करो ये मैसेज भेजना", "நிறுத்துங்க இந்த மெசேஜ்".
+            "\\bband (karo|kar do|kardo|kijiye|karein|karen)\\b" + FILLER + " (msg|message|messages|sms|whatsapp)\\b"
+                    + NOT_ASKED_FOR,
+            HINDI_STOP_FIRST + HINDI_FILLER + " (मैसेज|मेसेज|संदेश|एसएमएस)" + HINDI_NOT_ASKED_FOR,
+            TAMIL_STOP_FIRST + TAMIL_FILLER + " (மெசேஜ|மெஸேஜ|செய்தி|எஸ்எம்எஸ)" + TAMIL_NOT_ASKED_FOR,
             "\\b(msg|message|messages|sms|messaging|whatsapp)\\b.{0,20}\\bband (karo|kar do|kardo|kijiye|karein)\\b",
             "(मैसेज|मेसेज|संदेश|एसएमएस)\\S{0,3}( (भी|अब|मुझे|आगे|से|कभी|कृपया|बिल्कुल|दोबारा))*+ (मत|न|ना) ?(भेज|कर)",
             "(मैसेज|मेसेज|संदेश|एसएमएस)\\S{0,3}( (भी|अब|मुझे|आगे|से|कभी))*+ (नहीं|मत) ?(चाहिए|चाहिये)",
-            "(मैसेज|मेसेज|संदेश|एसएमएस).{0,16}बंद ?(कर|कीजि)",
+            "(मैसेज|मेसेज|संदेश|एसएमएस).{0,16}बंद ?(कर(?! ?(दि|दी|चुक|रख))|कीजि)",
             "(மெசேஜ|மெஸேஜ|செய்தி|எஸ்எம்எஸ)\\S{0,6}( (இனி|எதுவும்|எனக்கு|தயவுசெய்து|அனுப்புவதை))*+ ?(அனுப்பாத|அனுப்ப (வேண்டாம்|வேணாம்)|பண்ணாத|செய்யாத|(பண்ண|செய்ய) (வேண்டாம்|வேணாம்)|நிறுத்|வேண்டாம்|வேணாம்)");
     private static final List<Pattern> NO_MORE_CALLS = patterns(
             "\\b(don'?t|do not|never) (call|phone|ring)( me)?( ever)? again\\b",
-            "\\b(stop|quit) (calling|phoning)\\b|\\bcall(s|ing)?\\b.{0,15}\\bband (karo|kar do|kardo|kijiye|karein)\\b");
+            "\\b(stop|quit) (calling|phoning)\\b|\\bcall(s|ing)?\\b.{0,15}\\bband (karo|kar do|kardo|kijiye|karein)\\b",
+            "\\bband (karo|kar do|kardo|kijiye|karein)\\b" + FILLER + " (calls?|phone)\\b" + NOT_ASKED_FOR,
+            "(?<![\\p{L}\\p{M}])(बंद|रोक) ?(करो|कीजिए|करें|कर दो|दो)" + HINDI_FILLER + " (कॉल|फोन|फ़ोन)" + HINDI_NOT_ASKED_FOR);
     private static final List<Pattern> NO_CALLS = patterns(
             "\\b(don'?t|do not) (call|phone|ring)\\b( me| us| this| again| any ?more|$)",
             "(^(please )?never|\\bnever(?=.{0,30}\\bagain\\b)) (call|phone|ring)\\b",
@@ -65,7 +85,9 @@ final class Rules {
             "\\b(call|phone)\\b.{0,12}\\b(mat|nahi|nahin|na)\\b.{0,10}\\b(karo|karna|kijiye|karein|karen|chahiye)\\b",
             "\\b(mat|na) (karo|karna)\\b.{0,10}\\b(call|phone)\\b",
             "(फोन|फ़ोन|कॉल).{0,10}(?<![\\p{L}\\p{M}])(मत|न|ना) ?कर",
-            "(கால்|போன்|ஃபோன்).{0,12}(பண்ணாத|செய்யாத|(பண்ண|செய்ய) (வேண்டாம்|வேணாம்))");
+            "(கால்|போன்|ஃபோன்).{0,12}(பண்ணாத|செய்யாத|(பண்ண|செய்ய) (வேண்டாம்|வேணாம்))",
+            "(?<![\\p{L}\\p{M}])(मत|न|ना) (करो|करिए|कीजिए)" + HINDI_FILLER + " (कॉल|फोन|फ़ोन)" + HINDI_NOT_ASKED_FOR,
+            "(பண்ணாதீ|செய்யாதீ)(ங்க|ர்கள்)?" + TAMIL_FILLER + " (கால்|போன்|ஃபோன்)" + TAMIL_NOT_ASKED_FOR);
     /** "Don't call, I am in a meeting" or "leave it with security" is about this delivery, not about us. */
     private static final List<Pattern> DELIVERY_ASKED = patterns(
             "\\b(meeting|office|busy|security|neighbou?r|leave it)\\b|\\b(tomorrow|today|kal|parso|morning|afternoon|evening)\\b",
@@ -164,7 +186,10 @@ final class Rules {
     }
 
     private static final List<Pattern> KEEP_WRITING =
-            patterns("\\b(don'?t|dnt|do not|never) (want (you )?to )?(stop|stp|unsubscribe)\\b");
+            patterns("\\b(don'?t|dnt|do not|never) (want (you )?to )?(stop|stp|unsubscribe)\\b",
+                    "\\bband (mat|mt|na) (karo|karna|kijiye|karein)\\b|\\b(mat|mt|na) band (karo|karna|kijiye)\\b",
+                    "बंद (मत|न|ना) ?(कर|कीज)|(?<![\\p{L}\\p{M}])(मत|न|ना) बंद ?(कर|कीज)",
+                    "நிறுத்தாத|நிறுத்த (வேண்டாம்|வேணாம்)");
 
     static boolean stop(String text) {
         String said = normalise(text);
@@ -235,6 +260,16 @@ final class Rules {
     /** A condition or a second thought: not an instruction to act on without asking. */
     static boolean hedged(String text) {
         return any(HEDGED, normalise(text));
+    }
+
+    /** "If", "maybe", "it depends", and spoken Tamil "-aa / -aal": not booked without a yes. */
+    private static final List<Pattern> CONDITIONAL = patterns(
+            "\\b(if|unless|in case|depend\\w*|maybe|may be|might|perhaps|not sure|shayad|agar|agr)\\b",
+            "अगर|यदि|शायद|निर्भर",
+            "ஒருவேளை|பொறுத்து|(ந்தா|ந்தால்|ஞ்சா|ஞ்சால்|ட்டா|ட்டால்|ற்றால்|ன்றால்|ன்னா|னால்|தால்)(?![\\p{L}\\p{M}])");
+
+    static boolean conditional(String text) {
+        return any(CONDITIONAL, normalise(text));
     }
 
     static boolean promise(String text) {

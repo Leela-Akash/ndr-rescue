@@ -1463,4 +1463,61 @@ class EvalFlowTest {
 
         assertThat(TMS.writes).containsExactly("reattempt");
     }
+
+    // ---- Stop word before or after the message word ----
+
+    @ParameterizedTest
+    @ValueSource(strings = {"बंद करो ये मैसेज भेजना", "बंद कीजिए मुझे मैसेज भेजना", "मत भेजो ये मैसेज", "बंद करो ये कॉल",
+        "मत करो मुझे कॉल", "band karo ye msg bhejna", "band kar do mujhe message karna", "mat bhejo mujhe ye msg",
+        "band karo ye call", "all these messages stop now", "these msgs, please stop",
+        "நிறுத்துங்க இந்த மெசேஜ்", "அனுப்பாதீங்க இனி மெசேஜ்", "பண்ணாதீங்க எனக்கு கால்"})
+    void theStopWordMayComeFirstOrLast(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"don't stop messaging me", "मैसेज भेजना बंद मत करो", "बंद मत करो ये मैसेज भेजना",
+        "messages band mat karo", "மெசேஜ் அனுப்புவதை நிறுத்தாதீங்க", "आपने मैसेज भेजना बंद कर दिया",
+        "why did the messages stop", "bell mat karo message karo", "घंटी मत करो मैसेज करो", "मकान 5, बंद गली, बस स्टॉप के पास", "gate band karo aur message karo",
+        "பேருந்து நிறுத்தம் அருகில் மெசேஜ் அனுப்புங்க", "kitne message bhejte ho, pareshan ho gaya"})
+    void complaintsAddressesAndKeepWritingDoNotOptOut(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).doesNotContain("opt-out");
+    }
+
+    // ---- A condition is asked about, never booked ----
+
+    @ParameterizedTest
+    @ValueSource(strings = {"if I am home tomorrow evening then come", "if possible come tomorrow evening",
+        "tomorrow evening maybe", "tomorrow evening, depends on my office",
+        "agar kal ghar pe raha to shaam ko bhej sakte ho kya", "अगर घर पर रहा तो कल शाम को भेज देना",
+        "நாளை மாலை வீட்டில் இருந்தா கொடுங்க", "நாளை மாலை வந்தால் வாங்கிக்கிறேன்",
+        "நாளை மாலை முடிஞ்சா வாங்க"})
+    void aConditionIsAskedAboutAndBookedOnlyOnYes(String text) {
+        String id = start("AWB1");
+
+        say(id, text);
+        assertThat(TMS.writes).isEmpty();
+
+        say(id, "yes");
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"நாளை மாலை வந்து கொடுங்க", "please come tomorrow evening", "kal shaam ko bhej do"})
+    void aPlainRequestIsStillBookedAtOnce(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
+
+    @Test
+    void aTamilConditionBesideAStopBooksNothing() {
+        say(start("AWB1"), "நாளை மாலை இருந்தா வாங்க. மெசேஜ் அனுப்பாதீங்க");
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
 }

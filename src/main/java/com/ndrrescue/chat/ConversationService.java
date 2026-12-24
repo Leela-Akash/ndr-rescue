@@ -245,7 +245,7 @@ public class ConversationService {
         Words.Normalised words = Words.normalise(rest);
         String said = words.text();
         if (Rules.empty(said) || Rules.promise(said) || Rules.question(said) || Rules.hedged(said)
-                || Rules.keeps(said)) {
+                || Rules.conditional(said) || Rules.keeps(said)) {
             return "";
         }
         // "ok tomorrow evening" after "return it?" asks for a delivery: it is not a yes to the return.
@@ -517,8 +517,11 @@ public class ConversationService {
         }
         if (namesDay) {
             Optional<String> completed = hasAddress ? Optional.empty() : otherHalf(chat, said, today, text);
+            // A misread word or a condition: ask first, book on yes.
+            boolean doubtful = words.guessed() || (Rules.conditional(spoken) && !said.ambiguous()
+                    && (said.date() != null || said.slot() != null));
             replies.add(completed.isPresent() ? completed.get()
-                    : words.guessed() ? confirmGuess(chat, said, today) : reschedule(chat, said, today));
+                    : doubtful ? confirmGuess(chat, said, today) : reschedule(chat, said, today));
         }
         if (!replies.isEmpty()) {
             if (!hasAddress && !bare) {
