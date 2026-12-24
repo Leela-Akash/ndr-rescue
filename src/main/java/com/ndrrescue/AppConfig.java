@@ -27,6 +27,8 @@ class AppConfig {
     @Bean
     DataSource dataSource(@Value("${app.database-url}") String url) {
         HikariDataSource pool = new HikariDataSource();
+        // A value pasted into a hosting dashboard easily picks up spaces or quotes.
+        url = url.strip().replaceAll("^[\"']|[\"']$", "");
         if (url.startsWith("jdbc:")) {
             pool.setJdbcUrl(url);
         } else {
@@ -37,7 +39,12 @@ class AppConfig {
                 // The original message quotes the whole URL, password included.
                 throw new IllegalStateException("DATABASE_URL is malformed");
             }
-            String[] login = uri.getRawUserInfo().split(":", 2);
+            String[] login = uri.getRawUserInfo() == null ? new String[0] : uri.getRawUserInfo().split(":", 2);
+            if (login.length < 2 || uri.getHost() == null) {
+                // Say what is wrong without repeating any part of the value.
+                throw new IllegalStateException(
+                        "DATABASE_URL must look like postgresql://user:password@host/database");
+            }
             String port = uri.getPort() < 0 ? "" : ":" + uri.getPort();
             String query = uri.getQuery() == null ? "" : "?" + uri.getQuery().replaceAll("&?channel_binding=[^&]*", "");
             pool.setJdbcUrl("jdbc:postgresql://" + uri.getHost() + port + uri.getPath() + query);
