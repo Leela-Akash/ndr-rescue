@@ -69,7 +69,7 @@ final class Rules {
     /** "Don't call, I am in a meeting" or "leave it with security" is about this delivery, not about us. */
     private static final List<Pattern> DELIVERY_ASKED = patterns(
             "\\b(meeting|office|busy|security|neighbou?r|leave it)\\b|\\b(tomorrow|today|kal|parso|morning|afternoon|evening)\\b",
-            "\\b(come|deliver|bring|drop)\\b|\\baa ?(jana|jao|jaana)\\b|(?<!\\bmat |\\bnahi )\\baana\\b(?! (mat|nahi))|आ जा|आना|வாங்க|வந்து|கொண்டு வா");
+            "\\b(come|deliver|bring|drop)\\b|\\baa ?(jana|jao|jaana)\\b|\\b(kl|aj|tmrw|tmr|prso|prson)( ko)? aana\\b(?! (mat|nahi))|आ जा|आना|வாங்க|வந்து|கொண்டு வா");
 
     private static final List<Pattern> PROMISE = patterns(
             "\\b(discount|refund|cash ?back|free delivery|money back|compensation|coupon)\\b|\\d+ ?% off",
@@ -141,7 +141,7 @@ final class Rules {
             "\\b(don'?t|do not|never|not to) (cancel|return|send (it |this )?back|take (it |this )?back)\\b",
             "\\b(cancel|return|wapas) (mat|nahi|nahin|na)\\b|\\b(mat|nahi|nahin) (cancel|return|wapas)\\b",
             "\\bkeep (it|this|the)\\b",
-            "\\bcancel (the |my |this )?return\\b|\\breturn cancel\\b",
+            "\\bcancel (karo |kar do |kardo )?(the |my |this )?return\\b|\\b(return|wapsi|vapsi) (ko )?cancel\\b",
             "(वापसी|रिटर्न) (को )?(रद्द|कैंसल|कैंसिल)|ரிட்டர்ன் (கேன்சல்|ரத்து)",
             "(रद्द|कैंसल|कैंसिल|वापस) (मत|नहीं|ना )|(मत|नहीं) ?(रद्द|कैंसल|कैंसिल|वापस)",
             "(ரத்து|கேன்சல்) (செய்ய |பண்ண )?(வேண்டாம்|செய்யாதீ|பண்ணாதீ)|திருப்பி அனுப்பாத|திருப்பி அனுப்ப வேண்டாம்");

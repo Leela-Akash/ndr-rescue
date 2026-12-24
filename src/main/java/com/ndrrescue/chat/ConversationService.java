@@ -648,7 +648,11 @@ public class ConversationService {
         if (intents.contains(Label.Intent.RESCHEDULE)) {
             replies.add(confirmGuess(chat, parseLabel(label, today), today));
         }
-        if (intents.contains(Label.Intent.RETURN)) {
+        // One question at a time: a yes to "did you mean" must not return or switch payment.
+        boolean guessOpen = "GUESS".equals(find(chat.id()).orElseThrow().askKind());
+        if (guessOpen) {
+            // the other wish waits: it is asked for again after this answer
+        } else if (intents.contains(Label.Intent.RETURN)) {
             ask(chat.id(), "RETURN", null);
             replies.add(chat.say().askReturn());
         } else if (intents.contains(Label.Intent.PAY_ONLINE) || intents.contains(Label.Intent.PAY_QUESTION)) {

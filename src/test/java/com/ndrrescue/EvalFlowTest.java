@@ -1430,4 +1430,37 @@ class EvalFlowTest {
 
         assertThat(TMS.writes).isEmpty();
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"itne call aana theek nahi, phone mat karo",
+        "phone mat karo, aap logon ka call aana pasand nahi", "call mat karo, ghar aana bhi nahi"})
+    void callsComingInAreNotADeliveryInstruction(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"haan return ko cancel karo", "ok return ko cancel kar do", "haan cancel karo return"})
+    void callingTheReturnOffInHinglishIsNotAYes(String text) {
+        String id = start("AWB1");
+        say(id, "i want to return this");
+
+        say(id, text);
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"RETURN", "PAY_ONLINE"})
+    void aModelsSecondWishCannotTakeOverTheYesToDidYouMean(String other) {
+        llm.answer = new Label(List.of(Label.Intent.RESCHEDULE, Label.Intent.valueOf(other)), "tomorrow", "evening",
+                null);
+        String id = start("AWB1");
+
+        say(id, "after my shift ends");
+        say(id, "yes");
+
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
 }
