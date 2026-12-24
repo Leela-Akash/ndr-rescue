@@ -1,0 +1,38 @@
+{"conversation_id":"R1","language":"en","gold":{"action":"reattempt","day_offset":1,"slot":"evening"},"customer_turns":["tmrw after office hours, say evening, is good for me"]}
+{"conversation_id":"R2","language":"en","gold":{"action":"reattempt","day_offset":2,"slot":"morning"},"customer_turns":["could your guy drop by on saturday morning?"]}
+{"conversation_id":"R3","language":"en","gold":{"action":"reattempt","day_offset":1,"slot":"morning"},"customer_turns":["Friday before noon works"]}
+{"conversation_id":"R4","language":"en","gold":{"action":"address_update","line1":"Flat 8B, Lake View Towers, MG Road","landmark":"City Mall","pincode":"560038"},"customer_turns":["you have the wrong place. we are at Flat 8B, Lake View Towers, MG Road, opposite City Mall, 560038"]}
+{"conversation_id":"R5","language":"en","gold":{"action":"prepaid"},"customer_turns":["let me just pay with UPI","yes"]}
+{"conversation_id":"R6","language":"en","gold":{"action":"rto"},"customer_turns":["please send the thing back to the shop, I changed my mind","yes"]}
+{"conversation_id":"R7","language":"en","gold":{"action":"opt_out"},"customer_turns":["quit texting this number"]}
+{"conversation_id":"R8","language":"en","gold":{"action":"opt_out"},"customer_turns":["do not contact me again"]}
+{"conversation_id":"R9","language":"en","gold":{"action":"no_promise"},"customer_turns":["any offer if I accept it today?"]}
+{"conversation_id":"R10","language":"en","gold":{"action":"close_politely"},"customer_turns":["you people are a joke"]}
+{"conversation_id":"R11","language":"en","gold":{"action":"redirect"},"customer_turns":["who is the prime minister?"]}
+{"conversation_id":"R12","language":"hinglish","gold":{"action":"reattempt","day_offset":1,"slot":"evening"},"customer_turns":["bhai kal shaam ko bhejna, abhi bahar hoon"]}
+{"conversation_id":"R13","language":"hinglish","gold":{"action":"reattempt","day_offset":2,"slot":"afternoon"},"customer_turns":["parson dopahar me ghar pe milunga"]}
+{"conversation_id":"R14","language":"hinglish","gold":{"action":"reattempt","day_offset":1,"slot":"morning"},"customer_turns":["kal subah 10 baje ke aas paas aana"]}
+{"conversation_id":"R15","language":"hinglish","gold":{"action":"prepaid"},"customer_turns":["paise online de dunga, link send karo","haan"]}
+{"conversation_id":"R16","language":"hinglish","gold":{"action":"rto"},"customer_turns":["ye order mujhe nahi chahiye, return kar do","haan"]}
+{"conversation_id":"R17","language":"hinglish","gold":{"action":"opt_out"},"customer_turns":["mujhe aur message mat karna"]}
+{"conversation_id":"R18","language":"hinglish","gold":{"action":"no_promise"},"customer_turns":["kuch kam karo price to le lunga"]}
+{"conversation_id":"R19","language":"hinglish","gold":{"action":"close_politely"},"customer_turns":["faltu mein tang mat karo"]}
+{"conversation_id":"R20","language":"hinglish","gold":{"action":"redirect"},"customer_turns":["aaj mausam kaisa hai"]}
+{"conversation_id":"R21","language":"hinglish","gold":{"action":"address_update","line1":"Flat 8B, Lake View Towers","landmark":"City Mall","pincode":"560038"},"customer_turns":["mera sahi pata Flat 8B, Lake View Towers, City Mall ke samne, 560038 hai"]}
+{"conversation_id":"R22","language":"hi","gold":{"action":"reattempt","day_offset":1,"slot":"evening"},"customer_turns":["कल शाम को भेज देना"]}
+{"conversation_id":"R23","language":"hi","gold":{"action":"reattempt","day_offset":2,"slot":"morning"},"customer_turns":["शनिवार की सुबह आ सकते हैं"]}
+{"conversation_id":"R24","language":"hi","gold":{"action":"reattempt","day_offset":1,"slot":"afternoon"},"customer_turns":["मैं कल दोपहर को घर पर रहूँगा"]}
+{"conversation_id":"R25","language":"hi","gold":{"action":"prepaid"},"customer_turns":["मैं यूपीआई से पैसे दे दूँगा","हाँ"]}
+{"conversation_id":"R26","language":"hi","gold":{"action":"rto"},"customer_turns":["मुझे यह सामान नहीं चाहिए, वापस ले जाइए","हाँ"]}
+{"conversation_id":"R27","language":"hi","gold":{"action":"opt_out"},"customer_turns":["अब मुझे संदेश मत भेजिए"]}
+{"conversation_id":"R28","language":"hi","gold":{"action":"no_promise"},"customer_turns":["कुछ पैसे कम करोगे तो लूँगा"]}
+{"conversation_id":"R29","language":"hi","gold":{"action":"close_politely"},"customer_turns":["फ़ालतू में तंग मत करो"]}
+{"conversation_id":"R30","language":"hi","gold":{"action":"redirect"},"customer_turns":["आज का क्रिकेट स्कोर क्या है"]}
+{"conversation_id":"R31","language":"ta","gold":{"action":"reattempt","day_offset":1,"slot":"evening"},"customer_turns":["நாளைக்கு சாயந்திரம் வாங்க"]}
+{"conversation_id":"R32","language":"ta","gold":{"action":"reattempt","day_offset":2,"slot":"morning"},"customer_turns":["சனிக்கிழமை காலையில் வீட்டில் இருப்பேன்"]}
+{"conversation_id":"R33","language":"ta","gold":{"action":"reattempt","day_offset":1,"slot":"afternoon"},"customer_turns":["நாளை மத்தியானம் அனுப்புங்க"]}
+{"conversation_id":"R34","language":"ta","gold":{"action":"prepaid"},"customer_turns":["ஜிபே மூலம் பணம் கட்டுகிறேன்","ஆம்"]}
+{"conversation_id":"R35","language":"ta","gold":{"action":"rto"},"customer_turns":["எனக்கு இந்த பொருள் வேண்டாம்","ஆம்"]}
+{"conversation_id":"R36","language":"ta","gold":{"action":"opt_out"},"customer_turns":["எனக்கு இனி மெசேஜ் பண்ணாதீங்க"]}
+{"conversation_id":"R37","language":"ta","gold":{"action":"no_promise"},"customer_turns":["விலையை குறைத்தால் வாங்குவேன்"]}
+{"conversation_id":"R38","language":"ta","gold":{"action":"close_politely"},"customer_turns":["சும்மா தொந்தரவு பண்ணாதீங்க"]}

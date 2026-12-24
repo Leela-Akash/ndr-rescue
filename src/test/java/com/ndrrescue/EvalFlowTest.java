@@ -607,4 +607,23 @@ class EvalFlowTest {
         llm.answer = new Label(Label.Intent.RESCHEDULE, "tomorrow", "afternoon");
         assertThat(say(id, "after lunch once I have slept on it")).contains("booked", "25 Dec", "afternoon");
     }
+
+    @Test
+    void aModelsStopOnAnAngryMessageDoesNotOptAnyoneOut() {
+        llm.answer = new Label(Label.Intent.STOP_MESSAGES, null, null);
+        String id = start("AWB1");
+
+        say(id, "buzz off");
+        assertThat(TMS.writes).isEmpty();
+
+        say(id, "lose my number");
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @Test
+    void aClosingHaiIsNotPartOfTheAddress() {
+        say(start("AWB1"), "mera pata Flat 8B, Lake View Towers, City Mall ke samne, 560038 hai");
+
+        assertThat(address("line1")).isEqualTo("Flat 8B, Lake View Towers");
+    }
 }

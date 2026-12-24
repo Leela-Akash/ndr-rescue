@@ -81,7 +81,17 @@ final class Rules {
             "क्रिकेट|मैच|मौसम|चुटकुला|फिल्म|गाना",
             "மேட்ச்|கிரிக்கெட்|வானிலை|ஜோக்|பாட்டு|ஜெயித்த");
 
+    /** Words about reaching the customer. Without one, a model's "stop" is only anger. */
+    private static final List<Pattern> CONTACT = patterns(
+            "\\b(messag\\w*|msg\\w*|sms|text\\w*|call\\w*|phone|contact\\w*|whats ?app|number|ping\\w*)\\b",
+            "मैसेज|मेसेज|संदेश|फोन|फ़ोन|कॉल|नंबर",
+            "மெசேஜ்|செய்தி|போன்|கால்|அழைக்க|நம்பர்");
+
     private Rules() {
+    }
+
+    static boolean mentionsContact(String text) {
+        return any(CONTACT, normalise(text));
     }
 
     static boolean stop(String text) {

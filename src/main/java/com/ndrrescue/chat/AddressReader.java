@@ -71,8 +71,12 @@ final class AddressReader {
             for (String part : remaining.substring(start.start()).split("[,;\\n।]|\\.\\s")) {
                 if (NOT_ADDRESS.matcher(part).find() || COMPLAINT.matcher(part).find()) {
                     rest.add(part);
-                } else if (!tidy(part).isEmpty()) {
-                    parts.add(tidy(part));
+                } else {
+                    // "... 560038 hai": the closing "is" is not part of the street.
+                    String clean = tidy(tidy(part).replaceAll("(?i)(^|\\s)(hai|he|है)$", ""));
+                    if (!clean.isEmpty()) {
+                        parts.add(clean);
+                    }
                 }
             }
             String joined = String.join(", ", parts);

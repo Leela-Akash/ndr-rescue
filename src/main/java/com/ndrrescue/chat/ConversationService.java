@@ -239,7 +239,7 @@ public class ConversationService {
                 ? Optional.empty()
                 : classifier.classify(Masker.mask(text));
         if (label.isPresent() && label.get().intent() != Label.Intent.UNCLEAR) {
-            return act(chat, label.get(), said, today);
+            return act(chat, label.get(), text, said, today);
         }
         return chat.draftDate() != null || chat.draftSlot() != null || chat.bookedDate() != null
                 ? reschedule(chat, said, today)
@@ -250,8 +250,13 @@ public class ConversationService {
      * Acts on a model's label. A reschedule is written only with both a day and a time, and the reply
      * states them. Anything that costs money or cannot be undone is asked about first.
      */
-    private String act(Conversation chat, Label label, RescheduleParser.Parsed said, LocalDate today) {
-        return switch (label.intent()) {
+    private String act(Conversation chat, Label label, String text, RescheduleParser.Parsed said,
+                       LocalDate today) {
+        // An opt-out cannot be undone, so a model's guess alone never makes one.
+        Label.Intent intent = label.intent() == Label.Intent.STOP_MESSAGES && !Rules.mentionsContact(text)
+                ? Label.Intent.ANGRY
+                : label.intent();
+        return switch (intent) {
             case RESCHEDULE -> {
                 // The model's words go through the same parser and the same day checks as a customer's.
                 String words = (label.day() == null ? "" : label.day().replace("day_after", "day after tomorrow"))

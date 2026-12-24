@@ -39,9 +39,9 @@ public final class RescheduleParser {
             "\\b([12]?\\d|3[01]) ?(?:(?:st|nd|rd|th)\\b(?!\\s*(floor|cross|main|street|road|lane|stage|phase|block|sector))"
                     + "|tarikh|tareekh|तारीख|ஆம் தேதி|தேதி)");
     private static final Map<String, Pattern> SLOTS = Map.of(
-            "morning", Pattern.compile("\\b(morning|subah)\\b|सुबह|காலை"),
-            "afternoon", Pattern.compile("\\b(afternoon|dopahar|dopeher)\\b|दोपहर|மதியம்|பிற்பகல்"),
-            "evening", Pattern.compile("\\b(evening|shaam|sham)\\b|शाम|மாலை"));
+            "morning", Pattern.compile("\\b(morning|subah|before noon)\\b|सुबह|காலை"),
+            "afternoon", Pattern.compile("\\b(afternoon|dopahar|dopeher)\\b|दोपहर|மதியம்|மத்தியானம்|பிற்பகல்"),
+            "evening", Pattern.compile("\\b(evening|shaam|sham)\\b|शाम|மாலை|சாயந்திரம்|சாயங்காலம்"));
     /** Monday first, as in DayOfWeek. */
     private static final List<Pattern> WEEKDAYS = List.of(
             Pattern.compile("\\b(monday|somvaa?r|somwaa?r)\\b|सोमवार|திங்கள்"),

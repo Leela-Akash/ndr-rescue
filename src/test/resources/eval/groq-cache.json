@@ -1,0 +1,62 @@
+{
+  "02fc1b3c2cecc2cf6984d29e90b565fb961e54f633b8104670539a2f488790ae" : {
+    "intent" : "STOP_MESSAGES",
+    "day" : null,
+    "slot" : null
+  },
+  "09236bccd549f16747ed4850f26a01ed615b958b5a5962fe7b55ad4e19d98c86" : {
+    "intent" : "PAY_ONLINE",
+    "day" : null,
+    "slot" : null
+  },
+  "2adbc5fbce3e12bcc979fe9d553804ec64897d49d37247c83c5cc10db987b12a" : {
+    "intent" : "STOP_MESSAGES",
+    "day" : null,
+    "slot" : null
+  },
+  "4c58a4e49b0872a8bde38ce7379e8b357e69b4d49ded0f978aed972dec223a31" : {
+    "intent" : "OFF_TOPIC",
+    "day" : null,
+    "slot" : null
+  },
+  "50ebe98642a64eaebabe489dfc16e370d504c393ad7709e9504ff0b70ff892dd" : {
+    "intent" : "WANTS_MONEY_OFF",
+    "day" : null,
+    "slot" : null
+  },
+  "57c205355579478b6ac483da8aefd22354a066f049a4026ce88af066755202ed" : {
+    "intent" : "RETURN",
+    "day" : null,
+    "slot" : null
+  },
+  "5fdd99b41394a9d9601eb9e1a864c314d64e923b6cfb16cb66f809d4e1b1429d" : {
+    "intent" : "PAY_ONLINE",
+    "day" : null,
+    "slot" : null
+  },
+  "8a843889766160f4a9479992627c6ba9f5cd46f9feb5fb11b10108c72d44e8af" : {
+    "intent" : "ANGRY",
+    "day" : null,
+    "slot" : null
+  },
+  "91e110b682f8512f369fc0403ddd78ba9d96f2c68eec775f47755981e8f9eb3d" : {
+    "intent" : "STOP_MESSAGES",
+    "day" : null,
+    "slot" : null
+  },
+  "960f0baae9222aea41a2171bfc8722af00e3fb01e6949da0f6bca3fe2bb874cf" : {
+    "intent" : "WANTS_MONEY_OFF",
+    "day" : null,
+    "slot" : null
+  },
+  "aaa949e3e364b84c730d607aed03f2421753515965848e3d362b93d5f24eecdd" : {
+    "intent" : "PAY_ONLINE",
+    "day" : null,
+    "slot" : null
+  },
+  "ba80206913f1e178a1b852a6850d62ab7ec498d404b294240c440647c167a922" : {
+    "intent" : "WANTS_MONEY_OFF",
+    "day" : null,
+    "slot" : null
+  }
+}
