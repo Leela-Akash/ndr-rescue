@@ -499,10 +499,12 @@ public class ConversationService {
         }
 
         List<String> replies = new ArrayList<>();
-        boolean paying = Rules.payNow(spoken)
+        // "If ..., I will pay online" is asked about, like any other condition.
+        boolean conditionalPay = Rules.payNow(spoken) && Rules.conditional(spoken);
+        boolean paying = (Rules.payNow(spoken) && !conditionalPay)
                 // "ok, tomorrow morning" to "shall I send the link?" is a yes and a time
                 || ("PAY".equals(chat.askKind()) && namesDay && Rules.clearYes(text));
-        boolean payQuestion = !paying && Rules.pay(spoken);
+        boolean payQuestion = !paying && (conditionalPay || Rules.pay(spoken));
         if (paying) {
             replies.add(payOnline(chat));
         }
@@ -522,6 +524,11 @@ public class ConversationService {
                     && (said.date() != null || said.slot() != null));
             replies.add(completed.isPresent() ? completed.get()
                     : doubtful ? confirmGuess(chat, said, today) : reschedule(chat, said, today));
+            // One question at a time: the yes belongs to "did you mean", so the payment is not asked with it.
+            if (conditionalPay && "GUESS".equals(find(chat.id()).orElseThrow().askKind())
+                    && replies.remove(chat.say().askPay())) {
+                replies.add(chat.say().missedPart());
+            }
         }
         if (!replies.isEmpty()) {
             if (!hasAddress && !bare) {
@@ -595,8 +602,8 @@ public class ConversationService {
             return chat.say().optedOut();
         }
         int before = replies.size();
-        boolean guessOpen = "GUESS".equals(find(chat.id()).orElseThrow().askKind());
-        if (guessOpen) {
+        String open = find(chat.id()).orElseThrow().askKind();
+        if ("GUESS".equals(open) || "PAY".equals(open)) {
             // only the note below that something was not read
         } else if (intents.contains(Label.Intent.RETURN) && !Rules.returnIt(text)) {
             ask(chat.id(), "RETURN", null);
@@ -609,7 +616,7 @@ public class ConversationService {
         if (intents.contains(Label.Intent.WANTS_MONEY_OFF)) {
             replies.add(chat.say().noPromise());
         }
-        if (replies.size() == before && Rules.asksForSomething(left)) {
+        if (replies.size() == before && Rules.asksForSomething(left) && !replies.contains(chat.say().missedPart())) {
             replies.add(chat.say().missedPart());
         }
         return String.join(" ", replies);

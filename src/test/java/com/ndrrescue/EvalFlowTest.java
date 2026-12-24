@@ -1573,4 +1573,65 @@ class EvalFlowTest {
 
         assertThat(TMS.writes).doesNotContain("opt-out");
     }
+
+    // ---- Paying online on a condition is asked about, never switched ----
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "if I am home I will pay by UPI|yes",
+        "agar ghar pe raha to UPI se pay karunga|haan",
+        "अगर घर पर रहा तो ऑनलाइन पेमेंट करूँगा|हाँ",
+        "வீட்டில் இருந்தா UPI-ல பணம் கட்டுறேன்|ஆம்"})
+    void aConditionalOfferToPayOnlineAsksFirstAndSwitchesOnYes(String text, String yes) {
+        String id = start("AWB1");
+
+        say(id, text);
+        assertThat(TMS.writes).isEmpty();
+
+        say(id, yes);
+        assertThat(TMS.writes).containsExactly("payment-mode");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"I will pay online", "UPI se pay karunga", "ऑनलाइन पेमेंट करूँगा",
+        "UPI-ல பணம் கட்டுறேன்"})
+    void aPlainOfferToPayOnlineStillSwitchesDirectly(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).containsExactly("payment-mode");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ok if I am home", "no", "maybe"})
+    void onlyAClearYesSwitchesAfterAConditionalOffer(String answer) {
+        String id = start("AWB1");
+        say(id, "if I am home I will pay by UPI");
+
+        say(id, answer);
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void aConditionalDayAndPaymentAskOneQuestionAndTheYesOnlyBooks() {
+        String id = start("AWB1");
+
+        String reply = say(id, "if I am home tomorrow evening I will pay by UPI");
+        assertThat(TMS.writes).isEmpty();
+        assertThat(reply).doesNotContain("payment link").contains("25 Dec");
+
+        say(id, "yes");
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
+
+    @Test
+    void aModelsSecondWishCannotTakeOverTheYesToTheConditionalPayment() {
+        llm.answer = new Label(List.of(Label.Intent.RETURN), null, null, null);
+        String id = start("AWB1");
+
+        say(id, "if I am home I will pay by UPI, mere paise khatam hain");
+        say(id, "yes");
+
+        assertThat(TMS.writes).doesNotContain("rto");
+    }
 }
