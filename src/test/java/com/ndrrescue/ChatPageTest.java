@@ -131,7 +131,8 @@ class ChatPageTest {
     @Test
     void thePageIsPublicAndTheRootLeadsToIt() {
         assertThat(http.getForObject("/chat.html", String.class)).contains("NDR Rescue", "rescue-demo");
-        assertThat(http.getForObject("/", String.class)).contains("NDR Rescue");
+        assertThat(http.getForObject("/", String.class)).contains("NDR Rescue", "href=\"/chat.html\"", "href=\"/console\"",
+                "rescue-demo", "github.com/Leela-Akash/ndr-rescue", "ARCHITECTURE.md");
     }
 
     @Test

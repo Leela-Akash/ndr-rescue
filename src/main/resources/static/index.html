@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NDR Rescue</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px/1.5 system-ui,sans-serif;margin:0 auto;max-width:720px;padding:20px 16px 40px;color:#1c1c1c}
+h1{margin:0 0 4px;color:#075e54}h2{font-size:18px;margin:28px 0 8px}p{margin:8px 0}
+a{color:#075e54}
+.go{display:block;border:1px solid #cdd8d6;border-radius:10px;padding:12px 14px;margin:10px 0;text-decoration:none;color:inherit}
+.go:hover,.go:focus{border-color:#075e54}.go b{display:block;color:#075e54}
+.main{background:#075e54;color:#fff;border-color:#075e54}.main b{color:#fff}
+code{background:#f1f1f1;border-radius:4px;padding:1px 4px;overflow-wrap:anywhere}
+li{margin:6px 0}
+</style>
+</head>
+<body>
+<h1>NDR Rescue</h1>
+<p>A delivery failed. This agent messages the customer in English, Hinglish, Hindi or Tamil, books a new
+  day, fixes the address, sends a payment link or returns the parcel, and writes the result into the
+  courier's transport system. STOP ends it at once. A person can take over any chat.</p>
+
+<a class="go main" href="/chat.html"><b>Try the customer chat</b>You are the customer. Sandbox data only.</a>
+<a class="go" href="/console"><b>Open the ops console</b>User <code>demo</code>, password
+  <code>rescue-demo</code>. Customer numbers and addresses are hidden in this view.</a>
+<a class="go" href="https://github.com/Leela-Akash/ndr-rescue"><b>Code on GitHub</b>Java 21, Spring Boot, Postgres.</a>
+<a class="go" href="https://github.com/Leela-Akash/ndr-rescue/blob/main/ARCHITECTURE.md"><b>Architecture</b>Diagram,
+  data model and trade-offs.</a>
+
+<h2>Try these in the chat</h2>
+<ul>
+  <li><b>Pincode check:</b> <code>new address: 12, Rose Street, near City Mall, 999999</code> is refused,
+    because we do not deliver there. Then send <code>600020</code>.</li>
+  <li><b>Hindi script:</b> <code>कल शाम को भेज दीजिए</code></li>
+  <li><b>Tamil script:</b> <code>நாளை காலை அனுப்புங்கள்</code></li>
+  <li><b>Hinglish:</b> <code>parso dopahar ko aana</code></li>
+  <li><b>Stop:</b> <code>please stop messaging me</code></li>
+</ul>
+</body>
+</html>

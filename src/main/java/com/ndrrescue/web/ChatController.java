@@ -73,11 +73,6 @@ class ChatController {
         this.apiKey = apiKey.strip();
     }
 
-    @GetMapping("/")
-    String home() {
-        return "forward:/chat.html";
-    }
-
     @PostMapping("/chat/api/start")
     @ResponseBody
     Chat start(@Valid @RequestBody Start request) {

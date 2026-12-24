@@ -2,7 +2,6 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="30">
 <title>NDR Rescue - ops console</title>
 <style>
 body{font:15px/1.4 system-ui,sans-serif;margin:0 auto;max-width:1000px;padding:16px}
@@ -10,10 +9,17 @@ body{font:15px/1.4 system-ui,sans-serif;margin:0 auto;max-width:1000px;padding:1
 .card b{display:block;font-size:22px}table{border-collapse:collapse;width:100%;margin-top:12px}
 td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}select,button{font:inherit;padding:4px}
 .NEEDS_HUMAN{color:#b00020;font-weight:600}.RESCUED{color:#0a6b2d;font-weight:600}.scroll{overflow-x:auto}
+h1{color:#075e54;margin:0}a{color:#075e54}select{max-width:100%}
+/* On a phone each shipment is a small card instead of a row that scrolls sideways. */
+@media(max-width:700px){table,tbody,tr{display:block}tr:first-child{display:none}
+tr{border:1px solid #ddd;border-radius:8px;padding:6px 8px;margin-bottom:8px}
+td{display:inline-block;border:0;padding:2px 8px 2px 0;overflow-wrap:anywhere}td:first-child{display:block;font-weight:600}
+.card{flex:1 1 40%}}
 </style>
 </head>
 <body>
 <h1>NDR Rescue</h1>
+<p><a href="/">Home</a> · <a href="/chat.html">Customer chat</a> · newest 100 conversations</p>
 <div data-live="summary">
 <div class="cards">
   <div class="card">Contacted<b th:text="${metrics.contacted()}">0</b></div>
