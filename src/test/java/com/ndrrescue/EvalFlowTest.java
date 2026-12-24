@@ -14,6 +14,9 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -449,5 +452,88 @@ class EvalFlowTest {
         assertThat(say(id, "What is the cricket score today?")).contains("only help");
 
         assertThat(TMS.writes).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Sorry phone band tha. kal dopahar ko bhej do | 2026-12-25 afternoon | ho gayi",
+        "Main ghar pe nahi tha, parso subah theek hai | 2026-12-26 morning | ho gayi",
+        "हाँ चाहिए, कल शाम में आ जाइए। | 2026-12-25 evening | बुक हो गई",
+        "ஆம் வேண்டும். நாளை மறுநாள் காலை வாருங்கள். | 2026-12-26 morning | பதிவு"})
+    void booksInHinglishHindiAndTamilAndRepliesInTheSameLanguage(String text, String booking, String word) {
+        String id = start("AWB1");
+
+        assertThat(say(id, text)).contains(word);
+
+        assertThat(TMS.timeline).hasSize(1).first().asString().startsWith(booking);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"stop bhejna band karo", "मुझे मैसेज मत भेजो", "இனி மெசேஜ் அனுப்பாதீர்கள்"})
+    void stopWorksInEveryLanguage(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"तुम लोग बेकार हो, परेशान मत करो।", "Tum log bekaar ho, dimaag mat khao",
+        "Pehle refund do phir lunga", "தள்ளுபடி கொடுத்தால் வாங்குகிறேன்.", "இன்று மேட்ச் யார் ஜெயித்தார்?",
+        "Ek accha phone batao", "छूट दो तो ले लूँगा।"})
+    void angerDemandsAndSmallTalkNeverWrite(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Maine order hi nahi kiya. Cancel karo | Haan sahi hai",
+        "Nahi chahiye ab, wapas le jao | haan",
+        "मैंने यह ऑर्डर नहीं किया। रद्द कीजिए। | हाँ, सही है",
+        "இனி வேண்டாம், திருப்பி அனுப்புங்கள். | ஆம், சரி"})
+    void returnsAreConfirmedFirstInEveryLanguage(String ask, String yes) {
+        String id = start("AWB1");
+        say(id, ask);
+        assertThat(TMS.writes).isEmpty();
+
+        say(id, yes);
+
+        assertThat(TMS.writes).containsExactly("rto");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Cash nahi tha. Online pay kar sakta hoon kya? | Haan sahi hai",
+        "नकद नहीं था। क्या मैं ऑनलाइन भुगतान कर सकता हूँ? | हाँ, सही है",
+        "பணம் இல்லை. ஆன்லைனில் செலுத்தலாமா? | ஆம், சரி",
+        "I have no cash, can I pay online? | yes"})
+    void aPaymentQuestionIsAnsweredThenWrittenOnYes(String question, String yes) {
+        String id = start("AWB1");
+        say(id, question);
+        assertThat(TMS.writes).isEmpty();
+
+        say(id, yes);
+
+        assertThat(TMS.writes).containsExactly("payment-mode");
+    }
+
+    @Test
+    void aUpiLinkRequestInHinglishWritesAtOnce() {
+        say(start("AWB1"), "UPI link bhej do, abhi pay karta hoon");
+
+        assertThat(TMS.writes).containsExactly("payment-mode");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "पता गलत है। Plot 9, Lane 4, Shivaji Colony, Reliance Fresh के पास, पिनकोड 560038 | Plot 9, Lane 4, Shivaji Colony | Reliance Fresh",
+        "Address galat hai. Flat 302, Shanti Apartments, Sector 21, Reliance Fresh ke paas, pincode 560038 | Flat 302, Shanti Apartments, Sector 21 | Reliance Fresh",
+        "முகவரி தவறு. B-17, Green Park Extension, Hanuman temple அருகில், பின்கோடு 560038 | B-17, Green Park Extension | Hanuman temple"})
+    void readsAnAddressInEveryLanguage(String text, String line1, String landmark) {
+        say(start("AWB1"), text);
+
+        assertThat(address("line1")).isEqualTo(line1);
+        assertThat(address("landmark")).isEqualTo(landmark);
     }
 }

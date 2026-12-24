@@ -1,10 +1,14 @@
 package com.ndrrescue.chat;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** What a message asks for, read with plain patterns. No network and no model. */
+/**
+ * What a message asks for, in English, Hinglish, Hindi and Tamil, read with plain patterns:
+ * no network and no model. Indic words are matched without \b because vowel signs break words.
+ */
 final class Rules {
 
     /** "stop" alone, or stop/no more messages. Not "stop wasting my time", which is only anger. */
@@ -13,39 +17,75 @@ final class Rules {
             "^\\W*stop\\s*[.!,\\n]",
             "\\b(stop|quit) (messaging|texting|msging|calling|sending|spamming|contacting)\\b",
             "\\b(don'?t|do not|never) (message|msg|text|contact|whatsapp) (me|again)\\b",
-            "\\bunsubscribe\\b|\\bopt( me)? ?out\\b|\\bremove my number\\b");
+            "\\bunsubscribe\\b|\\bopt( me)? ?out\\b|\\bremove my number\\b",
+            "\\bstop (karo|kar do|kardo|kijiye)\\b|\\b(bhejna|karna) band (karo|kar do|kardo)\\b",
+            "\\b(message|msg|sms)e?s? (mat|nahi|na) (karo|bhejo|karna|bhejna|bhejiye)\\b",
+            "(मैसेज|मेसेज|संदेश|एसएमएस).{0,12}(मत|ना) ?(भेज|कर)|भेजना बंद|^\\W*(स्टॉप|बंद करो)\\W*$",
+            "(மெசேஜ்|செய்தி).{0,20}(அனுப்பாத|அனுப்ப வேண்டாம்)|அனுப்புவதை நிறுத்த|^\\W*(ஸ்டாப்|நிறுத்து|நிறுத்துங்கள்)\\W*$");
 
     private static final List<Pattern> PROMISE = patterns(
-            "\\b(discount|refund|cash ?back|free delivery|money back|compensation|coupon)\\b|\\d+ ?% off");
+            "\\b(discount|refund|cash ?back|free delivery|money back|compensation|coupon)\\b|\\d+ ?% off",
+            "\\b(paise|paisa) wapas\\b|\\bfree (mein|me) (bhej|deliver)",
+            "छूट|डिस्काउंट|रिफंड|रिफ़ंड|पैसे वापस|मुफ्त|मुफ़्त",
+            "தள்ளுபடி|ரீஃபண்ட்|பணத்தை திரும்ப|பணம் திரும்ப|இலவச");
 
     private static final List<Pattern> PAY = patterns(
             "\\b(pay|paying|payment)\\b.{0,20}\\b(online|now|link|upi|card)\\b",
             "\\b(online|upi|prepaid) (payment|pay)\\b|\\b(upi|payment) link\\b|\\bprepaid\\b",
-            "\\bpay (via|by|using|through) (upi|card)\\b");
+            "\\bpay (via|by|using|through) (upi|card)\\b",
+            "\\b(online|upi)\\b.{0,30}\\b(pay|payment|bhej)|\\blink bhej",
+            "ऑनलाइन.{0,20}(भुगतान|पेमेंट|पे )|(भुगतान|पेमेंट).{0,20}ऑनलाइन|(यूपीआई|upi).{0,20}(लिंक|भेज)|लिंक भेज",
+            "ஆன்லைன|upi.{0,20}(லிங்க்|அனுப்ப)|லிங்க் அனுப்ப");
     private static final List<Pattern> PAY_QUESTION = patterns(
-            "\\b(can|could|may) (i|we)\\b|\\bis (it|that) possible\\b|\\bdo you (take|accept)\\b|\\bis .* available\\b");
+            "\\b(can|could|may) (i|we)\\b|\\bis (it|that) possible\\b|\\bdo you (take|accept)\\b|\\bis .* available\\b",
+            "\\b(sakta|sakti|sakte)\\b.{0,12}\\?|\\bkya\\b.{0,60}\\b(sakta|sakti|sakte)\\b",
+            "क्या.{0,60}(सकता|सकती|सकते)",
+            "லாமா|முடியுமா");
     private static final List<Pattern> PAY_REFUSED = patterns(
-            "\\b(not|no|don'?t|can'?t|cannot|won'?t)\\b.{0,15}\\b(pay online|online|upi|prepaid)\\b");
+            "\\b(not|no|don'?t|can'?t|cannot|won'?t)\\b[^.,?!]{0,15}\\b(pay online|online|upi|prepaid)\\b",
+            "\\bonline (pay |payment )?(nahi|nahin)\\b|ऑनलाइन नहीं");
 
     /** Words that mean "take it back" whatever else the message says. */
     private static final List<Pattern> RETURN = patterns(
             "\\bcancel\\b|\\breturn (it|this|the|my)\\b|\\bsend (it|this) back\\b|\\btake (it|this) back\\b",
-            "\\bnever ordered\\b|\\b(did ?n'?t|did not) order\\b|^\\W*return\\W*$");
+            "\\bnever ordered\\b|\\b(did ?n'?t|did not) order\\b|^\\W*return\\W*$",
+            "\\bwapas (le (jao|lo)|bhej|kar)|\\breturn (kar|karo|kardo)\\b|\\border (hi )?(nahi|nahin) (kiya|kia)\\b",
+            "रद्द|कैंसल|कैंसिल|वापस (ले|भेज|कर)|(ऑर्डर|आर्डर) (ही )?नहीं (किया|दिया)",
+            "ரத்து|திருப்பி அனுப்ப|திரும்ப (எடுத்து|அனுப்ப)|ஆர்டர் செய்யவில்லை|ஆர்டர் பண்ணல");
     /** "I don't want it" is a return only if the message names no day. */
     private static final List<Pattern> UNWANTED = patterns(
             "\\b(don'?t|do not|no longer) (want|need) (it|this|the|that)\\b|\\bnot interested\\b",
-            "\\b(don'?t|do not) (want|need) (it )?any ?more\\b");
+            "\\b(don'?t|do not) (want|need) (it )?any ?more\\b",
+            "\\b(nahi|nahin) chahiye\\b",
+            "नहीं चाहिए",
+            "வேண்டாம்");
 
     private static final List<Pattern> AFFIRM = patterns(
-            "^\\W*(yes|yeah|yep|yup|ok|okay|sure|correct|right|confirm(ed)?|that'?s (right|correct)|go ahead|please do)\\b");
-    private static final List<Pattern> DENY = patterns("^\\W*(no|nope|nah)\\b");
+            "^\\W*(yes|yeah|yep|yup|ok|okay|sure|correct|right|confirm(ed)?|that'?s (right|correct)|go ahead|please do)\\b",
+            "^\\W*(haan|han|haa|ji|theek hai|thik hai|sahi hai)\\b",
+            "^\\W*(हाँ|हां|जी|ठीक है|सही है)",
+            "^\\W*(ஆம்|ஆமாம்|சரி)");
+    private static final List<Pattern> DENY = patterns(
+            "^\\W*(no|nope|nah|nahi|nahin|mat|ji nahi)\\b",
+            "^\\W*(नहीं|मत|जी नहीं)",
+            "^\\W*(இல்லை|வேண்டாம்)");
 
     private static final List<Pattern> ANGER = patterns(
-            "\\b(useless|stupid|idiot|nonsense|rubbish|shut up|leave me alone|wasting my time|fed up|fraud|scam)\\b");
+            "\\b(useless|stupid|idiot|nonsense|rubbish|shut up|leave me alone|wasting my time|fed up|fraud|scam)\\b",
+            "\\b(bekaar|bekar|bakwas|pareshan|dimaag|pagal)\\b",
+            "बेकार|बकवास|परेशान|दिमाग",
+            "தொல்லை|தொந்தரவு|முட்டாள்|வேஸ்ட்");
     private static final List<Pattern> OFF_TOPIC = patterns(
-            "\\b(cricket|score|match|weather|joke|movie|song|recipe|recommend|who won|election)\\b");
+            "\\b(cricket|score|match|weather|joke|movie|song|recipe|recommend|who won|election|mausam|gaana)\\b",
+            "\\b(accha|achha) (phone|mobile)\\b",
+            "क्रिकेट|मैच|मौसम|चुटकुला|फिल्म|गाना",
+            "மேட்ச்|கிரிக்கெட்|வானிலை|ஜோக்|பாட்டு|ஜெயித்த");
 
     private Rules() {
+    }
+
+    static boolean stop(String text) {
+        return any(STOP, normalise(text));
     }
 
     static boolean promise(String text) {
@@ -70,11 +110,16 @@ final class Rules {
     }
 
     static boolean affirm(String text) {
-        return any(AFFIRM, normalise(text));
+        return any(AFFIRM, normalise(text)) && !deny(text);
     }
 
     static boolean deny(String text) {
         return any(DENY, normalise(text));
+    }
+
+    /** One word of refusal, as in answering "shall we return it?" with "no". */
+    static boolean bareNo(String text) {
+        return deny(text) && normalise(text).split("\\s+").length == 1;
     }
 
     static boolean anger(String text) {
@@ -90,10 +135,6 @@ final class Rules {
         return text.codePoints().noneMatch(Character::isLetterOrDigit);
     }
 
-    static boolean stop(String text) {
-        return any(STOP, normalise(text));
-    }
-
     static String normalise(String text) {
         return text.toLowerCase(Locale.ROOT).replace('’', '\'').strip();
     }
@@ -102,7 +143,8 @@ final class Rules {
         return patterns.stream().anyMatch(p -> p.matcher(text).find());
     }
 
+    /** Unicode classes, so that \W never swallows Hindi or Tamil words as if they were punctuation. */
     private static List<Pattern> patterns(String... regexes) {
-        return java.util.Arrays.stream(regexes).map(Pattern::compile).toList();
+        return Arrays.stream(regexes).map(r -> Pattern.compile(r, Pattern.UNICODE_CHARACTER_CLASS)).toList();
     }
 }

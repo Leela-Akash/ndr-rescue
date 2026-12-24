@@ -37,7 +37,11 @@ public class ConversationService {
 
     record Conversation(UUID id, String keyHash, String keyEnc, String awb, LocalDate draftDate, String draftSlot,
                         LocalDate bookedDate, String bookedSlot, boolean optedOut,
-                        String askKind, String askBody, String doneKind, String doneBody) {
+                        String askKind, String askBody, String doneKind, String doneBody, String lang) {
+
+        Templates say() {
+            return new Templates(Lang.valueOf(lang));
+        }
     }
 
     private final JdbcClient db;
@@ -85,7 +89,10 @@ public class ConversationService {
             markOptedOut(id);
             return Optional.of(new Started(id, List.of()));
         }
-        String opening = Templates.opening(brand, reason);
+        String preferred = ndr.path("customer").path("preferred_language").asText();
+        Lang lang = preferred.equals("hi") ? Lang.HI : preferred.equals("ta") ? Lang.TA : Lang.EN;
+        setLanguage(id, lang);
+        String opening = new Templates(lang).opening(brand, reason);
         save(id, "OUT", opening);
         return Optional.of(new Started(id, List.of(opening)));
     }
@@ -105,6 +112,7 @@ public class ConversationService {
         ReentrantLock lock = locks[Math.floorMod(shipment.hashCode(), locks.length)];
         lock.lock();
         try {
+            Lang.of(stored(text)).ifPresent(lang -> setLanguage(id, lang));
             Conversation chat = find(id).orElseThrow(); // read again: it may have changed while we waited
             save(id, "IN", stored(text));
             String reply;
@@ -114,7 +122,7 @@ public class ConversationService {
                 return Optional.of(List.of());
             } else {
                 reply = reply(chat, stored(text));
-                if (find(id).orElseThrow().optedOut() && !reply.equals(Templates.OPTED_OUT)) {
+                if (find(id).orElseThrow().optedOut() && !reply.equals(chat.say().optedOut())) {
                     return Optional.of(List.of()); // STOP arrived while we were working
                 }
             }
@@ -123,6 +131,10 @@ public class ConversationService {
         } finally {
             lock.unlock();
         }
+    }
+
+    private void setLanguage(UUID id, Lang lang) {
+        db.sql("UPDATE conversations SET lang = ? WHERE id = ?").params(lang.name(), id).update();
     }
 
     private void markShipmentOptedOut(Conversation chat) {
@@ -135,7 +147,7 @@ public class ConversationService {
     private String optOut(Conversation chat) {
         decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(), WriteKind.OPT_OUT,
                 json.createObjectNode(), Instant.now().plus(BUDGET));
-        return Templates.OPTED_OUT;
+        return chat.say().optedOut();
     }
 
     /** Postgres cannot hold a zero byte, and nothing sensible needs more than this. */
@@ -147,10 +159,10 @@ public class ConversationService {
     private String reply(Conversation chat, String text) {
         LocalDate today = LocalDate.now(clock);
         if (Rules.empty(text)) {
-            return Templates.CLARIFY;
+            return chat.say().clarify();
         }
         if (Rules.promise(text)) {
-            return Templates.NO_PROMISE; // nothing is written on a conditional demand
+            return chat.say().noPromise(); // nothing is written on a conditional demand
         }
         AddressReader.Address address = AddressReader.read(text);
         AddressDraft draft = draft(chat);
@@ -163,23 +175,28 @@ public class ConversationService {
 
         if (!hasAddress && (Rules.returnIt(text) || (!namesDay && Rules.unwanted(text)))) {
             // A return cannot be undone, so it waits for a yes, or for the customer to insist.
-            if ("RETURN".equals(chat.askKind())) {
+            boolean asked = "RETURN".equals(chat.askKind());
+            if (asked && Rules.bareNo(text)) {
+                ask(chat.id(), null, null);
+                return chat.say().kept();
+            }
+            if (asked) {
                 return returnParcel(chat);
             }
             ask(chat.id(), "RETURN", null);
-            return Templates.ASK_RETURN;
+            return chat.say().askReturn();
         }
 
         // "What is the cricket score today?" names a day but is not a delivery request.
         if (!hasAddress && said.slot() == null && Rules.offTopic(text)) {
-            return Templates.REDIRECT;
+            return chat.say().redirect();
         }
 
         List<String> replies = new ArrayList<>();
         if (Rules.pay(spoken)) {
             if (Rules.payQuestion(spoken)) {
                 ask(chat.id(), "PAY", null);
-                replies.add(Templates.ASK_PAY);
+                replies.add(chat.say().askPay());
             } else {
                 replies.add(payOnline(chat));
             }
@@ -204,17 +221,17 @@ public class ConversationService {
         }
         if (Rules.deny(text) && chat.askKind() != null) {
             ask(chat.id(), null, null);
-            return Templates.KEPT;
+            return chat.say().kept();
         }
         if (Rules.anger(text)) {
-            return Templates.CLOSE;
+            return chat.say().close();
         }
         if (Rules.offTopic(text)) {
-            return Templates.REDIRECT;
+            return chat.say().redirect();
         }
         return chat.draftDate() != null || chat.draftSlot() != null || chat.bookedDate() != null
                 ? reschedule(chat, said, today)
-                : Templates.CLARIFY;
+                : chat.say().clarify();
     }
 
     /** "Yes" answers the open question; with no question it confirms what was already done. */
@@ -229,7 +246,7 @@ public class ConversationService {
             return reschedule(chat, said, today);
         }
         if (chat.doneKind() == null) {
-            return Templates.askDay(openDays(today));
+            return chat.say().askDay(openDays(today));
         }
         WriteKind kind = WriteKind.valueOf(chat.doneKind());
         if (kind == WriteKind.REATTEMPT) {
@@ -238,22 +255,22 @@ public class ConversationService {
         return switch (decisions.check(vault.decrypt(chat.keyEnc()), chat.awb(), kind, tree(chat.doneBody()),
                 Instant.now().plus(BUDGET))) {
             case YES -> switch (kind) {
-                case ADDRESS -> Templates.ADDRESS_ALREADY;
-                case PAYMENT -> Templates.PAY_ALREADY;
-                default -> Templates.RETURN_ALREADY;
+                case ADDRESS -> chat.say().addressAlready();
+                case PAYMENT -> chat.say().payAlready();
+                default -> chat.say().returnAlready();
             };
-            case NO -> Templates.CHANGED;
-            case UNKNOWN -> Templates.CANNOT_CHECK;
+            case NO -> chat.say().changed();
+            case UNKNOWN -> chat.say().cannotCheck();
         };
     }
 
     private String payOnline(Conversation chat) {
-        return perform(chat, WriteKind.PAYMENT, json.createObjectNode().put("mode", "prepaid"), Templates.PAY_DONE);
+        return perform(chat, WriteKind.PAYMENT, json.createObjectNode().put("mode", "prepaid"), chat.say().payDone());
     }
 
     private String returnParcel(Conversation chat) {
         return perform(chat, WriteKind.RTO, json.createObjectNode().put("reason", "Customer asked for a return"),
-                Templates.RETURN_DONE);
+                chat.say().returnDone());
     }
 
     private String perform(Conversation chat, WriteKind kind, ObjectNode request, String done) {
@@ -265,9 +282,9 @@ public class ConversationService {
         }
         return switch (result) {
             case DONE -> done;
-            case UNCONFIRMED -> Templates.NOT_CONFIRMED;
-            case REJECTED -> Templates.REJECTED;
-            case OPTED_OUT -> Templates.OPTED_OUT;
+            case UNCONFIRMED -> chat.say().notConfirmed();
+            case REJECTED -> chat.say().rejected();
+            case OPTED_OUT -> chat.say().optedOut();
         };
     }
 
@@ -281,9 +298,9 @@ public class ConversationService {
         String pincode = said.pincode() != null ? said.pincode()
                 : said.badPincode() || earlier == null ? null : earlier.pincode();
         String apiKey = vault.decrypt(chat.keyEnc());
-        String refused = said.badPincode() ? Templates.BAD_PINCODE : null;
+        String refused = said.badPincode() ? chat.say().badPincode() : null;
         if (pincode != null && !serviceable(apiKey, pincode)) {
-            refused = Templates.notServiceable(pincode);
+            refused = chat.say().notServiceable(pincode);
             pincode = null;
         }
         if (refused != null || line1 == null || landmark == null || pincode == null) {
@@ -291,24 +308,24 @@ public class ConversationService {
             if (refused != null) {
                 return refused;
             }
-            List<String> missing = new ArrayList<>();
+            List<Templates.Part> missing = new ArrayList<>();
             if (line1 == null) {
-                missing.add("house number and street");
+                missing.add(Templates.Part.HOUSE);
             }
             if (landmark == null) {
-                missing.add("a nearby landmark");
+                missing.add(Templates.Part.LANDMARK);
             }
             if (pincode == null) {
-                missing.add("6 digit pincode");
+                missing.add(Templates.Part.PINCODE);
             }
-            return Templates.askAddress(missing);
+            return chat.say().askAddress(missing);
         }
         ObjectNode request = json.createObjectNode()
                 .put("line1", line1)
                 .put("landmark", landmark)
                 .put("city", currentCity(apiKey, chat.awb()))
                 .put("pincode", pincode);
-        return perform(chat, WriteKind.ADDRESS, request, Templates.addressSaved(line1, landmark, pincode));
+        return perform(chat, WriteKind.ADDRESS, request, chat.say().addressSaved(line1, landmark, pincode));
     }
 
     /** "SBI ATM" in answer to the one thing still missing. */
@@ -376,25 +393,25 @@ public class ConversationService {
         // A bare "yes" after a booking writes nothing. A restated day goes on to the write service,
         // which asks the TMS whether the earlier booking still stands.
         if (chat.bookedDate() != null && nothingNew) {
-            return said.ambiguous() ? Templates.askDay(openDays(today)) : confirmBooking(chat, today);
+            return said.ambiguous() ? chat.say().askDay(openDays(today)) : confirmBooking(chat, today);
         }
         if (said.ambiguous()) {
-            return Templates.askDay(openDays(today));
+            return chat.say().askDay(openDays(today));
         }
         if (date != null && !openDays(today).contains(date)) {
             saveDraft(chat.id(), null, slot);
-            return Templates.notAvailable(date, openDays(today));
+            return chat.say().notAvailable(date, openDays(today));
         }
         saveDraft(chat.id(), date, slot);
         if (date == null) {
-            return Templates.askDay(openDays(today));
+            return chat.say().askDay(openDays(today));
         }
         if (slot == null) {
-            return Templates.ASK_SLOT;
+            return chat.say().askSlot();
         }
         if (date.equals(today) && slotOver(slot)) {
             saveDraft(chat.id(), date, null);
-            return Templates.slotPassed(slot);
+            return chat.say().slotPassed(slot);
         }
         ObjectNode request = json.createObjectNode().put("date", date.toString()).put("slot", slot);
         DecisionService.Result result = decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(),
@@ -406,10 +423,10 @@ public class ConversationService {
             markOptedOut(chat.id());
         }
         return switch (result) {
-            case DONE -> Templates.booked(date, slot);
-            case UNCONFIRMED -> Templates.NOT_CONFIRMED;
-            case REJECTED -> Templates.REJECTED;
-            case OPTED_OUT -> Templates.OPTED_OUT;
+            case DONE -> chat.say().booked(date, slot);
+            case UNCONFIRMED -> chat.say().notConfirmed();
+            case REJECTED -> chat.say().rejected();
+            case OPTED_OUT -> chat.say().optedOut();
         };
     }
 
@@ -420,9 +437,9 @@ public class ConversationService {
                 .put("slot", chat.bookedSlot());
         return switch (decisions.check(vault.decrypt(chat.keyEnc()), chat.awb(), WriteKind.REATTEMPT, request,
                 Instant.now().plus(BUDGET))) {
-            case YES -> Templates.alreadyBooked(chat.bookedDate(), chat.bookedSlot());
-            case NO -> Templates.changedSince(openDays(today));
-            case UNKNOWN -> Templates.CANNOT_CHECK;
+            case YES -> chat.say().alreadyBooked(chat.bookedDate(), chat.bookedSlot());
+            case NO -> chat.say().changedSince(openDays(today));
+            case UNKNOWN -> chat.say().cannotCheck();
         };
     }
 
@@ -445,7 +462,7 @@ public class ConversationService {
 
     private Optional<Conversation> find(UUID id) {
         return db.sql("SELECT id, key_hash, key_enc, awb, draft_date, draft_slot, booked_date, booked_slot, "
-                        + "opted_out, ask_kind, ask_body, done_kind, done_body FROM conversations WHERE id = ?")
+                        + "opted_out, ask_kind, ask_body, done_kind, done_body, lang FROM conversations WHERE id = ?")
                 .param(id)
                 .query(Conversation.class)
                 .optional();
