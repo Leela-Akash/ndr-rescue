@@ -25,7 +25,7 @@ final class Rules {
             "\\b(messages?|msgs?) band (karo|kar do|kardo)\\b|\\bband karo (ye )?(messages?|msgs?)\\b",
             "\\bstop (karo|kar do|kardo|kijiye)\\b|\\b(bhejna|karna) band (karo|kar do|kardo)\\b",
             "\\b(message|msg|sms)e?s? (mat|nahi|na) (karo|bhejo|karna|bhejna|bhejiye)\\b",
-            "(मैसेज|मेसेज|संदेश|एसएमएस).{0,12}(मत|ना) ?(भेज|कर)|भेजना बंद(?! ?(कर ?((दिया|दिए|दिये|दी(?![\\p{L}\\p{M}])|रखा)(?! ?(जा|कर[ोे]))|चुक)|क्यों|हो (गय|गए|चुक)|है|था))|^\\W*(स्टॉप|बंद करो)\\W*$",
+            "(मैसेज|मेसेज|संदेश|एसएमएस).{0,12}(मत|ना) ?(भेज|कर)|भेजना बंद(?! ?(कर ?((दिया|दिए|दिये|दी(?![\\p{L}\\p{M}])|रखा)(?! ?(जा|कर[ोे]))|चुक)|क्यों(?! नहीं)|हो (गय|गए|चुक)|है|था))|^\\W*(स्टॉप|बंद करो)\\W*$",
             "(மெசேஜ்|செய்தி).{0,20}(அனுப்பாத|அனுப்ப வேண்டாம்)|அனுப்புவதை நிறுத்த|^\\W*(ஸ்டாப்|நிறுத்து|நிறுத்துங்கள்)\\W*$",
             "^(?!.*\\b(why|when|how|did|don'?t|dnt|not|never|has|have)\\b).*\\b(messages?|msgs?|messaging|sms|te?xts?|calls?)\\b"
                     + "[\\s,]+(please |pls )?stop( (it|them|this|now|please|pls))*+\\W*$");
