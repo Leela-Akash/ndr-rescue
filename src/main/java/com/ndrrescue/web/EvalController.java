@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,12 +47,23 @@ class EvalController {
     record MessagesResponse(List<Message> messages) {
     }
 
+    private static final Logger log = LoggerFactory.getLogger(EvalController.class);
+
     private final ConversationService conversations;
     /** A request can wait on the TMS for seconds. Keep 4 of the 16 threads free for /health. */
     private final Semaphore busy = new Semaphore(12);
 
     EvalController(ConversationService conversations) {
         this.conversations = conversations;
+    }
+
+    private static <T> T timed(String what, Supplier<T> work) {
+        long from = System.nanoTime();
+        try {
+            return work.get();
+        } finally {
+            log.info("timing request {} took {} ms", what, (System.nanoTime() - from) / 1_000_000);
+        }
     }
 
     private <T> T limited(Supplier<T> work) {
@@ -66,7 +79,7 @@ class EvalController {
 
     @PostMapping
     StartResponse start(@Valid @RequestBody StartRequest request) {
-        var started = limited(() -> conversations.start(request.tmsApiKey(), request.awb()))
+        var started = timed("start", () -> limited(() -> conversations.start(request.tmsApiKey(), request.awb())))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No NDR for this AWB"));
         return new StartResponse(started.conversationId(), wrap(started.messages()));
     }
@@ -78,7 +91,7 @@ class EvalController {
             return new MessagesResponse(wrap(List.of("I am very busy right now. Please send that again in a minute.")));
         }
         try {
-            return conversations.handle(id, request.text() == null ? "" : request.text())
+            return timed("message", () -> conversations.handle(id, request.text() == null ? "" : request.text()))
                     .map(replies -> new MessagesResponse(wrap(replies)))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such conversation"));
         } finally {

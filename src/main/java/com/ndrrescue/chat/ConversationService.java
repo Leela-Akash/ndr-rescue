@@ -33,8 +33,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class ConversationService {
 
-    /** Longest a customer message may take, TMS write and retries included. */
-    private static final Duration BUDGET = Duration.ofSeconds(25);
+    /**
+     * Longest a customer is kept waiting on the TMS, which may ask for 30 s of quiet. A write that does not
+     * get through is retried in the background and the customer is told it is not confirmed yet.
+     */
+    private static final Duration BUDGET = Duration.ofSeconds(10);
+    /** Starting a chat has nothing to fall back on, so it may wait longer. */
+    private static final Duration START_BUDGET = Duration.ofSeconds(25);
     private static final int DAYS_AHEAD = 3;
     private static final int MAX_TEXT = 4_000;
     private static final Pattern SPACES = Pattern.compile("\\s++");
@@ -79,7 +84,7 @@ public class ConversationService {
     }
 
     public Optional<Started> start(String apiKey, String awb) {
-        Instant deadline = Instant.now().plus(BUDGET);
+        Instant deadline = Instant.now().plus(START_BUDGET);
         // Reading from the TMS first also proves the key is valid before anything is stored.
         JsonNode ndr = tms.ndr(apiKey, awb, deadline).path("data").path(0);
         if (ndr.isMissingNode()) {

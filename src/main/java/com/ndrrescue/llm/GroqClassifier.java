@@ -98,8 +98,11 @@ class GroqClassifier implements Classifier {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
                 .build();
+        long asked = System.nanoTime();
         try {
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            log.info("timing groq {} answered {} in {} ms", model, response.statusCode(),
+                    Duration.ofNanos(System.nanoTime() - asked).toMillis());
             if (response.statusCode() == 429) {
                 long seconds = response.headers().firstValue("retry-after").map(GroqClassifier::seconds).orElse(60L);
                 restingUntil.put(model, Instant.now().plusSeconds(seconds));

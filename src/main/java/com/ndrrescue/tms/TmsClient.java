@@ -12,6 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.ThreadLocalRandom;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -23,6 +25,7 @@ import org.springframework.stereotype.Component;
 public class TmsClient {
 
     private static final int ATTEMPTS = 4;
+    private static final Logger log = LoggerFactory.getLogger(TmsClient.class);
 
     private final HttpClient http = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1)
@@ -67,12 +70,21 @@ public class TmsClient {
     private JsonNode call(String apiKey, String path, String body, String idempotencyKey, Instant deadline) {
         TmsException last = new TmsException(429, "RATE_LIMITED", 0);
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
-            if (!waitForSlot(apiKey, deadline)) {
+            long queued = System.nanoTime();
+            boolean slot = waitForSlot(apiKey, deadline);
+            long asked = System.nanoTime();
+            if (!slot) {
+                log.warn("timing tms {} gave up after waiting {} ms for our own rate limit", shown(path), ms(queued, asked));
                 break;
             }
             try {
-                return send(apiKey, path, body, idempotencyKey, deadline);
+                JsonNode answer = send(apiKey, path, body, idempotencyKey, deadline);
+                log.info("timing tms {} ok in {} ms (rate limit wait {} ms)", shown(path), ms(asked, System.nanoTime()),
+                        ms(queued, asked));
+                return answer;
             } catch (TmsException e) {
+                log.warn("timing tms {} {} in {} ms (rate limit wait {} ms, retry-after {} s)", shown(path), e.status(),
+                        ms(asked, System.nanoTime()), ms(queued, asked), e.retryAfterSeconds());
                 last = e;
                 if (!e.retryable()) {
                     break;
@@ -86,6 +98,15 @@ public class TmsClient {
             }
         }
         throw last;
+    }
+
+    private static long ms(long from, long to) {
+        return Duration.ofNanos(to - from).toMillis();
+    }
+
+    /** For the log: a pincode is part of someone's address. */
+    private static String shown(String path) {
+        return path.startsWith("/v1/pincodes/") ? "/v1/pincodes/*" : path;
     }
 
     private JsonNode send(String apiKey, String path, String body, String idempotencyKey, Instant deadline) {
