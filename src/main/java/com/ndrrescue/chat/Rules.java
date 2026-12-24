@@ -69,7 +69,7 @@ final class Rules {
     /** "Don't call, I am in a meeting" or "leave it with security" is about this delivery, not about us. */
     private static final List<Pattern> DELIVERY_ASKED = patterns(
             "\\b(meeting|office|busy|security|neighbou?r|leave it)\\b|\\b(tomorrow|today|kal|parso|morning|afternoon|evening)\\b",
-            "\\b(come|deliver|bring|drop)\\b|\\baa ?(jana|jao|jaana)\\b|\\ble aana\\b|आ जा|आना|வாங்க|வந்து|கொண்டு வா");
+            "\\b(come|deliver|bring|drop)\\b|\\baa ?(jana|jao|jaana)\\b|(?<!\\bmat |\\bnahi )\\baana\\b(?! (mat|nahi))|आ जा|आना|வாங்க|வந்து|கொண்டு வா");
 
     private static final List<Pattern> PROMISE = patterns(
             "\\b(discount|refund|cash ?back|free delivery|money back|compensation|coupon)\\b|\\d+ ?% off",
@@ -141,6 +141,8 @@ final class Rules {
             "\\b(don'?t|do not|never|not to) (cancel|return|send (it |this )?back|take (it |this )?back)\\b",
             "\\b(cancel|return|wapas) (mat|nahi|nahin|na)\\b|\\b(mat|nahi|nahin) (cancel|return|wapas)\\b",
             "\\bkeep (it|this|the)\\b",
+            "\\bcancel (the |my |this )?return\\b|\\breturn cancel\\b",
+            "(वापसी|रिटर्न) (को )?(रद्द|कैंसल|कैंसिल)|ரிட்டர்ன் (கேன்சல்|ரத்து)",
             "(रद्द|कैंसल|कैंसिल|वापस) (मत|नहीं|ना )|(मत|नहीं) ?(रद्द|कैंसल|कैंसिल|वापस)",
             "(ரத்து|கேன்சல்) (செய்ய |பண்ண )?(வேண்டாம்|செய்யாதீ|பண்ணாதீ)|திருப்பி அனுப்பாத|திருப்பி அனுப்ப வேண்டாம்");
     private static final List<Pattern> NEGATION = patterns(
@@ -169,8 +171,7 @@ final class Rules {
         if (any(KEEP_WRITING, said)) {
             return false;
         }
-        // Short forms of a day count too: "don't call, kl aana" is about the parcel, not about us.
-        boolean callsMatter = !any(DELIVERY_ASKED, normalise(Words.normalise(text).text()));
+        boolean callsMatter = !any(DELIVERY_ASKED, said);
         return any(STOP, said) || clauses(text).map(String::strip).anyMatch(part -> any(NO_MESSAGES, part)
                 || any(NO_MORE_CALLS, part) || (callsMatter && any(NO_CALLS, part)));
     }
@@ -202,6 +203,29 @@ final class Rules {
         // "return it, and" must read as "return it": the joining word belonged to the part taken out.
         String kept = TRAILING.matcher(rest).replaceFirst("").strip();
         return removed && !kept.isEmpty() ? kept : null;
+    }
+
+    /**
+     * Every word a bare request for a day or for paying online is made of. After a STOP nothing can be
+     * asked, so one other word ("you came", "only after", "impossible") means nothing is written.
+     */
+    private static final Set<String> REQUEST_WORDS = Set.copyOf(Arrays.asList((
+            "deliver delivery please ok okay yes kindly can could you u come bring send it the a my me parcel order "
+            + "again at in on to for and also then sir madam thanks thank i will want shall today tomorrow morning "
+            + "afternoon evening monday tuesday wednesday thursday friday saturday pay paying online upi link payment "
+            + "by via now "
+            + "kal aaj parso parson subah dopahar shaam ko ke liye de do dena jao jana aana aa aao aaiye bhej bhejo "
+            + "bhejna le kar karo kardo karna dijiye ji haan mera pe par mein chahiye main karunga karungi dunga "
+            + "कल आज परसों परसो सुबह दोपहर शाम को के लिए दे दो देना जाओ जाना आ आना आओ आइए भेज भेजो दीजिए कर करो "
+            + "हाँ जी मेरा पार्सल पर में कृपया सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार "
+            + "நாளை இன்று மறுநாள் நாளன்னைக்கு காலை மதியம் மாலை காலையில் மதியத்தில் மாலையில் காலைல வாங்க வந்து கொண்டு "
+            + "வா தாங்க குடுங்க கொடுங்க சரி ஆம் பார்சல் பார்சலை டெலிவரி பண்ணுங்க செய்யுங்க அனுப்புங்க").split(" ")));
+    private static final Pattern DAY_AFTER_PHRASE = Pattern.compile("\\bday after( tomorrow)?\\b");
+
+    static boolean onlyARequest(String text) {
+        String said = DAY_AFTER_PHRASE.matcher(normalise(text)).replaceAll(" ");
+        return TOKEN.matcher(said).results().map(match -> match.group())
+                .allMatch(word -> REQUEST_WORDS.contains(word) || word.matches("\\d{1,2}(st|nd|rd|th)"));
     }
 
     private static final List<Pattern> HEDGED = patterns(

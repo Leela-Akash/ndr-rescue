@@ -1359,4 +1359,75 @@ class EvalFlowTest {
 
         assertThat(TMS.timeline).hasSize(1).first().asString().startsWith(booking);
     }
+
+    // ---- Review findings on the STOP message ----
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ok tomorrow evening. stop messaging me", "சரி நாளை மாலை, மெசேஜ் அனுப்பாதீங்க"})
+    void aDayAfterReturnItIsABookingNotAYesToTheReturn(String text) {
+        String id = start("AWB1");
+        say(id, "i want to return this");
+
+        say(id, text);
+
+        assertThat(TMS.writes).containsExactly("reattempt", "opt-out");
+    }
+
+    @Test
+    void aYesThatNamesAnotherDayDoesNotBookTheOldGuess() {
+        String id = start("AWB1");
+        say(id, "tomorow mornin");
+
+        say(id, "ok today evening, stop messaging me");
+
+        assertThat(TMS.timeline.get(0)).startsWith("2026-12-24 evening");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"I got your calls today evening also. stop messaging me",
+        "kal shaam ko aaye the aap log, ab msg mat bhejo",
+        "tomorrow evening is impossible, stop messaging me",
+        "aaj subah se 5 message aaye. msg mat karo",
+        "you people messaged me today evening, stop messaging me",
+        "stop messaging me and i will pay online only after delivery",
+        "stop messaging me and i will pay online after delivery",
+        "jab paise honge tab online pay karunga, msg mat karo",
+        "kal shaam ko aaoge toh lunga, msg mat karo",
+        "cancel order 482913 today evening. stop messaging me"})
+    void aComplaintOrAConditionWithAStopOnlyOptsOut(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"kl se call mat karo mujhe", "kl bhi call kiya tha, ab phone mat karna",
+        "aj kl bahut call aa rahe hai, phone mat karo", "call mat karo, kl aana mat"})
+    void aShortFormOfADayDoesNotHideAStop(String text) {
+        say(start("AWB1"), text);
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @Test
+    void aYesToDidYouMeanCannotBecomeAReturnOrAPayment() {
+        llm.answer = new Label(List.of(Label.Intent.RESCHEDULE, Label.Intent.RETURN), "day_after", "afternoon", null);
+        String id = start("AWB1");
+
+        say(id, "parso lunch ke baad aa jana, mere paise khatam hain");
+        say(id, "haan");
+
+        assertThat(TMS.writes).doesNotContain("rto", "payment-mode");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"haan return cancel karo", "ok cancel the return", "yes cancel my return"})
+    void callingTheReturnOffIsNotAYes(String text) {
+        String id = start("AWB1");
+        say(id, "i want to return this");
+
+        say(id, text);
+
+        assertThat(TMS.writes).isEmpty();
+    }
 }

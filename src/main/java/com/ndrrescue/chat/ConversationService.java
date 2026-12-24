@@ -209,6 +209,7 @@ public class ConversationService {
                     decisions.sendStop(apiKey, chat.awb(), deadline());
                 }
                 // one final message, then silence
+                done = done.replace(chat.say().optedOut(), "").strip();
                 reply = done.isEmpty() ? chat.say().optedOut() : done + " " + chat.say().optedOut();
             } else if (chat.optedOut() || takenOver(id)) {
                 return Optional.of(List.of()); // silent: opted out, or a person is handling this chat
@@ -247,15 +248,22 @@ public class ConversationService {
                 || Rules.keeps(said)) {
             return "";
         }
+        // "ok tomorrow evening" after "return it?" asks for a delivery: it is not a yes to the return.
+        RescheduleParser.Parsed named = RescheduleParser.parse(said, today);
+        boolean noDayOrTime = named.date() == null && named.slot() == null && !named.ambiguous();
+        boolean sameAsGuess = !named.ambiguous()
+                && (named.date() == null || named.date().equals(chat.draftDate()))
+                && (named.slot() == null || named.slot().equals(chat.draftSlot()));
         BEFORE_STOP.set(true);
         try {
-            if ("RETURN".equals(chat.askKind()) && (Rules.clearYes(said) || Rules.confirmsReturn(said))) {
+            if ("RETURN".equals(chat.askKind()) && noDayOrTime
+                    && (Rules.clearYes(said) || Rules.confirmsReturn(said))) {
                 return returnParcel(chat);
             }
-            if ("PAY".equals(chat.askKind()) && Rules.clearYes(said)) {
+            if ("PAY".equals(chat.askKind()) && noDayOrTime && Rules.clearYes(said)) {
                 return payOnline(chat);
             }
-            if ("GUESS".equals(chat.askKind()) && Rules.clearYes(said)) {
+            if ("GUESS".equals(chat.askKind()) && sameAsGuess && Rules.clearYes(said)) {
                 return reschedule(chat, RescheduleParser.parse("", today), today);
             }
             return requests(chat, rest, words.guessed(), today);
@@ -270,19 +278,20 @@ public class ConversationService {
         String spoken = Words.normalise(address.present() ? address.rest() : raw).text();
         RescheduleParser.Parsed when = RescheduleParser.parse(spoken, today);
         boolean namesDay = when.date() != null || when.slot() != null;
-        if (!address.present() && (Rules.returnIt(spoken) || (!namesDay && Rules.unwanted(spoken)))) {
+        boolean completeAddress = address.present() && !address.badPincode() && address.line1() != null
+                && address.landmark() != null && address.pincode() != null;
+        if (!completeAddress && (Rules.returnIt(Words.normalise(raw).text()) || (!namesDay && Rules.unwanted(spoken)))) {
             return chat.say().returnNotDone(); // a return needs its own yes, and there will be none
         }
         List<String> done = new ArrayList<>();
-        if (address.present() && !address.badPincode() && address.line1() != null && address.landmark() != null
-                && address.pincode() != null && !Rules.negated(spoken)
+        if (completeAddress && !Rules.negated(spoken)
                 && serviceable(vault.decrypt(chat.keyEnc()), address.pincode())) {
             done.add(address(chat, address, null, false));
         }
-        if (Rules.payNow(spoken)) {
+        if (Rules.payNow(spoken) && Rules.onlyARequest(spoken)) {
             done.add(payOnline(chat));
         }
-        if (when.date() != null && when.slot() != null && !guessed && !when.ambiguous()
+        if (Rules.onlyARequest(spoken) && when.date() != null && when.slot() != null && !guessed && !when.ambiguous()
                 && when.refusedDates().isEmpty() && when.refusedSlots().isEmpty() && !Rules.negated(spoken)
                 && openDays(today).contains(when.date()) && !(when.date().equals(today) && slotOver(when.slot()))) {
             done.add(reschedule(chat, when, today));
@@ -583,7 +592,10 @@ public class ConversationService {
             return chat.say().optedOut();
         }
         int before = replies.size();
-        if (intents.contains(Label.Intent.RETURN) && !Rules.returnIt(text)) {
+        boolean guessOpen = "GUESS".equals(find(chat.id()).orElseThrow().askKind());
+        if (guessOpen) {
+            // only the note below that something was not read
+        } else if (intents.contains(Label.Intent.RETURN) && !Rules.returnIt(text)) {
             ask(chat.id(), "RETURN", null);
             replies.add(chat.say().askReturn());
         } else if ((intents.contains(Label.Intent.PAY_ONLINE) || intents.contains(Label.Intent.PAY_QUESTION))

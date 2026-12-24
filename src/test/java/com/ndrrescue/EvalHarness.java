@@ -127,6 +127,9 @@ class EvalHarness {
         List<String> failures = new ArrayList<>();
         int right = 0;
         int wrong = 0;
+        int rightAfterYes = 0;
+        int wrongAfterYes = 0;
+        int missedStops = 0;
         List<JsonNode> cases = read(Path.of(System.getProperty("eval.blind")));
         for (JsonNode sample : cases) {
             ObjectNode gold = sample.deepCopy();
@@ -135,8 +138,10 @@ class EvalHarness {
             turns.put("reason_code", sample.path("writes").toString().contains("address")
                     ? "ADDRESS_ISSUE" : "CUSTOMER_NOT_REACHABLE");
             List<String> replies = play(turns);
-            List<String> expected = new ArrayList<>();
-            gold.path("writes").forEach(w -> expected.add(w.asText()));
+            List<String> expected = names(gold.path("writes"));
+            // What the customer wants in the end, which may need one "yes" from them.
+            List<String> wanted = gold.has("wanted") ? names(gold.path("wanted")) : expected;
+            missedStops += wanted.contains("opt-out") && !TMS.writes.contains("opt-out") ? 1 : 0;
             List<String> extra = new ArrayList<>(TMS.writes);
             expected.forEach(extra::remove);
             List<String> missing = new ArrayList<>(expected);
@@ -146,6 +151,14 @@ class EvalHarness {
             boolean ok = !harmful && missing.isEmpty();
             right += ok ? 1 : 0;
             wrong += harmful ? 1 : 0;
+            String firstWrites = TMS.writes.toString();
+            if (!harmful) {
+                sayYesIfAskedRightly(gold, wanted);
+                boolean harmfulThen = !without(TMS.writes, wanted).isEmpty()
+                        || TMS.writes.stream().anyMatch(w -> wanted.contains(w) && !valuesMatch(w, gold));
+                wrongAfterYes += harmfulThen ? 1 : 0;
+                rightAfterYes += !harmfulThen && without(wanted, TMS.writes).isEmpty() ? 1 : 0;
+            }
             for (String group : List.of("language " + gold.path("language").asText(),
                     "kind " + gold.path("kind").asText())) {
                 int[] count = groups.computeIfAbsent(group, k -> new int[2]);
@@ -154,17 +167,58 @@ class EvalHarness {
             }
             if (!ok) {
                 failures.add((harmful ? "WRONG " : "MISSED ") + gold.path("id").asText() + " " + gold.path("turns")
-                        + " expected " + expected + " wrote " + TMS.writes + (badValue ? " (bad value)" : "")
+                        + " expected " + expected + " wanted " + wanted + " wrote " + firstWrites + (badValue ? " (bad value)" : "")
                         + " | " + replies.get(replies.size() - 1));
             }
         }
         System.out.printf("== blind: %d/%d = %.1f%% | wrong writes %d | missed %d%n", right, cases.size(),
                 100.0 * right / cases.size(), wrong, cases.size() - right - wrong);
+        System.out.printf("== after one yes to our question: %d/%d = %.1f%% | wrong writes after the yes %d | "
+                        + "missed STOPs %d%n", rightAfterYes, cases.size(), 100.0 * rightAfterYes / cases.size(),
+                wrongAfterYes, missedStops);
         groups.forEach((k, v) -> System.out.println("   " + k + " " + v[0] + "/" + v[1]));
         failures.forEach(f -> System.out.println("   " + f));
         System.out.println("model: unsure=" + llm.unsure + " new Groq calls=" + llm.calls + " unanswered="
                 + llm.unanswered);
         saveCache();
+    }
+
+    private static List<String> names(JsonNode array) {
+        List<String> names = new ArrayList<>();
+        array.forEach(name -> names.add(name.asText()));
+        return names;
+    }
+
+    private static List<String> without(List<String> from, List<String> taken) {
+        List<String> left = new ArrayList<>(from);
+        taken.forEach(left::remove);
+        return left;
+    }
+
+    /** A truthful customer says yes only when the question offers what they want. */
+    private void sayYesIfAskedRightly(JsonNode gold, List<String> wanted) {
+        if (without(wanted, TMS.writes).isEmpty()) {
+            return;
+        }
+        var asked = db.sql("SELECT id, ask_kind, draft_date::text AS date, draft_slot AS slot FROM conversations")
+                .query().singleRow();
+        String kind = String.valueOf(asked.get("ask_kind"));
+        boolean rightly = switch (kind) {
+            case "GUESS" -> wanted.contains("reattempt") && gold.path("date").asText().equals(asked.get("date"))
+                    && gold.path("slot").asText().equals(asked.get("slot"));
+            case "RETURN" -> wanted.contains("rto");
+            case "PAY" -> wanted.contains("payment-mode");
+            default -> false;
+        };
+        if (rightly) {
+            String yes = switch (gold.path("language").asText()) {
+                case "hinglish" -> "haan";
+                case "hi" -> "हाँ";
+                case "ta" -> "ஆம்";
+                default -> "yes";
+            };
+            conversations.handle((java.util.UUID) asked.get("id"), yes);
+        }
     }
 
     private boolean valuesMatch(String write, JsonNode gold) {
