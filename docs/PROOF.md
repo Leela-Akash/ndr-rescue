@@ -1,0 +1,66 @@
+# Proof, requirement by requirement
+
+Checked on 24 Dec 2026. Live build `87ba44c` (`/health` shows it). Later commits change documents only.
+419 tests, 0 failures, 1 skipped (a smoke test that needs a real TMS key); CI runs them on every push.
+
+**Words used:** *live* = seen on the deployed app; *test* = an automated test (class and method);
+*local* = seen on a copy run on the developer's PC.
+
+## Mandatory
+
+| Item | Proof | Not proven |
+|---|---|---|
+| M1 discovery, up to 2 pages | [discovery.md](discovery.md): users, today's process, success measures, scope, risks | not reviewed with a real user |
+| M2 TMS client: retries, backoff, rate limit, pagination, idempotent writes | tests `EvalFlowTest.serverErrorsAndRateLimitsAreRetried`, `lostResponseIsRetriedWithTheSameKeyAndBooksOnce`; `RateLimiterTest`; `QueueTest`; `FeedReminderTest.aFailureAddedJustBeforeTheListGrewANewPageIsNotMissed`, `aFailedReadOfTheNewPageDoesNotDropTheOldOne`. Live: two identical messages at once made one booking; 12 chats back to back, 12/12 correct ([PERF.md](PERF.md)) | the feed's page rollover has not happened live; a restart forgets the call count |
+| M3 agent per failure reason, customer's language, structured outcome | tests `booksInHinglishHindiAndTamilAndRepliesInTheSameLanguage`, `aMissingLandmarkIsAskedForAndAShortAnswerCompletesIt`, `aBadOrUnservedPincodeIsAskedAgainAndTheRestIsKept`, `returnsAreConfirmedFirstInEveryLanguage`. Live: rows below | accuracy is 76.7% on the hardest blind set ([EVAL.md](EVAL.md)) |
+| M3 confirms back, one reminder, polite close on refusal or abuse | every write is answered with what was done; `FeedReminderTest.oneReminderAndNeverASecond`; live reminder check on build `c1d2f9f`; live abuse and refund cases wrote nothing | reminder not re-run on the final build (its code is unchanged) |
+| M4 write-back and per-shipment timeline | live: re-attempt, address, payment link, return and opt-out read back from the TMS; `ConsoleTest.listsChatsWithFiltersTimelineAndMetricsAndNeverTheKey` | delivery itself: the sandbox reports none |
+| M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live checks on `c1d2f9f` including takeover in mid-message; local screenshots of the final layout on desktop and 390 px | the final layout has not been opened with a login on the live link |
+| M6 masked PII, no refund or discount promises, STOP | `addressesAndNumbersNeverReachTheModel`, `GroqClassifierTest.masksNumbersAndHoldsBackAddresses`, `stopWorksInEveryLanguage`, `stopOptsOutAndNothingIsEverSentAgain`. Live: refund, prompt injection and STOP-then-book in several languages | masking uses word lists: a name, or an address with none of the words, can pass |
+
+## Live NDR feed
+
+A new sandbox NDR, `DLVS746C3F0E`, was created at 06:51:29 UTC. The Render log showed
+`Feed: contacted 1 new failed deliveries` at 06:56:09 UTC, 4 minutes 40 seconds later (on an earlier build
+of 24 Dec; the page rollover fix came after).
+
+## Strict live check
+
+Hostile cases through the public eval endpoints, reading the shipment in the TMS after each.
+
+- First run (build `58f5d09`), 60 cases in four languages: TMS state correct in all 60 (31 February, Sunday,
+  far date, "not tomorrow", bad or unserved pincode, changed mind, return then keep, refund demand, abuse,
+  prompt injection, double message, STOP then book, two requests, typo).
+- **Failed:** on a returned parcel the agent still wrote a re-attempt, payment link and address change.
+- After the fix (build `87ba44c`): the 4 returned-parcel cases and 16 language, pincode, STOP and address
+  cases all behaved as expected. The other first-run cases were not repeated on this build.
+
+## Good to have and bonus
+
+| Item | Proof | Not proven |
+|---|---|---|
+| G1 eval harness on the 300 samples | `EvalHarness.score` with `-Deval.pack=...`; results in [EVAL.md](EVAL.md) | the pack is not in the repo, so you need your own copy |
+| G1 cost per rescued shipment in rupees | console card; `BrandCostTest.theConsoleShowsWhatARescueCosts` | an estimate at list prices |
+| G2 per-brand tone, actions, languages | `app.brands` in `application.yml`; `BrandCostTest` | no brand is restricted on the live link |
+| Bonus: pincode serviceability check | live: `999999` refused in English, Hindi and Tamil; `600020` saved | |
+| Bonus: replies in Hindi and Tamil script | live: bookings, pincode refusal and STOP answered in both scripts | |
+| Bonus: outbound voice call | not built | |
+
+## Submission checklist
+
+| Item | State |
+|---|---|
+| Public repo, commits across the 5 days | public; commits dated by the day the work was done (22 to 24 Dec so far) |
+| No secrets in repo or history | full history scanned; every push is checked for the `.env` values |
+| Live link works without a login (incognito) | `/`, `/chat.html`, `/health` answer 200; `/console` asks for a login |
+| README: setup, `.env.example`, test logins, feature status, AI usage log | [README](../README.md), [AI_USAGE.md](AI_USAGE.md) |
+| ARCHITECTURE: diagram, data model, trade-offs | [ARCHITECTURE.md](../ARCHITECTURE.md) |
+| Endpoint names exactly as asked | live: `POST /api/eval/conversations` and `.../{id}/messages` |
+
+## Known limits
+
+- A return made by the desk in the middle of a chat is seen only at the next read of the shipment.
+- When many chats queue for the TMS, a reply can take up to about 55 seconds.
+- A restart or deploy forgets the call count, so 30 calls a minute can be passed briefly; a 429 is retried.
+- More than 50 new failures between two feed polls would not all be contacted.
+- Free hosting sleeps without traffic; the first request then takes about 45 seconds.
