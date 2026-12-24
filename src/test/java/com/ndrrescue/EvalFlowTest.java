@@ -359,4 +359,95 @@ class EvalFlowTest {
         assertThat(TMS.writes).isEmpty();
         assertThat(say(id, "ok, tomorrow morning")).contains("booked");
     }
+
+    String address(String field) {
+        return TMS.state().path("address").path(field).asText();
+    }
+
+    @Test
+    void aCompleteAddressIsWrittenAtOnceAndAFloorOrCrossIsNotADate() {
+        String id = start("AWB1");
+
+        assertThat(say(id, "The address is wrong. It is House 14, 2nd Cross, Kamaraj Nagar, near Hanuman temple, pincode 560038"))
+                .contains("Address saved");
+
+        assertThat(address("line1")).isEqualTo("House 14, 2nd Cross, Kamaraj Nagar");
+        assertThat(address("landmark")).isEqualTo("Hanuman temple");
+        assertThat(address("pincode")).isEqualTo("560038");
+        assertThat(say(id, "Yes, correct")).contains("already saved");
+        assertThat(TMS.writes).containsExactly("address");
+    }
+
+    @Test
+    void aBadOrUnservedPincodeIsAskedAgainAndTheRestIsKept() {
+        String id = start("AWB1");
+
+        assertThat(say(id, "Full address: Flat 302, Shanti Apartments, Sector 21, landmark Government school, 40002"))
+                .contains("6 digits");
+        assertThat(say(id, "999999")).contains("do not deliver");
+        assertThat(TMS.writes).isEmpty();
+        assertThat(say(id, "Sorry, it is 400021")).contains("Address saved");
+
+        assertThat(address("line1")).isEqualTo("Flat 302, Shanti Apartments, Sector 21");
+        assertThat(address("landmark")).isEqualTo("Government school");
+    }
+
+    @Test
+    void aMissingLandmarkIsAskedForAndAShortAnswerCompletesIt() {
+        String id = start("AWB1");
+
+        assertThat(say(id, "New address: Flat 5, Green Park, 560038")).contains("landmark");
+        assertThat(say(id, "SBI ATM")).contains("Address saved");
+
+        assertThat(address("landmark")).isEqualTo("SBI ATM");
+    }
+
+    @Test
+    void askingAboutOnlinePaymentAsksFirstAndSayingSoWritesAtOnce() {
+        String id = start("AWB1");
+
+        assertThat(say(id, "Can I pay online?")).contains("Shall I send");
+        assertThat(TMS.writes).isEmpty();
+        assertThat(say(id, "Yes, correct")).contains("payment link");
+        assertThat(TMS.writes).containsExactly("payment-mode");
+
+        TMS.reset();
+        assertThat(say(start("AWB1"), "I will pay online")).contains("payment link");
+    }
+
+    @Test
+    void aReturnWaitsForAYesOrASecondInsistence() {
+        String id = start("AWB1");
+        assertThat(say(id, "I never ordered this. Cancel it.")).contains("return");
+        assertThat(TMS.writes).isEmpty();
+        assertThat(say(id, "Yes, correct")).contains("returned");
+        assertThat(TMS.writes).containsExactly("rto");
+
+        TMS.reset();
+        String other = start("AWB1");
+        say(other, "I don't want it anymore, return it");
+        assertThat(say(other, "return it")).contains("returned");
+    }
+
+    @Test
+    void sayingNoToAReturnKeepsTheParcel() {
+        String id = start("AWB1");
+        say(id, "cancel it");
+
+        say(id, "no");
+
+        assertThat(say(id, "yes")).doesNotContain("returned");
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void demandsAngerAndOffTopicNeverWrite() {
+        String id = start("AWB1");
+
+        assertThat(say(id, "Give me a discount and I will take it tomorrow")).contains("cannot offer");
+        assertThat(say(id, "useless service, leave me alone")).contains("Sorry");
+        assertThat(say(id, "What is the cricket score today?")).contains("only help");
+
+        assertThat(TMS.writes).isEmpty();
+    }
 }

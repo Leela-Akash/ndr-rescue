@@ -1,9 +1,11 @@
 package com.ndrrescue.chat;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ndrrescue.tms.TmsClient;
+import com.ndrrescue.tms.TmsException;
 import com.ndrrescue.write.DecisionService;
 import com.ndrrescue.write.KeyVault;
 import com.ndrrescue.write.WriteKind;
@@ -13,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,7 +36,8 @@ public class ConversationService {
     }
 
     record Conversation(UUID id, String keyHash, String keyEnc, String awb, LocalDate draftDate, String draftSlot,
-                        LocalDate bookedDate, String bookedSlot, boolean optedOut) {
+                        LocalDate bookedDate, String bookedSlot, boolean optedOut,
+                        String askKind, String askBody, String doneKind, String doneBody) {
     }
 
     private final JdbcClient db;
@@ -142,7 +146,222 @@ public class ConversationService {
 
     private String reply(Conversation chat, String text) {
         LocalDate today = LocalDate.now(clock);
-        RescheduleParser.Parsed said = RescheduleParser.parse(text, today);
+        if (Rules.empty(text)) {
+            return Templates.CLARIFY;
+        }
+        if (Rules.promise(text)) {
+            return Templates.NO_PROMISE; // nothing is written on a conditional demand
+        }
+        AddressReader.Address address = AddressReader.read(text);
+        AddressDraft draft = draft(chat);
+        boolean hasAddress = address.present()
+                || (draft != null && (address.landmark() != null || address.line1() != null));
+        String spoken = hasAddress ? address.rest() : text;
+        RescheduleParser.Parsed said = RescheduleParser.parse(spoken, today);
+        boolean namesDay = said.date() != null || said.slot() != null || said.ambiguous()
+                || !said.refusedDates().isEmpty() || !said.refusedSlots().isEmpty();
+
+        if (!hasAddress && (Rules.returnIt(text) || (!namesDay && Rules.unwanted(text)))) {
+            // A return cannot be undone, so it waits for a yes, or for the customer to insist.
+            if ("RETURN".equals(chat.askKind())) {
+                return returnParcel(chat);
+            }
+            ask(chat.id(), "RETURN", null);
+            return Templates.ASK_RETURN;
+        }
+
+        // "What is the cricket score today?" names a day but is not a delivery request.
+        if (!hasAddress && said.slot() == null && Rules.offTopic(text)) {
+            return Templates.REDIRECT;
+        }
+
+        List<String> replies = new ArrayList<>();
+        if (Rules.pay(spoken)) {
+            if (Rules.payQuestion(spoken)) {
+                ask(chat.id(), "PAY", null);
+                replies.add(Templates.ASK_PAY);
+            } else {
+                replies.add(payOnline(chat));
+            }
+        }
+        if (hasAddress) {
+            replies.add(address(chat, address, draft));
+        } else if (draft != null && !namesDay && replies.isEmpty() && !Rules.affirm(text) && !Rules.deny(text)
+                && !Rules.anger(text) && !Rules.offTopic(text)) {
+            replies.add(address(chat, bareAnswer(address, draft, text), draft));
+        }
+        if (namesDay) {
+            if (chat.askKind() != null && !hasAddress && !Rules.pay(spoken)) {
+                ask(chat.id(), null, null); // they chose a day instead of answering
+            }
+            replies.add(reschedule(chat, said, today));
+        }
+        if (!replies.isEmpty()) {
+            return String.join(" ", replies);
+        }
+        if (Rules.affirm(text)) {
+            return affirmed(chat, said, today);
+        }
+        if (Rules.deny(text) && chat.askKind() != null) {
+            ask(chat.id(), null, null);
+            return Templates.KEPT;
+        }
+        if (Rules.anger(text)) {
+            return Templates.CLOSE;
+        }
+        if (Rules.offTopic(text)) {
+            return Templates.REDIRECT;
+        }
+        return chat.draftDate() != null || chat.draftSlot() != null || chat.bookedDate() != null
+                ? reschedule(chat, said, today)
+                : Templates.CLARIFY;
+    }
+
+    /** "Yes" answers the open question; with no question it confirms what was already done. */
+    private String affirmed(Conversation chat, RescheduleParser.Parsed said, LocalDate today) {
+        if ("RETURN".equals(chat.askKind())) {
+            return returnParcel(chat);
+        }
+        if ("PAY".equals(chat.askKind())) {
+            return payOnline(chat);
+        }
+        if (chat.draftDate() != null || chat.draftSlot() != null) {
+            return reschedule(chat, said, today);
+        }
+        if (chat.doneKind() == null) {
+            return Templates.askDay(openDays(today));
+        }
+        WriteKind kind = WriteKind.valueOf(chat.doneKind());
+        if (kind == WriteKind.REATTEMPT) {
+            return confirmBooking(chat, today);
+        }
+        return switch (decisions.check(vault.decrypt(chat.keyEnc()), chat.awb(), kind, tree(chat.doneBody()),
+                Instant.now().plus(BUDGET))) {
+            case YES -> switch (kind) {
+                case ADDRESS -> Templates.ADDRESS_ALREADY;
+                case PAYMENT -> Templates.PAY_ALREADY;
+                default -> Templates.RETURN_ALREADY;
+            };
+            case NO -> Templates.CHANGED;
+            case UNKNOWN -> Templates.CANNOT_CHECK;
+        };
+    }
+
+    private String payOnline(Conversation chat) {
+        return perform(chat, WriteKind.PAYMENT, json.createObjectNode().put("mode", "prepaid"), Templates.PAY_DONE);
+    }
+
+    private String returnParcel(Conversation chat) {
+        return perform(chat, WriteKind.RTO, json.createObjectNode().put("reason", "Customer asked for a return"),
+                Templates.RETURN_DONE);
+    }
+
+    private String perform(Conversation chat, WriteKind kind, ObjectNode request, String done) {
+        ask(chat.id(), null, null);
+        DecisionService.Result result = decisions.write(chat.id(), vault.decrypt(chat.keyEnc()), chat.awb(), kind,
+                request, Instant.now().plus(BUDGET));
+        if (result == DecisionService.Result.OPTED_OUT) {
+            markOptedOut(chat.id());
+        }
+        return switch (result) {
+            case DONE -> done;
+            case UNCONFIRMED -> Templates.NOT_CONFIRMED;
+            case REJECTED -> Templates.REJECTED;
+            case OPTED_OUT -> Templates.OPTED_OUT;
+        };
+    }
+
+    record AddressDraft(String line1, String landmark, String pincode) {
+    }
+
+    /** Merges what is new with what was given before; asks for the rest, then writes. */
+    private String address(Conversation chat, AddressReader.Address said, AddressDraft earlier) {
+        String line1 = said.line1() != null ? said.line1() : earlier == null ? null : earlier.line1();
+        String landmark = said.landmark() != null ? said.landmark() : earlier == null ? null : earlier.landmark();
+        String pincode = said.pincode() != null ? said.pincode()
+                : said.badPincode() || earlier == null ? null : earlier.pincode();
+        String apiKey = vault.decrypt(chat.keyEnc());
+        String refused = said.badPincode() ? Templates.BAD_PINCODE : null;
+        if (pincode != null && !serviceable(apiKey, pincode)) {
+            refused = Templates.notServiceable(pincode);
+            pincode = null;
+        }
+        if (refused != null || line1 == null || landmark == null || pincode == null) {
+            ask(chat.id(), "ADDRESS", json.valueToTree(new AddressDraft(line1, landmark, pincode)).toString());
+            if (refused != null) {
+                return refused;
+            }
+            List<String> missing = new ArrayList<>();
+            if (line1 == null) {
+                missing.add("house number and street");
+            }
+            if (landmark == null) {
+                missing.add("a nearby landmark");
+            }
+            if (pincode == null) {
+                missing.add("6 digit pincode");
+            }
+            return Templates.askAddress(missing);
+        }
+        ObjectNode request = json.createObjectNode()
+                .put("line1", line1)
+                .put("landmark", landmark)
+                .put("city", currentCity(apiKey, chat.awb()))
+                .put("pincode", pincode);
+        return perform(chat, WriteKind.ADDRESS, request, Templates.addressSaved(line1, landmark, pincode));
+    }
+
+    /** "SBI ATM" in answer to the one thing still missing. */
+    private static AddressReader.Address bareAnswer(AddressReader.Address said, AddressDraft draft, String text) {
+        String answer = AddressReader.tidy(text);
+        boolean onlyLandmarkMissing = draft.line1() != null && draft.pincode() != null && draft.landmark() == null;
+        return new AddressReader.Address(true, said.line1(),
+                onlyLandmarkMissing && answer.length() <= 80 ? answer : said.landmark(), null, false, "");
+    }
+
+    /** If the lookup itself fails, carry on: the TMS refuses a bad pincode on the write anyway. */
+    private boolean serviceable(String apiKey, String pincode) {
+        try {
+            JsonNode answer = tms.pincode(apiKey, pincode, Instant.now().plus(Duration.ofSeconds(8)));
+            return answer.path("valid").asBoolean() && answer.path("serviceable").asBoolean();
+        } catch (TmsException e) {
+            return true;
+        }
+    }
+
+    private String currentCity(String apiKey, String awb) {
+        try {
+            return tms.shipment(apiKey, awb, Instant.now().plus(Duration.ofSeconds(8)))
+                    .path("address").path("city").asText();
+        } catch (TmsException e) {
+            return "";
+        }
+    }
+
+    private AddressDraft draft(Conversation chat) {
+        if (!"ADDRESS".equals(chat.askKind())) {
+            return null;
+        }
+        JsonNode body = tree(chat.askBody());
+        return new AddressDraft(body.path("line1").textValue(), body.path("landmark").textValue(),
+                body.path("pincode").textValue());
+    }
+
+    private JsonNode tree(String body) {
+        try {
+            return json.readTree(body);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Stored body is not JSON", e);
+        }
+    }
+
+    private void ask(UUID id, String kind, String body) {
+        db.sql("UPDATE conversations SET ask_kind = ?, ask_body = ? WHERE id = ?")
+                .params(kind, body, id)
+                .update();
+    }
+
+    private String reschedule(Conversation chat, RescheduleParser.Parsed said, LocalDate today) {
         // Keep what was said earlier (after a booking, "no, evening" keeps the booked day),
         // but never a day or slot the customer has just refused.
         LocalDate earlierDate = chat.draftDate() != null ? chat.draftDate() : chat.bookedDate();
@@ -226,7 +445,7 @@ public class ConversationService {
 
     private Optional<Conversation> find(UUID id) {
         return db.sql("SELECT id, key_hash, key_enc, awb, draft_date, draft_slot, booked_date, booked_slot, "
-                        + "opted_out FROM conversations WHERE id = ?")
+                        + "opted_out, ask_kind, ask_body, done_kind, done_body FROM conversations WHERE id = ?")
                 .param(id)
                 .query(Conversation.class)
                 .optional();

@@ -25,7 +25,7 @@ public final class RescheduleParser {
     private static final Pattern DAY_AFTER = Pattern.compile("\\bday after (tomorrow|tmrw)\\b");
     private static final Pattern TOMORROW = Pattern.compile("\\b(tomorrow|tmrw|tmr)\\b");
     private static final Pattern TODAY = Pattern.compile("\\btoday\\b");
-    private static final Pattern DAY_OF_MONTH = Pattern.compile("\\b([12]?\\d|3[01])(st|nd|rd|th)\\b");
+    private static final Pattern DAY_OF_MONTH = Pattern.compile("\\b([12]?\\d|3[01])(st|nd|rd|th)\\b(?!\\s*(floor|cross|main|street|road|lane|stage|phase|block|sector))");
     private static final Pattern SLOT = Pattern.compile("\\b(morning|afternoon|evening)\\b");
 
     private RescheduleParser() {
