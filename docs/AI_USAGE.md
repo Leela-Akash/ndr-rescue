@@ -39,3 +39,10 @@ Where AI (Claude Code) helped, what we checked, what was wrong, and how it was f
 | Wrote rules for STOP, payment, return and addresses in four languages | Sets of 60 messages written by separate agents that did not see the code | First set: 66.7% rules only, two addresses saved without the house word | Fixed causes, tests first; scores in EVAL.md |
 | Separate Java review agent | Ran its inputs as tests | Block-lists let "ok wait" return a parcel and complaints opt a customer out | Money and returns need a whole "yes" from an allow-list; STOP needs the negation next to the contact word |
 | Ran the eval with the model | Read the unanswered count | The key was not passed to the test, so the model was silently skipped | Key exported; only runs with every call answered are reported |
+
+## 24 Dec 2026 - phase C: console, chat page, feed, reminder, brands, cost
+
+| Where AI helped | What we checked | What was wrong | How it was fixed |
+|---|---|---|---|
+| Wrote the demo chat page, feed poller, reminder, brand rules and cost estimate, tests with each | Full test run; local run of the chat flow; live checks and screenshots | Nothing caught by the tests at first | - |
+| Separate Java review agent over the phase C diff | Read each finding against the code; added tests | A chat id shown in the console was enough to read it unmasked; reminders ignored an opt-out made in the TMS; the chat page could take every thread; a retried sandbox create could make two deliveries | Signed chat token; reminder asks the TMS first; 3-thread cap; one attempt only |
