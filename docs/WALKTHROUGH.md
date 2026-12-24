@@ -118,7 +118,8 @@ Claude Code wrote and ran these at my request. I ran the scripted live checks, w
 **22. How accurate is it?**
 On the latest set of 60 messages written without sight of the code: 83.3% right on the first message, 90%
 after one "yes" to our question. That run had 3 wrong writes (one booked a conditional "if I am home", two
-saved an address without the word "near") and 1 missed STOP.
+saved an address without the word "near") and 1 missed STOP. The missed STOP and the conditional booking were
+fixed afterwards, so that set is now seen and gives no new score.
 The 100% on the pilot pack is a regression check, not real accuracy.
 
 **23. What are the weak spots?**

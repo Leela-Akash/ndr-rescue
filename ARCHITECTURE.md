@@ -36,7 +36,8 @@ flowchart LR
    no more writes: the sandbox would accept them, so this rule is ours.
 3. Rules read the message (four languages). Only if they cannot, or only in part, is the masked text
    sent to Groq, which returns fixed labels. It never writes a reply. If the rules read a day without a time
-   or a time without a day, the model may supply the other half, and the customer must say yes to it.
+   or a time without a day, the model may supply the other half, and the customer must say yes to it. A day
+   given with a condition ("if", "maybe") is also asked about, not booked.
 4. A write goes through `DecisionService`: the decision and its idempotency key are saved, then sent.
    If it has to wait for a free TMS call, STOP and takeover are checked again just before sending.
 5. The reply comes from a fixed template, so nothing can promise a refund or a discount.

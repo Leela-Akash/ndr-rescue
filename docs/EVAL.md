@@ -22,7 +22,9 @@ Each set of 60 (15 per language) was written by a separate agent that was told n
 
 | `blind5.jsonl` | 2349139 | not run | **83.3%** first message, **90.0%** after one "yes" | 3 (0 more after the yes) | 1 |
 
-A set becomes development data once its failures have been read, so later runs on it are not reported. The three STOP misses of round 2 were fixed afterwards and are not re-scored.
+A set becomes development data once its failures have been read, so later runs on it are not reported.
+**All five sets are now seen**, `blind5.jsonl` included: the two fixes below were written after reading its
+failures, so its numbers above describe the code at 2349139 and no new score is taken from it. The three STOP misses of round 2 were fixed afterwards and are not re-scored.
 
 **What the fourth set showed.** It was written by a fresh agent that read no code, and it is harder on typos and
 two-requests-in-one. A change aimed at typos scored exactly the same (46/60) and was thrown away.
@@ -52,6 +54,18 @@ missed STOP. So none is new, and none was fixed:
 
 On the four older sets, old and new code have the same wrong writes and no missed STOP.
 
+## The last two fixes (24 Dec, after the fifth set)
+
+- A stop word before the message word now opts out ("बंद करो ये मैसेज भेजना"), in all four languages.
+- A condition ("if", "agar", "अगर", "maybe", "depends", spoken Tamil "-ஆ / -ஆல்") is no longer booked
+  directly. The customer is asked "Did you mean …?" and it is booked on yes.
+
+All five sets were rerun on the old and new code to look for harm only: no new wrong write and no missed STOP.
+Review rounds found that early versions of the STOP change dropped a common polite Hindi request
+("मैसेज भेजना बंद कर दीजिए") and opted out "don't ring the bell, send a message". Both were fixed before release.
+The old and new STOP rules were then run side by side on 1,705 strings from the pack, the sets and the tests:
+the only STOPs no longer made are "do not stop" messages and a complaint.
+
 ## The pilot pack (300 conversations)
 
 `mvn test -Dtest=EvalHarness#score -Deval.pack=<pack>/sample_conversations.jsonl`, rules only, 24 Dec:
@@ -60,7 +74,7 @@ On the four older sets, old and new code have the same wrong writes and no misse
 |---|---|
 | 198 used while building | 100% |
 | 81 held out | 100% |
-| 38 reworded by us | 94.7% |
+| 38 reworded by us | 89.5% |
 
 Read these as a regression check, not as accuracy. The pack's messages repeat a small set of phrasings, and the
 rules were written with them in view. The blind sets above are the better guide to real messages.
@@ -71,6 +85,10 @@ Zero wrong writes on 60 cases is weak evidence: a code review between the rounds
 
 - Heavy typos: a day read from a misspelling is confirmed with the customer, not written, so a one-message case counts as missed.
 - Tamil is the weakest language (11/15 on the third set).
+- A Hinglish condition without "agar" or "if" ("ghar pe raha to aa jana") is still booked.
+- A conditional offer to pay online ("if …, I will pay by UPI") still switches the order to prepaid.
+- With a condition and only a day or only a time, the other half is asked for and the answer books it.
+- "call mat karo message karo" (do not call, send a message) opts the customer out of everything.
 - Only a whole "yes" moves money or returns a parcel. An unusual way of agreeing is asked again.
 - A return asked for in the same message as STOP is not done unless we had already asked: the customer is told
   it was not marked.
