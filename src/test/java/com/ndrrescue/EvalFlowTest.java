@@ -1115,4 +1115,23 @@ class EvalFlowTest {
         assertThat(TMS.state().path("address").path("landmark").asText()).isEqualTo(landmark);
         assertThat(TMS.state().path("address").path("line1").asText()).doesNotContain("landm");
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"stp messaging me", "msg mt bhejo"})
+    void aMistypedStopStillStops(String text) {
+        String id = start("AWB1");
+
+        say(id, text);
+
+        assertThat(TMS.writes).containsExactly("opt-out");
+    }
+
+    @Test
+    void aMistypedRequestToKeepWritingIsNotAStop() {
+        String id = start("AWB1");
+
+        say(id, "dont stp messaging me");
+
+        assertThat(TMS.writes).doesNotContain("opt-out");
+    }
 }

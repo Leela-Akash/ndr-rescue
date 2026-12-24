@@ -168,7 +168,8 @@ public class ConversationService {
     }
 
     private Optional<List<String>> answer(UUID id, String text, Conversation before) {
-        boolean stop = Rules.stop(stored(text));
+        // Also read with short forms put right. Either reading is enough: a STOP must not be missed.
+        boolean stop = Rules.stop(stored(text)) || Rules.stop(Words.normalise(stored(text)).text());
         boolean firstStop = stop && !before.optedOut();
         if (stop) {
             // Recorded before we queue for the shipment, so no other message can write or reply after it.

@@ -26,6 +26,7 @@ final class Words {
             Map.entry("evng", "evening"), Map.entry("evg", "evening"), Map.entry("eve", "evening"),
             Map.entry("mrng", "morning"), Map.entry("mrg", "morning"), Map.entry("morng", "morning"),
             Map.entry("aftn", "afternoon"),
+            Map.entry("stp", "stop"), Map.entry("mt", "mat"),
             Map.entry("plz", "please"), Map.entry("pls", "please"), Map.entry("ys", "yes"),
             Map.entry("retrun", "return"), Map.entry("retun", "return"),
             Map.entry("kl", "kal"), Map.entry("prso", "parso"), Map.entry("parson", "parso"),
