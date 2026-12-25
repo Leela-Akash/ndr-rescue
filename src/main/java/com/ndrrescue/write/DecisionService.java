@@ -217,6 +217,15 @@ public class DecisionService {
                 .single();
     }
 
+    /** True if the TMS has confirmed a write of this kind for the shipment. */
+    public boolean saved(String keyHash, String awb, WriteKind kind) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM decisions WHERE key_hash = ? AND awb = ? AND kind = ? "
+                        + "AND status = 'SUCCEEDED')")
+                .params(keyHash, awb, kind.name())
+                .query(Boolean.class)
+                .single();
+    }
+
     /** True once the customer's STOP is on record here, even if the TMS has not taken it yet. */
     public boolean stopRequested(String apiKey, String awb) {
         return stopRecorded(vault.hash(apiKey), awb);

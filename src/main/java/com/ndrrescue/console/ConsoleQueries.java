@@ -53,11 +53,18 @@ public class ConsoleQueries {
             + "AND e.awb = c.awb AND e.type = 'SHIPMENT_CLOSED') OR EXISTS (SELECT 1 FROM decisions r "
             + "WHERE r.key_hash = c.key_hash AND r.awb = c.awb AND r.kind = 'RTO' AND r.status = 'SUCCEEDED'))";
 
+    /** The customer corrected the saved address and no address has been saved since. */
+    private static final String CORRECTION = "(EXISTS (SELECT 1 FROM events f WHERE f.key_hash = c.key_hash "
+            + "AND f.awb = c.awb AND f.type = 'ADDRESS_NOT_CHANGED' AND f.detail = c.id::text AND NOT EXISTS "
+            + "(SELECT 1 FROM events w WHERE w.key_hash = f.key_hash AND w.awb = f.awb AND w.id > f.id "
+            + "AND w.type IN ('WRITE_SUCCEEDED', 'WRITE_ALREADY_THERE') AND w.detail = 'ADDRESS')) "
+            + "AND NOT " + CLOSED + ")";
+
     /** One word per chat, the same everywhere: list, filter and queue. */
     private static final String STATUS = "CASE WHEN c.opted_out THEN 'OPTED_OUT' "
             + "WHEN c.taken_over THEN 'WITH_PERSON' "
             + "WHEN " + WROTE_SINCE + " THEN 'NEEDS_HUMAN' "
-            + "WHEN c.needs_human OR " + UNCONFIRMED + " THEN CASE WHEN " + HANDLED
+            + "WHEN c.needs_human OR " + UNCONFIRMED + " OR " + CORRECTION + " THEN CASE WHEN " + HANDLED
             + " THEN 'HANDLED' ELSE 'NEEDS_HUMAN' END "
             + "WHEN c.done_kind = 'RTO' THEN 'RETURNING' "
             + "WHEN c.done_kind IN ('REATTEMPT', 'ADDRESS', 'PAYMENT') THEN 'RESCUED' "
@@ -69,6 +76,7 @@ public class ConsoleQueries {
             + "WHEN c.asked_person_at > COALESCE(c.handled_at, '-infinity') THEN 'Customer asked for a person' "
             + "WHEN c.asked_person_at IS NOT NULL AND " + WROTE_SINCE
             + " THEN 'The customer wrote again after it was handled' "
+            + "WHEN " + CORRECTION + " THEN 'Address correction: the saved address has not changed' "
             + "WHEN c.needs_human AND " + CLOSED + " THEN 'Parcel closed, no more changes' "
             + "WHEN c.needs_human THEN 'The brand does not allow the change' "
             + "WHEN " + WROTE_SINCE + " THEN 'The customer wrote again after it was handled' "

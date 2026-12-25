@@ -492,6 +492,79 @@ class EvalFlowTest {
         assertThat(address("landmark")).isEqualTo("SBI ATM");
     }
 
+    private String addressSaved() {
+        String id = start("AWB1");
+        assertThat(say(id, "New address: Flat 12, Green Park, near SBI ATM, 560038")).contains("Address saved");
+        return id;
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "sorry, flat 21 not 12 | has not changed yet",
+        "the landmark is HDFC bank not Metro station | has not changed yet",
+        "sorry pincode is 600020 not 560038 | has not changed yet",
+        "not near SBI ATM, near HDFC bank | has not changed yet",
+        "the house number is wrong | has not changed yet",
+        "galti ho gayi, flat 21 hai 12 nahi | abhi badla nahi",
+        "landmark galat hai, HDFC bank likhiye | abhi badla nahi",
+        "पिनकोड गलत है | अभी बदला नहीं",
+        "लैंडमार्क गलत है, HDFC बैंक लिखिए | अभी बदला नहीं",
+        "வீட்டு எண் 21, 12 இல்லை | இன்னும் மாறவில்லை",
+        "லேண்ட்மார்க் தவறு, HDFC வங்கி | இன்னும் மாறவில்லை"})
+    void aCorrectionAfterTheAddressIsSavedChangesNothingAndSaysSo(String correction, String said) {
+        String id = addressSaved();
+
+        assertThat(say(id, correction)).contains(said);
+        say(id, "HDFC bank"); // a short answer is not merged into anything either
+
+        assertThat(TMS.writes).containsExactly("address");
+        assertThat(address("line1")).isEqualTo("Flat 12, Green Park");
+    }
+
+    @Test
+    void theWholeCorrectedAddressIsSaved() {
+        String id = addressSaved();
+        say(id, "sorry, flat 21 not 12");
+
+        assertThat(say(id, "Flat 21, Green Park, near SBI ATM, 560038")).contains("Address saved");
+
+        assertThat(TMS.writes).containsExactly("address", "address");
+        assertThat(address("line1")).isEqualTo("Flat 21, Green Park");
+    }
+
+    @Test
+    void aWholeAddressThatStillSaysNotThisNumberIsNotWritten() {
+        String id = addressSaved();
+
+        assertThat(say(id, "Flat 21 not 12, Green Park, near SBI ATM, 560038")).contains("has not changed yet");
+
+        assertThat(TMS.writes).containsExactly("address");
+    }
+
+    @Test
+    void aDayBesideTheCorrectionIsStillBooked() {
+        String id = addressSaved();
+
+        assertThat(say(id, "sorry, flat 21 not 12. deliver tomorrow evening"))
+                .contains("has not changed yet", "booked");
+
+        assertThat(TMS.writes).containsExactly("address", "reattempt");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"thanks, address is correct", "the landmark is correct", "yes", "ok thank you",
+        "deliver tomorrow evening", "I will not be at the house tomorrow, come on monday evening",
+        "no one at home today, monday evening please", "wrong time, make it monday evening",
+        "kal nahi, monday shaam", "कल नहीं, सोमवार शाम", "नहीं, पता सही है"})
+    void talkThatIsNotACorrectionIsNotTreatedAsOne(String text) {
+        String id = addressSaved();
+
+        assertThat(say(id, text)).doesNotContain("has not changed yet", "abhi badla nahi", "अभी बदला नहीं");
+
+        assertThat(db.sql("SELECT count(*) FROM events WHERE type = 'ADDRESS_NOT_CHANGED'").query(Integer.class)
+                .single()).isZero();
+    }
+
     @Test
     void askingAboutOnlinePaymentAsksFirstAndSayingSoWritesAtOnce() {
         String id = start("AWB1");

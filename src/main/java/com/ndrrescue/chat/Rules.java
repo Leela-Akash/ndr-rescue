@@ -205,6 +205,56 @@ final class Rules {
     }
 
     /*
+     * Talk that corrects an address without giving one the reader can take: a landmark or pincode that is
+     * wrong, "wrong flat number", "not near X, near Y". Only asked once an address is already saved.
+     */
+    private static final Pattern LANDMARK_OR_PIN = Pattern.compile(
+            "\\bland ?ma?rk\\b|\\bpin ?code\\b|लैंडमार्क|लेंडमार्क|पिन ?कोड|லேண்ட்மார்க்|பின் ?கோடு",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final List<Pattern> WRONG_PLACE = patterns(
+            "\\b(flat|house|door|plot|shop|room|villa|building|tower|block|wing|gali|street|floor|address)"
+                    + "( (number|no\\.?|num))?( (is|was|hai))? (wrong|incorrect|galat|not \\d)",
+            "\\b(wrong|incorrect|galat) (flat|house|door|plot|building|tower|block|wing|floor|gali|street|address)\\b",
+            "(मकान|घर|फ्लैट|प्लॉट|गली|पता)( नंबर)?( है)? (गलत|बदल)|गलत (मकान|घर|फ्लैट|प्लॉट|गली|पता)",
+            "(வீட்டு|கதவு|பிளாட்|ப்ளாட்|தெரு|முகவரி)( எண்)? (தவறு|தப்பு|மாத்த|மாற்ற)",
+            "\\bnot (near|opposite|behind|beside|next to)\\b.*\\b(near|opposite|behind|beside|next to)\\b"
+                    + "|\\b(near|opposite|behind|beside|next to)\\b.*\\bnot (near|opposite|behind|beside|next to)\\b",
+            "(ke paas|ke pass|के पास) (nahi|nahin|नहीं).*(ke paas|ke pass|के पास)",
+            "(பக்கத்துல|பக்கத்தில்|அருகில்) இல்ல.*(பக்கத்துல|பக்கத்தில்|அருகில்)");
+    private static final Pattern SAID_WRONG = Pattern.compile(
+            "\\b(not|wrong|incorrect|mistake|change\\w*|correction|instead|actually|sorry|galat|badal\\w*|nahi|nahin"
+                    + "|new|update\\w*|naya|nayi)\\b|गलत|बदल|नहीं|नया|नई|தவறு|தப்பு|மாத்த|மாற்ற|புதிய|இல்ல",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern SAID_RIGHT = Pattern.compile(
+            "\\b(correct|right|fine|ok|okay|sahi|theek|thik)\\b|सही|ठीक|சரி",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern NOT_THIS_NUMBER = Pattern.compile(
+            "\\bnot \\d|\\d,? (nahi|nahin|नहीं|इल्ला|இல்ல|அல்ல)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    static boolean correctsAddress(String text) {
+        String said = normalise(text);
+        if (any(WRONG_PLACE, said)) {
+            return true;
+        }
+        if (!LANDMARK_OR_PIN.matcher(said).find()) {
+            return false;
+        }
+        // "the landmark is correct" and "what is my pincode?" correct nothing
+        return SAID_WRONG.matcher(said).find() || (!question(said) && !SAID_RIGHT.matcher(said).find());
+    }
+
+    /** "Thanks, the address is correct". */
+    static boolean saysRight(String text) {
+        String said = normalise(text);
+        return SAID_RIGHT.matcher(said).find() && !SAID_WRONG.matcher(said).find();
+    }
+
+    /** "Flat 21 not 12": even with a whole address beside it, which number is meant is not certain. */
+    static boolean saysNotThisNumber(String text) {
+        return NOT_THIS_NUMBER.matcher(normalise(text)).find();
+    }
+
+    /*
      * "Don't call me, just message me" picks a channel; it is not a STOP. It counts only when the refusal is
      * of phone calls alone, writing is asked for in so many words, and nothing else in the message refuses or
      * stops anything. Any doubt leaves the message to the STOP rules above.

@@ -580,6 +580,9 @@ public class ConversationService {
             address = new AddressReader.Address(address.present(), null, address.landmark(), address.pincode(),
                     address.badPincode(), address.rest());
         }
+        // Once an address is saved, a part of one is not merged with it and not guessed at.
+        boolean correction = draft == null && corrects(chat, address, raw, text);
+        hasAddress |= correction;
         String spoken = hasAddress ? Words.normalise(address.rest()).text() : text;
         RescheduleParser.Parsed said = RescheduleParser.parse(spoken, today);
         boolean namesDay = said.date() != null || said.slot() != null || said.ambiguous()
@@ -615,7 +618,10 @@ public class ConversationService {
         }
         boolean bare = !hasAddress && draft != null && !namesDay && !paying && !payQuestion && !Rules.affirm(text)
                 && !Rules.deny(text) && !Rules.anger(text) && !Rules.offTopic(text) && looksLikeAnswer(raw);
-        if (hasAddress || bare) {
+        if (correction) {
+            replies.add(addressNotChanged(chat));
+        }
+        if (!correction && (hasAddress || bare)) {
             // While an address is being collected the payment question waits, so neither is lost.
             replies.add(address(chat, bare ? bareAnswer(address, draft, raw) : address, draft, payQuestion));
         } else if (payQuestion) {
@@ -882,6 +888,23 @@ public class ConversationService {
         return beforeStop()
                 ? decisions.writeBeforeStop(chat.id(), apiKey, chat.awb(), kind, request, deadline())
                 : decisions.write(chat.id(), apiKey, chat.awb(), kind, request, deadline());
+    }
+
+    private boolean corrects(Conversation chat, AddressReader.Address said, String raw, String text) {
+        boolean whole = said.line1() != null && said.landmark() != null && said.pincode() != null
+                && !Rules.saysNotThisNumber(raw);
+        boolean noPart = said.line1() == null && said.landmark() == null && said.pincode() == null;
+        boolean about = said.present() ? !whole && !(noPart && Rules.saysRight(raw))
+                : Rules.correctsAddress(raw) && !Rules.returnIt(text);
+        return about && decisions.saved(chat.keyHash(), chat.awb(), WriteKind.ADDRESS);
+    }
+
+    /** The chat waits for a person until an address is saved again: see the console's status query. */
+    private String addressNotChanged(Conversation chat) {
+        db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, 'ADDRESS_NOT_CHANGED', ?)")
+                .params(chat.keyHash(), chat.awb(), chat.id().toString())
+                .update();
+        return chat.say().addressNotChanged();
     }
 
     record AddressDraft(String line1, String landmark, String pincode, boolean payAsked) {

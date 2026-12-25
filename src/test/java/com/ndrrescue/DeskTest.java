@@ -107,6 +107,33 @@ class DeskTest {
     }
 
     @Test
+    void anAddressCorrectionWaitsForAPersonUntilTheNewAddressIsSaved() {
+        UUID id = start("EVAL");
+        say(id, "New address: Flat 12, Green Park, near SBI ATM, 560038");
+        assertThat(queue()).doesNotContain("AWB1");
+
+        say(id, "sorry, flat 21 not 12");
+
+        assertThat(queue()).contains("AWB1", "Address correction: the saved address has not changed");
+        assertThat(chat(id)).contains("Needs a person", "the saved address has not changed yet");
+
+        say(id, "Flat 21, Green Park, near SBI ATM, 560038");
+
+        assertThat(queue()).doesNotContain("AWB1");
+    }
+
+    @Test
+    void aCorrectionTheDeskDealtWithLeavesTheQueue() {
+        UUID id = start("EVAL");
+        say(id, "New address: Flat 12, Green Park, near SBI ATM, 560038");
+        say(id, "sorry, flat 21 not 12");
+
+        assertThat(markHandled("ops", PASSWORD, id)).isLessThan(400);
+
+        assertThat(queue()).doesNotContain("AWB1");
+    }
+
+    @Test
     void handledLeavesTheQueueIsOnTheTimelineAndTouchesNothingElse() {
         UUID id = needingAPerson("EVAL");
         assertThat(queue()).contains("AWB1", "Mark as handled");

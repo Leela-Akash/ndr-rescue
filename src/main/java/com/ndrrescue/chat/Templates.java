@@ -305,6 +305,19 @@ record Templates(Lang lang) {
                 "हो गया। पता सेव हो गया: " + address + "।", "முடிந்தது. முகவரி சேமிக்கப்பட்டது: " + address + ".");
     }
 
+    /** A correction of a saved address: nothing is merged or guessed. */
+    String addressNotChanged() {
+        return t("Your saved address has not changed yet. Please send the full corrected address in one message: "
+                        + "house number and street, landmark and 6 digit pincode. Our team can see this chat.",
+                "Aapka saved address abhi badla nahi hai. Poora sahi address ek hi message mein bhejein: "
+                        + "ghar number aur gali, landmark aur 6 digit pincode. Hamari team ye chat dekh sakti hai.",
+                "आपका सेव किया हुआ पता अभी बदला नहीं है। पूरा सही पता एक ही संदेश में भेजें: घर नंबर और गली, "
+                        + "पास की कोई पहचान और 6 अंकों का पिनकोड। हमारी टीम यह चैट देख सकती है।",
+                "சேமித்த உங்கள் முகவரி இன்னும் மாறவில்லை. முழு சரியான முகவரியை ஒரே செய்தியில் அனுப்புங்கள்: "
+                        + "வீட்டு எண் மற்றும் தெரு, அருகிலுள்ள அடையாளம், 6 இலக்க பின்கோடு. "
+                        + "எங்கள் குழு இந்த உரையாடலைப் பார்க்க முடியும்.");
+    }
+
     String addressAlready() {
         return t("Your new address is already saved. Thank you.", "Aapka naya address pehle se save hai. Dhanyavaad.",
                 "आपका नया पता पहले से सेव है। धन्यवाद।", "உங்கள் புதிய முகவரி ஏற்கனவே சேமிக்கப்பட்டுள்ளது. நன்றி.");
