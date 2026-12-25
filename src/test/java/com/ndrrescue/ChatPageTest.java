@@ -163,6 +163,26 @@ class ChatPageTest {
     }
 
     @Test
+    void theTmsPanelSaysWhatHappenedAndNeverTheAddress() {
+        JsonNode started = startChat();
+
+        JsonNode chat = call(HttpMethod.POST, "/chat/api/" + started.get("id").asText() + "/messages",
+                started.get("token").asText(),
+                Map.of("text", "new address Flat 9, Sea View, near City Mall, 600020")).getBody();
+
+        assertThat(chat.get("steps").toString()).contains("New address saved in the TMS")
+                .doesNotContain("Sea View", "600020", "City Mall");
+        assertThat(chat.get("messages").get(1).get("at").asText()).matches("\\d\\d:\\d\\d");
+    }
+
+    @Test
+    void severalJudgesInOneHourAreNotLockedOut() {
+        for (int i = 0; i < 40; i++) {
+            assertThat(startChat().has("id")).isTrue();
+        }
+    }
+
+    @Test
     void anUnknownReasonOrLanguageIsRefused() {
         assertThat(http.postForEntity("/chat/api/start", Map.of("reason", "NONSENSE", "language", "en"),
                 String.class).getStatusCode().value()).isEqualTo(400);

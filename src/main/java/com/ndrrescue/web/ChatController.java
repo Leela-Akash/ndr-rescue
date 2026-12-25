@@ -38,7 +38,7 @@ import org.springframework.web.server.ResponseStatusException;
 class ChatController {
 
     /** Anyone can reach this page, so it must not use up the TMS, database or model allowance. */
-    private static final int STARTS_PER_HOUR = 30;
+    private static final int STARTS_PER_HOUR = 90;
     private static final int MESSAGES_PER_CHAT = 40;
     private static final String TOKEN = "X-Chat-Token";
 
