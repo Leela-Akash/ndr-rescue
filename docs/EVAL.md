@@ -121,7 +121,7 @@ Zero wrong writes on 60 cases is weak evidence: a code review between the rounds
 - A correction of a saved address is never applied on its own: the customer is asked for the whole address, and the
   chat waits for a person until one is saved.
 - "Don't call me, just message me" is read as a choice of channel only in the plain wordings; anything doubtful
-  still opts out, which errs towards silence.
+  still opts out, which errs towards silence. One exception: "don't call/WhatsApp" does not opt out.
 - That includes a delivery request: "don't call, send it Monday" and "don't call, somvar ko aana" opt the customer
   out and book nothing. Seen on the live build on 26 Dec; not fixed.
 - "திங்கட்கிழமை" (a formal spelling of Monday) is asked about before it is booked.

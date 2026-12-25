@@ -187,5 +187,10 @@ Hostile cases through the public eval endpoints, reading the shipment in the TMS
   minutes old, so a large batch or a long outage leaves deliveries uncontacted ([README](../README.md#the-live-feed-and-its-limits)).
 - A correction of a saved address is left to a person; the agent does not apply it.
 - "Don't call" beside a delivery request can opt the customer out and drop the request ("don't call, send it
-  Monday", "don't call, somvar ko aana", and some Hindi and Tamil forms). Found on 26 Dec; not fixed.
+  Monday", "don't call, somvar ko aana", and some Hindi and Tamil forms). Found on 26 Dec; not fixed. A fix was
+  written the same day and dropped before any deploy: a separate review found that it also let real opt-outs
+  through, such as "don't call again, send it Monday" in Tamil.
+- "Don't call/WhatsApp, send it Monday" is not read as an opt-out, although a customer could mean "don't call or
+  WhatsApp".
+- A remark typed after a new address in the same message can be saved as part of the street line.
 - Free hosting sleeps without traffic; the first request then takes about 45 seconds.
