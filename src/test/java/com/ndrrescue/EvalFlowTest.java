@@ -1013,6 +1013,79 @@ class EvalFlowTest {
         assertThat(TMS.writes).isEmpty();
     }
 
+    private static final String NOTHING_CHANGED = "nothing has changed|kuch nahi badla|कुछ नहीं बदला|எதுவும் மாறவில்லை";
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "no really, i didnt order anything | reply with just",
+        "i said i never ordered it | reply with just",
+        "yes please do that | reply with just",
+        "no, i already told you | reply with just",
+        "ஆமா, ரிட்டர்ன் பண்ணிடுங்க | என்று மட்டும்",
+        "maine order hi nahi kiya | sirf",
+        "मैंने तो ऑर्डर ही नहीं किया | सिर्फ़",
+        "நான் ஆர்டர் செய்யவில்லை | என்று மட்டும்"})
+    void anInsistingAnswerIsAskedOnceMoreNotToldNothingChanged(String second, String again) {
+        String id = start("AWB1");
+        say(id, "i want to return this");
+
+        String reply = say(id, second);
+
+        assertThat(reply).contains(again).doesNotContainPattern(NOTHING_CHANGED);
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void aSecondUnsureAnswerGoesToTheDeskAndNothingIsReturned() {
+        String id = start("AWB1");
+        say(id, "i want to return this");
+        say(id, "i said i never ordered it");
+
+        assertThat(say(id, "no really, i didnt order anything"))
+                .contains("passed your return request", "not marked for return")
+                .doesNotContainPattern(NOTHING_CHANGED);
+
+        assertThat(db.sql("SELECT needs_human FROM conversations").query(Boolean.class).single()).isTrue();
+        say(id, "yes"); // the question is closed: a later yes answers nothing
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void aPlainYesToTheSecondAskReturnsTheParcel() {
+        String id = start("AWB1");
+        say(id, "i want to return this");
+        say(id, "ஆமா, ரிட்டர்ன் பண்ணிடுங்க");
+
+        say(id, "ஆம்");
+
+        assertThat(TMS.writes).containsExactly("rto");
+    }
+
+    @Test
+    void aQuestionInBetweenDoesNotStartTheCountAgain() {
+        String id = start("AWB1");
+        say(id, "i want to return this");
+        say(id, "i said i never ordered it");
+        say(id, "why should I return it?");
+
+        assertThat(say(id, "i already told you, i never ordered it")).contains("passed your return request");
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"no", "no, I don't want to cancel", "I didn't ask to cancel", "no no I never said return it",
+        "i did not cancel", "ok no", "ok wait", "no, thank you", "yes but dont return it yet",
+        "pakka wapas nahi karna", "ரிட்டர்ன் வேண்டாம்", "திருப்பி அனுப்ப வேண்டாம்"})
+    void aRefusalStillKeepsTheParcel(String second) {
+        String id = start("AWB1");
+        say(id, "i want to return this");
+
+        assertThat(say(id, second)).containsPattern(NOTHING_CHANGED);
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"👎", "will I get a refund if I return it?"})
     void aReturnQuestionDoesNotStayOpen(String between) {

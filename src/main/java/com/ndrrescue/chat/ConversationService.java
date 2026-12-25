@@ -594,10 +594,13 @@ public class ConversationService {
             if (asked && (Rules.clearYes(text) || Rules.confirmsReturn(text) || Rules.insistsOnReturn(text))) {
                 return returnParcel(chat);
             }
-            if (asked && (Rules.deny(text) || Rules.negated(text))) {
+            if (asked && (Rules.bareNo(text) || Rules.refusesReturn(text))) {
                 return chat.say().kept();
             }
-            ask(chat.id(), "RETURN", null);
+            if (asked && !Rules.question(text)) {
+                return returnUnsure(chat);
+            }
+            ask(chat.id(), "RETURN", asked ? chat.askBody() : null);
             return chat.say().askReturn();
         }
 
@@ -655,6 +658,9 @@ public class ConversationService {
             return affirmed(chat, said, today, text);
         }
         if (Rules.deny(text) && chat.askKind() != null) {
+            if ("RETURN".equals(chat.askKind()) && pressesWithoutRefusing(text)) {
+                return returnUnsure(chat);
+            }
             if ("ADDRESS".equals(chat.askKind())) {
                 ask(chat.id(), null, null);
             }
@@ -777,6 +783,8 @@ public class ConversationService {
         boolean guessOpen = "GUESS".equals(find(chat.id()).orElseThrow().askKind());
         if (guessOpen) {
             // the other wish waits: it is asked for again after this answer
+        } else if (intents.contains(Label.Intent.RETURN) && "RETURN".equals(chat.askKind())) {
+            replies.add(returnUnsure(chat));
         } else if (intents.contains(Label.Intent.RETURN)) {
             ask(chat.id(), "RETURN", null);
             replies.add(chat.say().askReturn());
@@ -799,8 +807,7 @@ public class ConversationService {
         if ("yes".equals(label.yesNo())) {
             // A model's yes never completes anything: the customer is asked again, plainly.
             if ("RETURN".equals(chat.askKind())) {
-                ask(chat.id(), "RETURN", null);
-                return Optional.of(chat.say().askReturn());
+                return Optional.of(returnUnsure(chat));
             }
             if ("PAY".equals(chat.askKind())) {
                 ask(chat.id(), "PAY", null);
@@ -808,7 +815,11 @@ public class ConversationService {
             }
             return Optional.of(chat.say().clarify());
         }
-        return "no".equals(label.yesNo()) ? Optional.of(chat.say().kept()) : Optional.empty();
+        if (!"no".equals(label.yesNo())) {
+            return Optional.empty();
+        }
+        return Optional.of("RETURN".equals(chat.askKind()) && pressesWithoutRefusing(text)
+                ? returnUnsure(chat) : chat.say().kept());
     }
 
     /** "Yes" answers the open question; with no question it confirms what was already done. */
@@ -816,8 +827,17 @@ public class ConversationService {
         if ("RETURN".equals(chat.askKind()) && Rules.confirmsReturn(text)) {
             return returnParcel(chat);
         }
-        if (("RETURN".equals(chat.askKind()) || "PAY".equals(chat.askKind()) || "GUESS".equals(chat.askKind()))
-                && !Rules.clearYes(text)) {
+        if ("RETURN".equals(chat.askKind()) && !Rules.clearYes(text)) {
+            if (Rules.question(text)) {
+                ask(chat.id(), "RETURN", chat.askBody());
+                return chat.say().askReturn();
+            }
+            // "ok no" and "ok wait" hold the return back; anything else is not clear enough either way
+            boolean held = Rules.refusesReturn(text) || Rules.holdingBack(text)
+                    || (Rules.negated(text) && !Rules.pressesReturn(text));
+            return held ? chat.say().kept() : returnUnsure(chat);
+        }
+        if (("PAY".equals(chat.askKind()) || "GUESS".equals(chat.askKind())) && !Rules.clearYes(text)) {
             return chat.say().kept(); // "ok no" and "ok wait" are not a yes
         }
         if ("RETURN".equals(chat.askKind())) {
@@ -888,6 +908,27 @@ public class ConversationService {
         return beforeStop()
                 ? decisions.writeBeforeStop(chat.id(), apiKey, chat.awb(), kind, request, deadline())
                 : decisions.write(chat.id(), apiKey, chat.awb(), kind, request, deadline());
+    }
+
+    private static boolean pressesWithoutRefusing(String text) {
+        return !Rules.bareNo(text) && !Rules.question(text) && !Rules.refusesReturn(text) && Rules.pressesReturn(text);
+    }
+
+    /**
+     * The customer presses for the return but has not plainly said yes: ask once more, then leave it to the
+     * desk. Nothing here writes, and a plain yes is still the only thing that returns a parcel.
+     */
+    private String returnUnsure(Conversation chat) {
+        if (!"again".equals(chat.askBody())) {
+            ask(chat.id(), "RETURN", "again");
+            return chat.say().askReturnAgain();
+        }
+        ask(chat.id(), null, null);
+        db.sql("UPDATE conversations SET needs_human = true WHERE id = ?").param(chat.id()).update();
+        db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, 'RETURN_UNSURE', ?)")
+                .params(chat.keyHash(), chat.awb(), chat.id().toString())
+                .update();
+        return chat.say().returnToDesk();
     }
 
     private boolean corrects(Conversation chat, AddressReader.Address said, String raw, String text) {

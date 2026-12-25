@@ -134,6 +134,19 @@ class DeskTest {
     }
 
     @Test
+    void anUnsureReturnReachesTheDeskWithItsReason() {
+        UUID id = start("EVAL");
+        say(id, "i want to return this");
+        say(id, "i said i never ordered it");
+        assertThat(queue()).doesNotContain("AWB1");
+
+        say(id, "no really, i didnt order anything");
+
+        assertThat(queue()).contains("AWB1", "Return asked for but not confirmed");
+        assertThat(chat(id)).contains("the parcel is not marked for return");
+    }
+
+    @Test
     void handledLeavesTheQueueIsOnTheTimelineAndTouchesNothingElse() {
         UUID id = needingAPerson("EVAL");
         assertThat(queue()).contains("AWB1", "Mark as handled");

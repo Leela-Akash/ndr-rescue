@@ -259,6 +259,24 @@ record Templates(Lang lang) {
                 "பார்சலை விற்பனையாளருக்குத் திருப்பி அனுப்பவா? உறுதி செய்ய ஆம் என்று சொல்லுங்கள், அல்லது டெலிவரி நாளைச் சொல்லுங்கள்.");
     }
 
+    /** The second ask, when the customer presses for a return without a plain yes. */
+    String askReturnAgain() {
+        return t("To be sure: reply with just \"yes\" to return this parcel to the seller, or tell me a delivery day.",
+                "Pakka karne ke liye: parcel seller ko wapas bhejna hai to sirf \"haan\" likhein, "
+                        + "ya delivery ka din batayein.",
+                "पक्का करने के लिए: पार्सल विक्रेता को वापस भेजना है तो सिर्फ़ \"हाँ\" लिखें, या डिलीवरी का दिन बताएँ।",
+                "உறுதி செய்ய: பார்சலைத் திருப்பி அனுப்ப \"ஆம்\" என்று மட்டும் எழுதுங்கள், "
+                        + "அல்லது டெலிவரி நாளைச் சொல்லுங்கள்.");
+    }
+
+    String returnToDesk() {
+        return t("I have passed your return request to our team. The parcel is not marked for return yet.",
+                "Aapki return wali baat hamari team tak pahuncha di hai. Parcel abhi return ke liye mark nahi hua hai.",
+                "आपकी वापसी की बात हमारी टीम तक पहुँचा दी है। पार्सल अभी वापसी के लिए दर्ज नहीं हुआ है।",
+                "உங்கள் ரிட்டர்ன் கோரிக்கையை எங்கள் குழுவிடம் சேர்த்துள்ளோம். "
+                        + "பார்சல் இன்னும் திருப்பி அனுப்பப் பதிவாகவில்லை.");
+    }
+
     String returnDone() {
         return t("Done. Your parcel is marked to be returned to the seller.",
                 "Ho gaya. Parcel seller ko return ke liye mark ho gaya.",

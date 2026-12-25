@@ -613,6 +613,30 @@ final class Rules {
         return any(DENY, normalise(text));
     }
 
+    /** "I didn't ask to cancel", "रिटर्न नहीं करना": the parcel is to be kept. */
+    private static final List<Pattern> REFUSES_RETURN = patterns(
+            "\\b(don'?t|do not|didn'?t|did not|never|not|no)( (want|wanted|ask|asked|say|said|tell|told|mean|meant))?"
+                    + "( (you|me|us))?( (to|for|a|the|any))? (cancel\\w*|return\\w*|send(ing)? (it |this )?back|rto)\\b",
+            "\\b(return|cancel|wapas|wapsi|vapas)\\b.{0,12}\\b(nahi|nahin|mat|na)\\b"
+                    + "|\\b(nahi|nahin|mat)\\b.{0,12}\\b(return|cancel|wapas)\\b",
+            "(रिटर्न|वापस|वापसी|कैंसल|कैंसिल|रद्द).{0,8}(नहीं|मत)|(नहीं|मत).{0,8}(रिटर्न|वापस|वापसी|कैंसल|कैंसिल|रद्द)",
+            "(ரிட்டர்ன்|ரத்து|கேன்சல்|திருப்பி|திரும்ப).{0,12}(வேண்டா|வேணாம்|பண்ணாத|பண்ணாதீ|செய்யாத|அனுப்பாத)");
+
+    static boolean refusesReturn(String text) {
+        return keeps(text) || any(REFUSES_RETURN, normalise(text));
+    }
+
+    /** Still about sending it back, or about having said so already. */
+    private static final List<Pattern> PRESSES = patterns(
+            "\\b(return\\w*|cancel\\w*|wapas|wapsi|vapas|rto)\\b|ரிட்டர்ன்|ரத்து|கேன்சல்|திருப்பி|திரும்ப"
+                    + "|रिटर्न|वापस|वापसी|कैंसल|कैंसिल|रद्द",
+            "\\b(i said|i told|i already|already (said|told)|told you|bola|boli|bol (chuka|chuki|diya)|kaha na"
+                    + "|keh (diya|chuka))\\b|कह (दिया|चुका)|बोल (दिया|चुका)|கூறினேன்|சொன்னேன்|சொல்லிட்டேன்");
+
+    static boolean pressesReturn(String text) {
+        return returnIt(text) || unwanted(text) || any(PRESSES, normalise(text));
+    }
+
     /** One word of refusal, as in answering "shall we return it?" with "no". */
     static boolean bareNo(String text) {
         return deny(text) && normalise(text).split("\\s+").length == 1;

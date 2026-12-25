@@ -78,6 +78,9 @@ public class ConsoleQueries {
             + " THEN 'The customer wrote again after it was handled' "
             + "WHEN " + CORRECTION + " THEN 'Address correction: the saved address has not changed' "
             + "WHEN c.needs_human AND " + CLOSED + " THEN 'Parcel closed, no more changes' "
+            + "WHEN c.needs_human AND EXISTS (SELECT 1 FROM events u WHERE u.key_hash = c.key_hash "
+            + "AND u.awb = c.awb AND u.type = 'RETURN_UNSURE' AND u.detail = c.id::text) "
+            + "THEN 'Return asked for but not confirmed' "
             + "WHEN c.needs_human THEN 'The brand does not allow the change' "
             + "WHEN " + WROTE_SINCE + " THEN 'The customer wrote again after it was handled' "
             + "ELSE 'No reply after the reminder' END";
