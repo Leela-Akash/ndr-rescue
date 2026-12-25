@@ -41,12 +41,17 @@ flowchart LR
 4. A write goes through `DecisionService`: the decision and its idempotency key are saved, then sent.
    If it has to wait for a free TMS call, STOP and takeover are checked again just before sending.
 5. The reply comes from a fixed template, so nothing can promise a refund or a discount.
+6. A customer who clearly asks for a person is put in "Needs a person" and told so, with no call or time
+   promised; nothing is written for that. A clear request in the same message is still carried out, unless
+   it is conditional or wanted only afterwards. A question asked earlier (return, payment) is dropped, so a
+   "yes" in that message completes nothing. Plain patterns in four languages find these requests; they
+   will miss some wordings, and the agent then answers as before.
 
 ## Data model
 
 | Table | One row is | Notable columns |
 |---|---|---|
-| `conversations` | one chat about one shipment | `source` (EVAL, WEB, FEED), `attempted_at` (when delivery failed), `key_hash`, `key_enc` (AES-GCM), `ask_kind` (open question), `draft_*`, `booked_*`, `opted_out`, `taken_over`, `needs_human`, `reminded_at`, `city` |
+| `conversations` | one chat about one shipment | `source` (EVAL, WEB, FEED), `attempted_at` (when delivery failed), `key_hash`, `key_enc` (AES-GCM), `ask_kind` (open question), `draft_*`, `booked_*`, `opted_out`, `taken_over`, `needs_human`, `asked_person_at`, `reminded_at`, `city` |
 | `messages` | one message in or out | `direction`, `body`, `by_ops` |
 | `decisions` | one change the customer decided on | `id` = idempotency key, exact `body`, `status` (PENDING, UNKNOWN, SUCCEEDED, FAILED, SUPERSEDED) |
 | `events` | one line of a shipment's timeline | `type`, `detail` (never message or address text) |

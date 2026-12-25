@@ -380,7 +380,8 @@ public class ConversationService {
             ask(chat.id(), null, null);
             chat = find(chat.id()).orElseThrow();
         }
-        if (isRequest(rest) && !Rules.personFirst(text)) {
+        // The whole message is looked at: the "if" may be in the part that asked for the person.
+        if (isRequest(rest) && !Rules.personFirst(text) && !Rules.conditional(text) && !Rules.hedged(text)) {
             String done = reply(chat, rest);
             return done.equals(chat.say().optedOut()) ? done : chat.say().askedPerson(false) + " " + done;
         }

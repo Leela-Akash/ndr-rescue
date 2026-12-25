@@ -49,7 +49,11 @@ class UnderstandingTest {
         "parcel nahi aaya mujhe customer care se baat karni hai", "पार्सल नहीं आया मुझे कस्टमर केयर से बात करनी है",
         "I did not get my parcel I want to talk to a person", "no I want to talk to a person",
         "I want to talk to a person not a bot", "kisi se baat karni hai", "agent se baat karni hai",
-        "एजेंट से बात कराओ"})
+        "एजेंट से बात कराओ",
+        "courier nahi aaya customer care se baat karni hai", "the delivery boy never came I want to talk to a person",
+        "customer care se baat karao parcel nahi aaya", "कस्टमर केयर से बात कराओ पार्सल नहीं आया",
+        "customer care se baat karao nahi to cancel",
+        "டெலிவரி செய்யவில்லை எனக்கு ஒருவரிடம் பேச வேண்டும்"})
     void clearlyAsksForAPerson(String text) {
         assertThat(Rules.wantsPerson(text)).isTrue();
     }
@@ -67,7 +71,8 @@ class UnderstandingTest {
         "delivery wale insaan se baat karni hai", "डिलीवरी वाले इंसान से बात करनी है",
         "டெலிவரி செய்யும் நபரிடம் பேச வேண்டும்", "I want to talk to the executive delivering my parcel",
         "delivery agent se baat karni hai abhi", "do not connect me to customer care",
-        "no need to connect me to an agent", "customer care se baat karni nahi hai"})
+        "no need to connect me to an agent", "customer care se baat karni nahi hai",
+        "ghar pe kisi se baat karna padega, kal batata hu", "घर पर किसी से बात करना पड़ेगा"})
     void otherTalkOfPeopleIsNotAsking(String text) {
         assertThat(Rules.wantsPerson(text)).isFalse();
     }

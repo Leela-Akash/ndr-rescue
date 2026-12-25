@@ -79,6 +79,11 @@ then carried out, then the opt-out goes to the TMS, then one last reply. Anythin
 only plain request words are accepted, because nothing can be asked afterwards. A return is done only if we
 had already asked "return it?" and this is the yes.
 
+**What if the customer asks for a person?**
+The chat goes to "Needs a person" with that reason, and one fixed reply says the team can see the chat. It
+promises no call and no time. The agent stays on: if they then give a day, it books it. "Delivery person" or
+"wrong person" does not count.
+
 **13. Why ask before a return but not before a reschedule?**
 A return cannot be undone. A wrong day can be changed, and the reply states what was booked.
 

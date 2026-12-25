@@ -86,6 +86,7 @@ class DemoServer {
         UUID silent = chat("WEB", "Mamaearth", "CUSTOMER_NOT_REACHABLE", 7);
         db.sql("UPDATE conversations SET reminded_at = now() - interval '4 minutes' WHERE id = ?").param(silent).update();
         file(silent, "Mamaearth", 7);
+        file(chat("WEB", "Plum", "CUSTOMER_NOT_REACHABLE", 5, "call centre se baat karni hai"), "Plum", 5);
         file(chat("FEED", "boAt", "CUSTOMER_NOT_REACHABLE", 3, "நாளை காலை அனுப்புங்கள்"), "boAt", 3);
         TMS.reset();
     }

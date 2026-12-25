@@ -469,6 +469,18 @@ class DeskTest {
         assertThat(TMS.writes).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "I will pay online, if not possible I want to talk to a person",
+        "deliver tomorrow morning, maybe I want to talk to a person"})
+    void aConditionalMessageWritesNothingBesideARequestForAPerson(String text) {
+        UUID id = start("WEB");
+
+        replies(id, text);
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
     @Test
     void theReasonDoesNotStayAfterItWasHandled() {
         UUID id = start("EVAL");
