@@ -362,8 +362,13 @@ public class ConversationService {
                 .params(chat.keyHash(), chat.awb())
                 .update();
         String rest = Rules.withoutPersonRequest(text);
+        // "just message me" beside it is a choice of channel: those words are not for the model, here or below.
+        boolean writes = Rules.writesInstead(rest);
+        if (writes) {
+            rest = Rules.withoutWritesInstead(rest);
+        }
         // A STOP in words only the model can read must not be lost beside the request.
-        if (!Rules.writesInstead(rest) && Rules.mentionsContact(CALL_CENTRE.matcher(text).replaceAll(" "))
+        if (!writes && Rules.mentionsContact(CALL_CENTRE.matcher(text).replaceAll(" "))
                 && label(chat, text).map(Label::intents).orElse(List.of()).contains(Label.Intent.STOP_MESSAGES)) {
             optOut(chat);
             return chat.say().optedOut();
@@ -408,7 +413,7 @@ public class ConversationService {
             case "RETURN" -> chat.say().askReturn();
             case "PAY" -> chat.say().askPay();
             case "GUESS" -> chat.say().confirmGuess(chat.draftDate(), chat.draftSlot());
-            case "ADDRESS" -> chat.say().askAddress(missing(draft(chat)));
+            case "ADDRESS" -> missing(draft(chat)).isEmpty() ? "" : chat.say().askAddress(missing(draft(chat)));
             default -> chat.bookedDate() == null && chat.doneKind() == null ? chat.say().askDayAndTime() : "";
         };
         return again.isEmpty() ? here : here + " " + again;

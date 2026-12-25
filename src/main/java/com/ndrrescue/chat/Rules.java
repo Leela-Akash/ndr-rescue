@@ -231,7 +231,7 @@ final class Rules {
             "\\b(correct|right|fine|ok|okay|sahi|theek|thik)\\b|सही|ठीक|சரி",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern NOT_THIS_NUMBER = Pattern.compile(
-            "\\bnot \\d|\\d,? (nahi|nahin|नहीं|इल्ला|இல்ல|அல்ல)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            "\\bnot \\d|\\d,? (nahi|nahin|नहीं|இல்ல|அல்ல)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     static boolean correctsAddress(String text) {
         String said = normalise(text);

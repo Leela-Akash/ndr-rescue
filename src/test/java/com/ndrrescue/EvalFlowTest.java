@@ -437,6 +437,17 @@ class EvalFlowTest {
     }
 
     @Test
+    void besideAPersonRequestTheChannelWordsNeverReachTheModel() {
+        llm.answer = new Label(List.of(Label.Intent.STOP_MESSAGES), null, null, null); // a model may misread it
+        String id = start("AWB1");
+
+        String reply = say(id, "I want to talk to a person. Don't call me, just message me. Tomorrow morning please");
+
+        assertThat(reply).doesNotContain("opted out");
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
+
+    @Test
     void anOpenReturnQuestionIsPutAgainNotAnsweredByThatRequest() {
         String id = start("AWB1");
         say(id, "cancel it");
