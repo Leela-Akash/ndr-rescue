@@ -163,3 +163,21 @@ button.example span { font-size: 12px; overflow: hidden; text-overflow: ellipsis
 @media (max-width: 1000px) {
   .chat-page { grid-template-columns: minmax(0, 560px); }
 }
+
+/* The guide page. */
+.page.narrow { max-width: 900px; }
+.hero h1 { font-size: 30px; line-height: 1.2; margin-bottom: 8px; }
+.hero p { margin: 8px 0; max-width: 68ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; counter-reset: step; }
+.flow li { position: relative; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--brand);
+  border-radius: var(--radius); padding: 10px; font-size: 13px; color: var(--muted); }
+.flow li b { display: block; color: var(--ink); font-size: 14px; }
+.flow li:not(:last-child)::after { content: "→"; position: absolute; right: -15px; top: 40%; color: var(--muted); }
+.tour li { margin: 8px 0; }
+
+@media (max-width: 760px) {
+  .flow { grid-template-columns: 1fr; }
+  .flow li:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -19px; }
+  .hero h1 { font-size: 24px; }
+}
