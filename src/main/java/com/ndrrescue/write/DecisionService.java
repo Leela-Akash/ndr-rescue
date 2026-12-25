@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -137,6 +138,7 @@ public class DecisionService {
             if (wroteBefore(keyHash, awb, kind, request)) {
                 switch (check(apiKey, awb, kind, request, deadline)) {
                     case YES -> {
+                        note(keyHash, awb, "WRITE_ALREADY_THERE", kind.name());
                         saveDone(conversationId, kind, request.toString());
                         return Result.DONE;
                     }
@@ -327,13 +329,23 @@ public class DecisionService {
                 && closed(decision.keyHash(), decision.awb())) {
             return finish(decision, "SUPERSEDED", Result.REJECTED); // returned while this one was waiting
         }
+        // Counted only for the timeline: how often this request really went out.
+        AtomicInteger sends = new AtomicInteger();
         try {
             tms.write(apiKey, decision.awb(), decision.kind().path(), decision.body(), decision.id().toString(),
-                    deadline, () -> decision.kind() == WriteKind.OPT_OUT
-                            || ((beforeStop || !stopRecorded(decision.keyHash(), decision.awb()))
-                                    && !takenOver(decision.conversationId())));
+                    deadline, () -> {
+                        boolean wanted = decision.kind() == WriteKind.OPT_OUT
+                                || ((beforeStop || !stopRecorded(decision.keyHash(), decision.awb()))
+                                        && !takenOver(decision.conversationId()));
+                        if (wanted) {
+                            sends.incrementAndGet();
+                        }
+                        return wanted;
+                    });
+            noteRetries(decision, sends.get());
             return finish(decision, "SUCCEEDED", Result.DONE);
         } catch (TmsException e) {
+            noteRetries(decision, sends.get());
             if (TmsClient.WITHDRAWN.equals(e.code())) {
                 return finish(decision, "SUPERSEDED",
                         !beforeStop && stopRecorded(decision.keyHash(), decision.awb())
@@ -343,9 +355,28 @@ public class DecisionService {
                 return finish(decision, "FAILED", "OPTED_OUT".equals(e.code()) ? Result.OPTED_OUT : Result.REJECTED);
             }
             // We got no usable answer. The write may still have happened: look before giving up.
-            return isOnShipment(decision, apiKey, deadline)
-                    ? finish(decision, "SUCCEEDED", Result.DONE)
-                    : finish(decision, "UNKNOWN", Result.UNCONFIRMED);
+            if (!isOnShipment(decision, apiKey, deadline)) {
+                return finish(decision, "UNKNOWN", Result.UNCONFIRMED);
+            }
+            note(decision.keyHash(), decision.awb(), "WRITE_VERIFIED", decision.kind().name());
+            return finish(decision, "SUCCEEDED", Result.DONE);
+        }
+    }
+
+    private void noteRetries(Decision decision, int sends) {
+        if (sends > 1) {
+            note(decision.keyHash(), decision.awb(), "WRITE_RETRIED", decision.kind().name() + " " + sends);
+        }
+    }
+
+    /** A line for the timeline. It must never change what happens to the write, so a failure is only logged. */
+    private void note(String keyHash, String awb, String type, String detail) {
+        try {
+            db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, ?, ?)")
+                    .params(keyHash, awb, type, detail)
+                    .update();
+        } catch (RuntimeException e) {
+            log.warn("Timeline line {} not recorded: {}", type, e.getClass().getSimpleName());
         }
     }
 
