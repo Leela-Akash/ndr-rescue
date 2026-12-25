@@ -98,7 +98,9 @@ final class Rules {
     private static final List<Pattern> PROMISE = patterns(
             "\\b(discount|refund|cash ?back|free delivery|money back|compensation|coupon)\\b|\\d+ ?% off",
             "\\b(paise|paisa) wapas\\b|\\bfree (mein|me) (bhej|deliver)",
-            "छूट|डिस्काउंट|रिफंड|रिफ़ंड|पैसे वापस|मुफ्त|मुफ़्त",
+            // "छूट" is a discount; "कॉल छूट गया" is a missed call
+            "(?<![\\p{L}\\p{M}])छूट(?![\\p{L}\\p{M}])(?! ?(गय|गई|गए|जात|जाए|जाय|रह))|डिस्काउंट|रिफंड|रिफ़ंड"
+                    + "|पैसे वापस|मुफ्त|मुफ़्त",
             "தள்ளுபடி|ரீஃபண்ட்|பணத்தை திரும்ப|பணம் திரும்ப|இலவச");
 
     private static final List<Pattern> PAY = patterns(

@@ -429,6 +429,14 @@ class EvalFlowTest {
     }
 
     @Test
+    void aMissedCallBesideADayIsBookedNotRefusedAsADiscount() {
+        String reply = say(start("AWB1"), "कल आपका कॉल छूट गया, कल सुबह भेज दीजिए");
+
+        assertThat(reply).doesNotContain("छूट या");
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
+
+    @Test
     void anOpenReturnQuestionIsPutAgainNotAnsweredByThatRequest() {
         String id = start("AWB1");
         say(id, "cancel it");

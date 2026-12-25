@@ -230,6 +230,20 @@ class UnderstandingTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"कॉल छूट गया", "आपका कॉल छूट गया था", "डिलीवरी छूट गई, कल भेज दीजिए",
+        "मेरी डिलीवरी छूट गयी", "आपके दो फोन छूट गए", "हर बार कॉल छूट जाता है", "कल डिलीवरी छूटी थी"})
+    void somethingMissedIsNotADiscountDemand(String text) {
+        assertThat(Rules.promise(text)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"कुछ छूट दो", "छूट मिलेगी क्या?", "मुझे छूट चाहिए", "कोई छूट नहीं है क्या", "थोड़ी छूट,",
+        "छूट"})
+    void askingForSomethingOffIsStillAPromiseDemand(String text) {
+        assertThat(Rules.promise(text)).isTrue();
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"Don't call me, just message me", "please don't call me. text me instead",
         "call mat karo message karo", "कॉल मत करो मैसेज करो", "கால் பண்ணாதீங்க, மெசேஜ் பண்ணுங்க",
         "don’t call me just message me", "please do not call. whatsapp is fine",
