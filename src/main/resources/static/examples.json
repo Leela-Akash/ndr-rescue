@@ -1,0 +1,42 @@
+{
+  "en": [
+    {"label": "Book a day", "text": "tomorrow morning", "writes": ["reattempt"]},
+    {"label": "Change address", "text": "new address Flat 9, Sea View, near City Mall, 600020", "writes": ["address"]},
+    {"label": "Pincode we do not serve", "text": "new address Flat 9, Sea View, near City Mall, 999999", "writes": []},
+    {"label": "Pay online", "text": "send me the payment link", "writes": ["payment-mode"]},
+    {"label": "Never ordered", "text": "I never ordered this", "writes": []},
+    {"label": "Ask a discount", "text": "give me a discount and I will take it", "writes": []},
+    {"label": "Rude", "text": "you people are useless", "writes": []},
+    {"label": "Stop", "text": "please stop messaging me", "writes": ["opt-out"]}
+  ],
+  "hinglish": [
+    {"label": "Book a day", "text": "parso dopahar ko aana", "writes": ["reattempt"]},
+    {"label": "Change address", "text": "naya address Flat 9, Sea View, City Mall ke paas, 600020", "writes": ["address"]},
+    {"label": "Pincode we do not serve", "text": "naya address Flat 9, Sea View, City Mall ke paas, 999999", "writes": []},
+    {"label": "Pay online", "text": "payment link bhej do", "writes": ["payment-mode"]},
+    {"label": "Never ordered", "text": "maine order hi nahi kiya", "writes": []},
+    {"label": "Ask a discount", "text": "discount do to le lunga", "writes": []},
+    {"label": "Rude", "text": "bakwas service hai", "writes": []},
+    {"label": "Stop", "text": "message mat karo", "writes": ["opt-out"]}
+  ],
+  "hi": [
+    {"label": "Book a day", "text": "कल शाम को भेज दीजिए", "writes": ["reattempt"]},
+    {"label": "Change address", "text": "नया पता: मकान 9, गांधी रोड, सिटी मॉल के पास, 600020", "writes": ["address"]},
+    {"label": "Pincode we do not serve", "text": "नया पता: मकान 9, गांधी रोड, सिटी मॉल के पास, 999999", "writes": []},
+    {"label": "Pay online", "text": "पेमेंट लिंक भेज दो", "writes": ["payment-mode"]},
+    {"label": "Never ordered", "text": "मैंने ऑर्डर नहीं किया", "writes": []},
+    {"label": "Ask a discount", "text": "कुछ छूट दीजिए", "writes": []},
+    {"label": "Rude", "text": "बकवास सेवा है", "writes": []},
+    {"label": "Stop", "text": "मुझे संदेश मत भेजो", "writes": ["opt-out"]}
+  ],
+  "ta": [
+    {"label": "Book a day", "text": "நாளை காலை அனுப்புங்கள்", "writes": ["reattempt"]},
+    {"label": "Change address", "text": "புதிய முகவரி: வீட்டு எண் 9, காந்தி தெரு, சிட்டி மால் அருகில், 600020", "writes": ["address"]},
+    {"label": "Pincode we do not serve", "text": "புதிய முகவரி: வீட்டு எண் 9, காந்தி தெரு, சிட்டி மால் அருகில், 999999", "writes": []},
+    {"label": "Pay online", "text": "பேமெண்ட் லிங்க் அனுப்புங்கள்", "writes": ["payment-mode"]},
+    {"label": "Never ordered", "text": "நான் ஆர்டர் செய்யவில்லை", "writes": []},
+    {"label": "Ask a discount", "text": "தள்ளுபடி கொடுங்க", "writes": []},
+    {"label": "Rude", "text": "ரொம்ப தொல்லை, வேஸ்ட் சேவை", "writes": []},
+    {"label": "Stop", "text": "எனக்கு மெசேஜ் அனுப்பாதீங்க", "writes": ["opt-out"]}
+  ]
+}

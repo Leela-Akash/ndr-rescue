@@ -128,3 +128,38 @@ input, select { font: inherit; color: inherit; background: #fff; border: 1px sol
   .split { grid-template-columns: minmax(0, 1fr); }
   .bubble { max-width: 92%; }
 }
+
+/* The customer's side. */
+.chat-page { grid-template-columns: minmax(0, 560px) minmax(0, 400px); justify-content: center; align-items: start; }
+.phone { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 6px 24px rgba(21, 33, 43, .10); }
+.phone-head { background: var(--brand); color: #fff; padding: 10px 16px; }
+.phone-head h1 { font-size: 17px; margin: 0; }
+.phone-head small { font-size: 12px; }
+.setup { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.setup label { display: grid; font-size: 12px; color: var(--muted); }
+.setup select { color: var(--ink); font-size: 14px; }
+.wall { background: #edf2f1; margin: 0; padding: 14px; height: 340px; overflow-y: auto; }
+.wall .bubble { background: #fff; box-shadow: var(--shadow); }
+.wall .bubble.OUT { background: #cfeae5; }
+.wall .bubble.ops { background: var(--warn-soft); }
+.typing, .status { margin: 0; padding: 4px 14px; font-size: 13px; color: var(--muted); }
+.typing span { display: inline-block; width: 6px; height: 6px; margin-right: 2px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+.typing span:nth-child(2) { animation-delay: .2s; }
+.typing span:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+.examples { padding: 6px 14px; border-top: 1px solid var(--line); }
+.examples p { margin: 6px 0 0; }
+.tabs, .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips { margin-top: 6px; }
+button.tab { min-height: 30px; padding: 2px 12px; background: #fff; color: var(--brand); border-radius: 999px; font-size: 13px; }
+button.tab[aria-pressed="true"] { background: var(--brand); color: #fff; }
+button.example { display: grid; justify-items: start; text-align: left; background: #fff; color: var(--ink); border-color: var(--line);
+  padding: 4px 10px; font-weight: 400; max-width: 100%; }
+button.example:hover { background: var(--brand-soft); }
+button.example b { font-size: 12px; color: var(--brand); }
+button.example span { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.phone .send { padding: 10px 14px; margin: 0; border-top: 1px solid var(--line); }
+
+@media (max-width: 1000px) {
+  .chat-page { grid-template-columns: minmax(0, 560px); }
+}

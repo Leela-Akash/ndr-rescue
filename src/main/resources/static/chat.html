@@ -3,72 +3,106 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NDR Rescue - demo chat</title>
-<style>
-*{box-sizing:border-box}
-body{font:15px/1.4 system-ui,sans-serif;margin:0;background:#e7ded5;height:100dvh;display:flex;justify-content:center}
-main{display:flex;flex-direction:column;width:100%;max-width:520px;background:#efe7de;height:100%}
-header{background:#075e54;color:#fff;padding:10px 14px}
-header h1{font-size:17px;margin:0}header small{opacity:.9}header a{color:#fff}
-#setup{padding:12px 14px;background:#fff;display:flex;flex-wrap:wrap;gap:8px}
-select,input,button{font:inherit;padding:8px;border:1px solid #bbb;border-radius:6px}
-button{background:#075e54;color:#fff;border:0;cursor:pointer}button:disabled{opacity:.5}
-#log{flex:1;overflow-y:auto;padding:12px}
-.msg{max-width:85%;padding:8px 12px;border-radius:10px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;background:#fff}
-.you{margin-left:auto;background:#d9fdd3}.desk{background:#ffe7b3}
-.msg b{display:block;font-size:12px;color:#075e54}
-#status{padding:4px 14px;font-size:13px;color:#444}
-form.send{display:flex;gap:8px;padding:10px}form.send input{flex:1;min-width:0}
-</style>
+<link rel="stylesheet" href="/app.css">
 </head>
 <body>
-<main>
-  <header>
-    <h1>NDR Rescue - demo chat</h1>
-    <small>You are the customer whose delivery failed. Sandbox data only; do not type real details.
-      <br>Ops console: <a href="/console" target="_blank">/console</a> (user <b>demo</b>, password <b>rescue-demo</b>)</small>
-  </header>
-  <div id="setup">
-    <select id="reason" aria-label="Why the delivery failed">
-      <option value="CUSTOMER_NOT_REACHABLE">Customer not reachable</option>
-      <option value="ADDRESS_ISSUE">Address issue</option>
-      <option value="COD_NOT_READY">Cash not ready</option>
-      <option value="CUSTOMER_REFUSED">Customer refused</option>
-      <option value="FUTURE_DELIVERY_REQUESTED">Asked for a later date</option>
-    </select>
-    <select id="language" aria-label="Preferred language">
-      <option value="en">English</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option>
-    </select>
-    <button id="start">Start a failed delivery</button>
-  </div>
-  <div id="log" aria-live="polite"></div>
-  <div id="status" role="status">Choose a reason and press start. You can reply in English, Hinglish, Hindi or Tamil.</div>
-  <form class="send" id="send">
-    <input id="text" aria-label="Your message" placeholder="Type a message" maxlength="1000" autocomplete="off" disabled>
-    <button id="go" disabled>Send</button>
-  </form>
+<header class="top">
+  <a class="logo" href="/">NDR Rescue</a>
+  <nav aria-label="Main">
+    <a href="/console" target="_blank" rel="noopener">Console</a>
+    <a href="/chat.html" aria-current="page">Customer chat</a>
+    <a href="/">Guide</a>
+  </nav>
+  <span class="note">Demo data from the TMS sandbox: do not type real details</span>
+</header>
+<main class="page chat-page">
+  <section class="phone" aria-label="Chat as the customer">
+    <div class="phone-head">
+      <h1>Dellivery</h1>
+      <small id="awb">You are the customer whose delivery failed</small>
+    </div>
+    <div class="setup">
+      <label>Why it failed <select id="reason">
+        <option value="CUSTOMER_NOT_REACHABLE">Customer not reachable</option>
+        <option value="ADDRESS_ISSUE">Address issue</option>
+        <option value="COD_NOT_READY">Cash not ready</option>
+        <option value="CUSTOMER_REFUSED">Customer refused</option>
+        <option value="FUTURE_DELIVERY_REQUESTED">Asked for a later date</option>
+      </select></label>
+      <label>Language <select id="language">
+        <option value="en">English</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option>
+      </select></label>
+      <button id="start">Start a failed delivery</button>
+    </div>
+    <div id="log" class="log wall" role="log" aria-label="Messages"></div>
+    <p id="typing" class="typing" hidden><span></span><span></span><span></span> Agent is typing</p>
+    <p id="status" class="status" role="status">Choose a reason and press start.</p>
+    <div class="examples">
+      <div class="tabs" id="tabs" role="group" aria-label="Language of the examples"></div>
+      <div class="chips" id="chips"></div>
+      <p class="muted">Or stay silent: one reminder comes after about 2 minutes, and about 3 minutes later the chat joins the console's "Needs a person" queue.</p>
+    </div>
+    <form class="send" id="send">
+      <input id="text" aria-label="Your message" placeholder="Reply in English, Hinglish, Hindi or Tamil" maxlength="1000" autocomplete="off" disabled>
+      <button id="go" disabled>Send</button>
+    </form>
+  </section>
+
+  <aside class="panel tms" aria-labelledby="tms-title">
+    <h2 id="tms-title">What happened in the TMS</h2>
+    <p class="muted">For your demo shipment only, from this app's records of the courier's system.</p>
+    <ol class="timeline" id="steps" aria-live="polite"></ol>
+    <p class="empty" id="no-steps">Nothing yet. Start a failed delivery.</p>
+    <p id="open" hidden><a class="button secondary" target="_blank" rel="noopener">Open this chat in the ops console</a><br>
+      <span class="muted">Login: <b>demo</b>, password <b>rescue-demo</b>. Take it over there and reply as the desk.</span></p>
+  </aside>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let chat = null, idle = 0;
+const LANGUAGES = {en: 'English', hinglish: 'Hinglish', hi: 'हिन्दी', ta: 'தமிழ்'};
+let chat = null, idle = 0, busy = false, examples = {}, tab = 'en';
+
+// Text only, never HTML: everything shown can come from a person.
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function bubble(from, text, note) {
+  const box = el('div', 'bubble ' + (from === 'you' ? 'OUT' : 'IN') + (from === 'desk' ? ' ops' : ''));
+  box.append(el('b', from === 'you' ? 'visually-hidden' : '', from === 'you' ? 'You' : from === 'desk' ? 'Ops desk (a person)' : 'Agent'),
+      el('span', '', text), el('small', '', note));
+  return box;
+}
 
 function show(data) {
   chat = data;
-  $('log').replaceChildren(...data.messages.map(m => {
-    const box = document.createElement('div');
-    box.className = 'msg ' + m.from;
-    if (m.from !== 'you') {
-      const who = document.createElement('b');
-      who.textContent = m.from === 'desk' ? 'Ops desk (a person)' : 'Agent';
-      box.append(who);
-    }
-    box.append(m.text);   // text only, never HTML
-    return box;
-  }));
+  $('log').replaceChildren(...data.messages.map(m =>
+      bubble(m.from, m.text, m.from === 'you' ? m.at + ' ✓ received' : m.at)));
   $('log').scrollTop = $('log').scrollHeight;
-  const writes = data.writes.length ? 'Written to the TMS: ' + data.writes.join(', ') : 'Nothing written to the TMS yet';
-  $('status').textContent = data.awb + ' · ' + writes + (data.withDesk ? ' · a person has this chat' : '')
-      + (data.optedOut ? ' · opted out' : '');
-  $('text').disabled = $('go').disabled = false;
+  $('awb').textContent = 'Shipment ' + data.awb;
+  $('steps').replaceChildren(...data.steps.map(s => {
+    const item = el('li', s.tone);
+    item.append(el('time', '', s.at), el('span', '', s.text));
+    return item;
+  }));
+  $('no-steps').hidden = data.steps.length > 0;
+  $('open').hidden = false;
+  $('open').querySelector('a').href = '/console/chats/' + data.id;
+  const written = data.writes.some(w => w.endsWith('SUCCEEDED'));
+  $('status').textContent = data.optedOut ? 'You opted out. Start a new delivery to try again.'
+      : data.withDesk ? 'A person at the ops desk has this chat.'
+      : written ? 'Saved in the courier system. See the panel.' : 'Nothing changed in the courier system yet.';
+  enable();
+}
+
+function enable() {
+  const off = !chat || busy;
+  $('text').disabled = !chat;
+  $('go').disabled = off;
+  for (const button of $('chips').querySelectorAll('button')) button.disabled = off;
 }
 
 async function call(url, body) {
@@ -81,11 +115,38 @@ async function call(url, body) {
   return response.json();
 }
 
+async function send(text) {
+  if (!chat || busy || !text) return false;
+  busy = true;
+  enable();
+  $('log').append(bubble('you', text, 'sending…'));
+  $('log').scrollTop = $('log').scrollHeight;
+  $('typing').hidden = false;
+  let sent = false;
+  try {
+    const data = await call('/chat/api/' + chat.id + '/messages', {text});
+    busy = false;
+    show(data);
+    idle = 0;
+    sent = true;
+  } catch (e) {
+    $('log').lastChild.querySelector('small').textContent = 'not sent';
+    $('status').textContent = e.message;
+  }
+  busy = false;
+  $('typing').hidden = true;
+  enable();
+  return sent;
+}
+
 $('start').onclick = async () => {
   $('start').disabled = true;
   $('status').textContent = 'Creating a failed delivery in the sandbox…';
   try {
-    show(await call('/chat/api/start', {reason: $('reason').value, language: $('language').value}));
+    chat = null;
+    const data = await call('/chat/api/start', {reason: $('reason').value, language: $('language').value});
+    choose($('language').value);
+    show(data);
     idle = 0;
     $('text').focus();
   } catch (e) {
@@ -97,26 +158,40 @@ $('start').onclick = async () => {
 $('send').onsubmit = async event => {
   event.preventDefault();
   const text = $('text').value.trim();
-  if (!chat || !text) return;
+  if (!text || busy) return;
   $('text').value = '';
-  $('go').disabled = true;
-  try {
-    show(await call('/chat/api/' + chat.id + '/messages', {text}));
-    idle = 0;
-  } catch (e) {
-    $('status').textContent = e.message;
-    $('text').value = text;
-  }
-  $('go').disabled = false;
+  if (!await send(text)) $('text').value = text;
 };
+
+function choose(language) {
+  tab = language;
+  $('tabs').replaceChildren(...Object.entries(LANGUAGES).map(([code, name]) => {
+    const button = el('button', 'tab', name);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', code === tab);
+    button.onclick = () => choose(code);
+    return button;
+  }));
+  $('chips').replaceChildren(...(examples[tab] || []).map(example => {
+    const button = el('button', 'example');
+    button.type = 'button';
+    button.append(el('b', '', example.label), el('span', '', example.text));
+    button.onclick = () => send(example.text);
+    return button;
+  }));
+  enable();
+}
+
+fetch('/examples.json').then(r => r.json()).then(data => { examples = data; choose(tab); });
 
 // Replies from the desk and reminders arrive by themselves. It stops after 10 quiet minutes,
 // so an open tab does not keep the database awake.
 setInterval(async () => {
-  if (!chat || document.hidden || idle++ > 120) return;
+  if (!chat || busy || document.hidden || idle++ > 120) return;
   try {
     const data = await call('/chat/api/' + chat.id);
-    if (data.messages.length !== chat.messages.length || data.withDesk !== chat.withDesk) show(data);
+    if (data.messages.length !== chat.messages.length || data.steps.length !== chat.steps.length
+        || data.withDesk !== chat.withDesk) show(data);
   } catch (e) { /* the next tick tries again */ }
 }, 5000);
 </script>

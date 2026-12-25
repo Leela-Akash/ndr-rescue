@@ -1,6 +1,7 @@
 package com.ndrrescue.web;
 
 import com.ndrrescue.chat.ConversationService;
+import com.ndrrescue.console.DemoTimeline;
 import com.ndrrescue.tms.TmsClient;
 import com.ndrrescue.tms.TmsException;
 import com.ndrrescue.write.KeyVault;
@@ -48,10 +49,11 @@ class ChatController {
     record Text(String text) {
     }
 
-    record Line(String from, String text) {
+    record Line(String from, String text, String at) {
     }
 
-    record Chat(UUID id, String token, String awb, List<Line> messages, List<String> writes, boolean withDesk, boolean optedOut) {
+    record Chat(UUID id, String token, String awb, List<Line> messages, List<String> writes,
+                List<DemoTimeline.Entry> steps, boolean withDesk, boolean optedOut) {
     }
 
     private record State(String awb, boolean takenOver, boolean optedOut) {
@@ -64,8 +66,11 @@ class ChatController {
     private final KeyVault vault;
     private final Deque<Instant> starts = new ArrayDeque<>();
 
-    ChatController(ConversationService conversations, TmsClient tms, JdbcClient db,
+    private final DemoTimeline timeline;
+
+    ChatController(ConversationService conversations, TmsClient tms, JdbcClient db, DemoTimeline timeline,
                    KeyVault vault, @Value("${app.tms.demo-api-key}") String apiKey) {
+        this.timeline = timeline;
         this.vault = vault;
         this.conversations = conversations;
         this.tms = tms;
@@ -136,7 +141,8 @@ class ChatController {
                 .optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such demo chat"));
         List<Line> messages = db.sql("SELECT CASE WHEN direction = 'IN' THEN 'you' WHEN by_ops THEN 'desk' "
-                        + "ELSE 'agent' END AS \"from\", body AS text FROM messages WHERE conversation_id = ? "
+                        + "ELSE 'agent' END AS \"from\", body AS text, to_char(at AT TIME ZONE 'Asia/Kolkata', 'HH24:MI') AS at "
+                        + "FROM messages WHERE conversation_id = ? "
                         + "ORDER BY id")
                 .param(id)
                 .query(Line.class)
@@ -146,7 +152,8 @@ class ChatController {
                 .param(id)
                 .query(String.class)
                 .list();
-        return new Chat(id, vault.sign(id.toString()), state.awb(), messages, writes, state.takenOver(), state.optedOut());
+        return new Chat(id, vault.sign(id.toString()), state.awb(), messages, writes, timeline.of(id),
+                state.takenOver(), state.optedOut());
     }
 
     /** A TMS that is busy or down is a temporary problem, said plainly. */
