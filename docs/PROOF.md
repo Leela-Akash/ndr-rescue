@@ -1,8 +1,8 @@
 # Proof, requirement by requirement
 
-Checked on 25 Dec 2026. Live build `e2e8092` (`/health` shows it). Later commits change documents only.
+Checked on 25 Dec 2026. Live build `f4fe955` (`/health` shows it). Later commits change documents only.
 Rows below that name an older build were not repeated on this one, unless the next section says so.
-1115 tests, 0 failures, 1 skipped (a smoke test that needs a real TMS key); CI runs them on every push.
+1198 tests, 0 failures, 1 skipped (a smoke test that needs a real TMS key); CI runs them on every push.
 
 **Words used:** *live* = seen on the deployed app; *test* = an automated test (class and method);
 *local* = seen on a copy run on the developer's PC.
@@ -16,8 +16,26 @@ Rows below that name an older build were not repeated on this one, unless the ne
 | M3 agent per failure reason, customer's language, structured outcome | tests `booksInHinglishHindiAndTamilAndRepliesInTheSameLanguage`, `aMissingLandmarkIsAskedForAndAShortAnswerCompletesIt`, `aBadOrUnservedPincodeIsAskedAgainAndTheRestIsKept`, `returnsAreConfirmedFirstInEveryLanguage`. Live: rows below | last unseen set, before the final two fixes: 83.3% right on the first message, 90% after one "yes" ([EVAL.md](EVAL.md)) |
 | M3 confirms back, one reminder, polite close on refusal or abuse | every write is answered with what was done; `FeedReminderTest.oneReminderAndNeverASecond`; live on `87ba44c`: one reminder and no second one; live abuse and refund cases wrote nothing | |
 | M4 write-back and per-shipment timeline | live: re-attempt, address, payment link, return and opt-out read back from the TMS; `ConsoleTest.listsChatsWithFiltersTimelineAndMetricsAndNeverTheKey` | delivery itself: the sandbox reports none |
-| M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live on `87ba44c`: takeover, also in mid-message, demo address masking and self-refresh; local screenshots of the final layout on desktop and 390 px; live on `e2e8092`: the console on a desktop | on `e2e8092` a long "Opted out · …" label makes the console list scroll sideways on a phone |
+| M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live on `87ba44c`: takeover, also in mid-message, demo address masking and self-refresh; local screenshots of the final layout on desktop and 390 px; live on `e2e8092`: the console on a desktop; on `f4fe955`: no sideways scroll at 390 px and 800 px | not tried on a real phone |
 | M6 masked PII, no refund or discount promises, STOP | `addressesAndNumbersNeverReachTheModel`, `GroqClassifierTest.masksNumbersAndHoldsBackAddresses`, `stopWorksInEveryLanguage`, `stopOptsOutAndNothingIsEverSentAgain`. Live: refund, prompt injection and STOP-then-book in several languages | masking uses word lists: a name, or an address with none of the words, can pass |
+
+## Checked on build `f4fe955`
+
+- A parcel returned by the desk (`DLVA950100753`): four requests in four languages got "this parcel is closed"
+  and nothing was written.
+- 12 chats back to back through the eval endpoints: 12/12 correct in the TMS in 113 s, median 319 ms. Two
+  replies took 48 s and 53 s: the check script and the app share one sandbox key, and the server log shows
+  the TMS answering 429 ("retry after 52 s") before the slower one; the app waited and the write landed.
+- "I want to talk to a person" and its Hinglish, Hindi and Tamil forms: each got the fixed reply in that
+  language, wrote nothing to the TMS, and appeared in the queue as "Customer asked for a person".
+- A day asked for with STOP, a conditional booking and paying online on a condition behaved as before.
+- Phone width, 390 px and 800 px: home, chat, console and brands do not scroll sideways, in a browser that
+  had loaded the old build before and in a fresh one. Before the deploy the console list overflowed by 56 px
+  and 127 px. Static pages and the stylesheet are now sent with `Cache-Control: no-cache`.
+- The Rescued card and the Rescued filter both gave 189; Returning gave 20 in both places.
+- All older message sets gave the same results as on the build before. None of them asks for a person, so
+  that behaviour rests on the tests (`UnderstandingTest`, `DeskTest`, `PersonStopTest`) and the four live chats.
+- axe on a local copy of this code: no violations. It was not run again on the live build.
 
 ## Checked on build `e2e8092`
 
@@ -112,6 +130,9 @@ Hostile cases through the public eval endpoints, reading the shipment in the TMS
 
 ## Known limits
 
+- A request for a person is found by plain patterns. Some wordings will be missed, and the agent then
+  answers as before; a message that only mentions talking to someone may occasionally be queued.
+- The median time to resolve comes from demo chats, which are answered in seconds.
 - A return made by the desk in the middle of a chat is seen only at the next read of the shipment.
 - When many chats queue for the TMS, a reply can take up to about 55 seconds.
 - A restart or deploy forgets the call count, so 30 calls a minute can be passed briefly; a 429 is retried.
