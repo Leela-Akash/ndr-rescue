@@ -45,25 +45,41 @@ The first page load can take about 45 seconds if the free server is asleep.
 
 ## Feature status
 
-| Feature | Status |
+Evidence for each line, and what is not proven, is in [PROOF.md](docs/PROOF.md).
+
+### Mandatory
+
+| Item | Status |
 |---|---|
-| Grader endpoints: start a chat, send a message | working |
-| TMS client: rate limit with a queue, retries, one write per customer decision, resume after restart | working |
-| Reschedule, corrected address, prepaid, return, opt-out | working |
-| Bonus: pincode serviceability check before an address is saved | working on the live link |
-| Bonus: replies in Hindi and Tamil script | working on the live link |
-| Bonus: outbound voice call | left out on purpose, for privacy: browser speech recognition would send a spoken address to a third party ([trade-off](ARCHITECTURE.md#trade-offs)) |
-| English, Hinglish, Hindi, Tamil | working; last unseen set scored 83.3% on the first message, 90% after one "yes" (before the final two fixes), weak points in [EVAL](docs/EVAL.md) |
-| PII masking in model prompts and logs | working |
-| Ops console: needs-a-person queue, search, filters, chat beside a plain-language timeline, human takeover, metrics, self-refresh; fits a phone | working |
-| Guide page with cached demo counts, example buttons on the demo chat, read-only brand settings | working |
-| Returned or closed parcel: nothing but STOP is written | working |
-| Demo chat page | working on the live link (checked 24 Dec); needs `TMS_API_KEY` |
-| NDR feed (every 5 min) and one reminder | working on the live link (checked 24 Dec); needs `TMS_API_KEY` |
-| Per-brand tone, allowed actions, languages | working; no brand is restricted by default |
-| Cost per rescue in rupees | estimate at list prices, see below |
-| Real WhatsApp | not built |
-| Delivery results ("was it really delivered?") | not available from the sandbox |
+| M1 Discovery note | done |
+| M2 TMS client: rate limit, retries, pagination, one write per decision | working |
+| M3 Chat agent in English, Hinglish, Hindi and Tamil, with one reminder | working; [accuracy](docs/EVAL.md) on unseen messages: 83.3% first time, 90% after one "yes" |
+| M4 Write-back: new day, address, prepaid, return, opt-out | working |
+| M5 Ops console: needs-a-person queue, filters, timeline, takeover, metrics | working |
+| M6 Masked personal data, no promises, STOP | working |
+
+### Good to have
+
+| Item | Status |
+|---|---|
+| G1 Eval harness on the 300 sample conversations | working |
+| G1 Cost per rescue in rupees | an estimate at list prices, see below |
+| G2 Per-brand tone, actions and languages | working; no brand is restricted by default |
+
+### Bonus
+
+| Item | Status |
+|---|---|
+| Pincode serviceability check before saving an address | working |
+| Replies in Hindi and Tamil script | working |
+
+### Not built
+
+| Item | Why |
+|---|---|
+| Outbound voice call | privacy: [a spoken address would reach a third party](ARCHITECTURE.md#trade-offs) |
+| Real WhatsApp | no paid account |
+| Delivery results | the sandbox reports none |
 
 ## Set up
 
@@ -101,7 +117,7 @@ rollout; the demo runs on free tiers. Assumptions, all in `application.yml`:
 
 - [Proof, requirement by requirement](docs/PROOF.md)
 - [Architecture](ARCHITECTURE.md)
-- [Walkthrough notes](docs/WALKTHROUGH.md)
+- [Code tour](docs/CODE_TOUR.md)
 - [Discovery note](docs/discovery.md)
 - [How understanding is measured](docs/EVAL.md)
 - [AI usage log](docs/AI_USAGE.md)

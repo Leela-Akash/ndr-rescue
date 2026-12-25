@@ -1,3 +1,5 @@
+> Original build plan, kept for history.
+
 # NDR Rescue - build plan (revision 5, 23 Dec 2026)
 
 Replaces revision 4 (see git history). Approved on 23 Dec with a zero budget.
