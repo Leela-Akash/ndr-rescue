@@ -53,7 +53,9 @@ class UnderstandingTest {
         "courier nahi aaya customer care se baat karni hai", "the delivery boy never came I want to talk to a person",
         "customer care se baat karao parcel nahi aaya", "कस्टमर केयर से बात कराओ पार्सल नहीं आया",
         "customer care se baat karao nahi to cancel",
-        "டெலிவரி செய்யவில்லை எனக்கு ஒருவரிடம் பேச வேண்டும்"})
+        "டெலிவரி செய்யவில்லை எனக்கு ஒருவரிடம் பேச வேண்டும்",
+        "manager se baat karao", "mujhe manager se baat karni hai", "मैनेजर से बात कराओ",
+        "எனக்கு ஒரு ஆள் கிட்ட பேசணும்", "பாட் வேணாம், யாராவது கால் பண்ண சொல்லுங்க", "மேனேஜர் கிட்ட பேசணும்"})
     void clearlyAsksForAPerson(String text) {
         assertThat(Rules.wantsPerson(text)).isTrue();
     }
@@ -72,7 +74,11 @@ class UnderstandingTest {
         "டெலிவரி செய்யும் நபரிடம் பேச வேண்டும்", "I want to talk to the executive delivering my parcel",
         "delivery agent se baat karni hai abhi", "do not connect me to customer care",
         "no need to connect me to an agent", "customer care se baat karni nahi hai",
-        "ghar pe kisi se baat karna padega, kal batata hu", "घर पर किसी से बात करना पड़ेगा"})
+        "ghar pe kisi se baat karna padega, kal batata hu", "घर पर किसी से बात करना पड़ेगा",
+        "manager se baat karna padega, kal batata hu", "office me manager se baat karni thi isliye call nahi uthaya",
+        "डिलीवरी मैनेजर से बात हुई थी", "delivery manager se baat karni hai", "டெலிவரி ஆள் கிட்ட பேசணும்",
+        "வீட்டு ஆள் கிட்ட பேசணும்", "வீட்டில் ஆள் இருக்காங்க, பேசிட்டு சொல்றேன்",
+        "வரும்போது யாராவது கால் பண்ண சொல்லுங்க"})
     void otherTalkOfPeopleIsNotAsking(String text) {
         assertThat(Rules.wantsPerson(text)).isFalse();
     }
@@ -99,7 +105,8 @@ class UnderstandingTest {
         "tmrw evng, 2026-12-25, evening", "2moro mrng plz, 2026-12-25, morning", "kl subh, 2026-12-25, morning",
         "prso dopher ko, 2026-12-26, afternoon", "aj sham, 2026-12-24, evening",
         "कल साम को, 2026-12-25, evening", "परसो सुभह, 2026-12-26, morning", "आज दोपहेर, 2026-12-24, afternoon",
-        "நாளைக்கி சாய்ந்தரம், 2026-12-25, evening", "சனிகிழம மத்யானம், 2026-12-26, afternoon"})
+        "நாளைக்கி சாய்ந்தரம், 2026-12-25, evening", "சனிகிழம மத்யானம், 2026-12-26, afternoon",
+        "28 tarik ko subah, 2026-12-28, morning", "28 tareek shaam ko, 2026-12-28, evening"})
     void knownShortFormsAreCertain(String text, LocalDate date, String slot) {
         Words.Normalised said = Words.normalise(text);
         RescheduleParser.Parsed parsed = RescheduleParser.parse(said.text(), THURSDAY);

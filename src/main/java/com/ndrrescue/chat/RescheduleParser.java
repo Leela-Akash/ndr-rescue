@@ -39,7 +39,7 @@ public final class RescheduleParser {
     private static final Pattern TODAY = Pattern.compile("\\b(today|aaj)\\b|" + START + "आज" + END + "|இன்று|இன்னைக்கு");
     private static final Pattern DAY_OF_MONTH = Pattern.compile(
             "\\b([12]?\\d|3[01]) ?(?:(?:st|nd|rd|th)\\b(?!\\s*(floor|cross|main|street|road|lane|stage|phase|block|sector))"
-                    + "|tarikh|tareekh|तारीख|ஆம் தேதி|தேதி)");
+                    + "|tarikh|tareekh|tarik\\b|tareek\\b|तारीख|ஆம் தேதி|தேதி)");
     private static final Map<String, Pattern> SLOTS = Map.of(
             "morning", Pattern.compile("\\b(morning|subah|before noon)\\b|सुबह|காலை"),
             "afternoon", Pattern.compile("\\b(afternoon|dopahar|dopeher)\\b|दोपहर|மதியம்|மத்தியானம்|பிற்பகல்"),

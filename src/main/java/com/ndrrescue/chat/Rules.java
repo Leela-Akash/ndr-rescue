@@ -364,6 +364,11 @@ final class Rules {
             // "Someone" alone only when it is asked for: "I have to talk to someone at home" is not.
             "\\bkisi se( mujhe)? baat (karni (hai|he)|karao|karwao|karwa do|kara do|karaiye|karwaiye)\\b",
             "किसी से (मुझे )?बात (करनी है|कराओ|कराइए|कराइये|करवाओ|करवाइए|करा दो|करवा दो)",
+            // asked for now, not "I will have to talk to my manager"
+            "(?<!delivery )\\bmanager se( (meri|mujhe))? baat (karni (hai|he)|karao|karwao|karwa do|kara do|karaiye|karwaiye)\\b",
+            "(?<!डिलीवरी )मैनेजर से (मुझे )?(मेरी )?बात (करनी है|कराओ|कराइए|कराइये|करवाओ|करवाइए|करा दो|करवा दो)",
+            "(?<!வீட்டு )(?<![\\p{L}\\p{M}])(ஆள்|ஆளு|யாராவது|மேனேஜர)\\S{0,8}( (கிட்ட|கூட|உடன்))? பேச(ணும்| ?வேண்டும்| ?வேணும்| முடியுமா)",
+            "^(தயவுசெய்து |ப்ளீஸ் )?(யாராவது|யாரையாவது) (என்னை |எனக்கு )?(கால்|போன்|ஃபோன்) பண்ண சொல்(லுங்க|லுங்கள்)",
             "(?<!வந்த )(?<!தவறான )(கால் ?சென்ட|கஸ்டமர் ?கே|வாடிக்கையாளர் சேவை|நபர|மனித|ஒருவர)"
                     + "\\S{0,8}( (கிட்ட|உடன்))? பேச(ணும்| ?வேண்டும்| ?வேணும்| விரும்பு| முடியுமா|லாமா)");
 

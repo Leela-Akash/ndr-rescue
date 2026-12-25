@@ -1310,7 +1310,9 @@ class EvalFlowTest {
             "new address Flat 302 Sai Residency, opposite City Hospital, 500081|opposite City Hospital",
             "new address Flat 302 Sai Residency, behind the bus stand, 500081|behind the bus stand",
             "new address Flat 302 Sai Residency, landmrk near SBI atm, 500081|SBI atm",
-            "नया पता: मकान नंबर 45, शिव मंदिर के सामने, 302017|शिव मंदिर के सामने"})
+            "नया पता: मकान नंबर 45, शिव मंदिर के सामने, 302017|शिव मंदिर के सामने",
+            "new address Flat 302 Sai Residency, பிள்ளையார் கோவில் பக்கத்துல, 500081|பிள்ளையார் கோவில்",
+            "new address Flat 302 Sai Residency, Metro ஸ்டேஷன் எதிர்ல, 500081|Metro ஸ்டேஷன் எதிர்ல"})
     void theLandmarkKeepsWhichSideItIsOn(String text, String landmark) {
         String id = start("AWB1");
 

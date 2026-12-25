@@ -42,9 +42,9 @@ final class AddressReader {
             // "near" is dropped; "opposite" or "behind" is kept, or the courier looks on the wrong side.
             Pattern.compile("\\b(?:land ?ma?rk(?: is)?:?|near(?: to)?)\\s+(?:near\\s+)?([^,.;।\\n]+)"
                     + "|\\b((?:opposite|opp\\.?|behind|beside|next to)\\s+[^,.;।\\n]+)", CI),
-            Pattern.compile("([^,.;।\\n]+?)\\s+(?:ke paas|ke pass|के पास|के नज़दीक|के करीब|அருகில்|அருகே|பக்கத்தில்)"
+            Pattern.compile("([^,.;।\\n]+?)\\s+(?:ke paas|ke pass|के पास|के नज़दीक|के करीब|அருகில்|அருகே|பக்கத்தில்|(?:பக்கத்துல|அருகில)(?![\\p{L}\\p{M}]))"
                     + "|([^,.;।\\n]+?\\s+(?:ke samne|ke saamne|ke peeche|ke piche|ke bagal(?: mein| me)?"
-                    + "|के सामने|के पीछे|के बगल में|எதிரில்|எதிரே|பின்னால்|பின்புறம்))", CI));
+                    + "|के सामने|के पीछे|के बगल में|எதிரில்|எதிரே|பின்னால்|பின்புறம்|(?:எதிர்ல|எதிரில)(?![\\p{L}\\p{M}])))", CI));
     private static final Pattern NOT_ADDRESS = Pattern.compile(
             "\\b(deliver|delivery|come|send|tomorrow|today|tmrw|morning|afternoon|evening|please|pay|kal|parso|aaj|subah|"
                     + "dopahar|shaam)\\b|कल|परसों|आज|सुबह|दोपहर|शाम|நாளை|இன்று|காலை|மதியம்|மாலை", CI);
