@@ -46,7 +46,7 @@ flowchart LR
 
 | Table | One row is | Notable columns |
 |---|---|---|
-| `conversations` | one chat about one shipment | `source` (EVAL, WEB, FEED), `key_hash`, `key_enc` (AES-GCM), `ask_kind` (open question), `draft_*`, `booked_*`, `opted_out`, `taken_over`, `needs_human`, `reminded_at`, `city` |
+| `conversations` | one chat about one shipment | `source` (EVAL, WEB, FEED), `attempted_at` (when delivery failed), `key_hash`, `key_enc` (AES-GCM), `ask_kind` (open question), `draft_*`, `booked_*`, `opted_out`, `taken_over`, `needs_human`, `reminded_at`, `city` |
 | `messages` | one message in or out | `direction`, `body`, `by_ops` |
 | `decisions` | one change the customer decided on | `id` = idempotency key, exact `body`, `status` (PENDING, UNKNOWN, SUCCEEDED, FAILED, SUPERSEDED) |
 | `events` | one line of a shipment's timeline | `type`, `detail` (never message or address text) |
@@ -68,6 +68,10 @@ middle of a chat is seen only at the next read.
 | Rate limit and pincode cache in memory | no extra service | after a restart or deploy the count starts again, so one minute can exceed 30; the TMS answers 429, which pauses all calls |
 | A request may wait up to 55 s for a free TMS call | a burst is served, not refused | a slow answer under load; a client with a shorter timeout would give up |
 | Server-rendered console that re-reads itself every 5 s | no front-end build | not push; stops after 10 idle minutes so Neon can sleep |
+| No voice call | no spoken address reaches a third party: the browser's speech recognition sends audio to its maker's servers by default | customers who prefer to talk are not served |
+| The demo login's view hides more than it needs to | its password is public, so an address, even a bare landmark, must not show | some harmless lines are hidden too |
+| Home page counts are kept for 15 minutes, read only when someone opens the page | visitors do not keep the database awake | the numbers can be 15 minutes old |
+| The timeline shows only events that were recorded | nothing shown is guessed | chats from before this change have fewer lines |
 | Free tiers (Render, Neon, Groq) | costs nothing | cold start about 45 s without the pinger; 100 model calls a day per model |
 
 ## What would change for production

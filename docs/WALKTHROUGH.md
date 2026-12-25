@@ -24,7 +24,7 @@ All under `src/main/java/com/ndrrescue/`.
 | 6 | `write/DecisionService.java` | writes one customer choice exactly once | `write`, then `send`, then `isOnShipment` |
 | 7 | `tms/TmsClient.java` and `tms/RateLimiter.java` | retries, waiting, 28 calls a minute | who waits and who goes first |
 | 8 | `llm/Masker.java`, `llm/GroqClassifier.java` | what may be sent to the model, and the call | three models, one after another |
-| 9 | `console/` | the desk's screens, login, numbers | the demo login sees masked text |
+| 9 | `console/`, `chat/Screen.java` | the desk's screens, login, numbers, timeline | `Screen` decides what the demo login must not see |
 | 10 | `chat/Reminders.java`, `feed/FeedPoller.java` | one reminder; new failures from the TMS | both leave the database asleep when idle |
 
 Then `src/main/resources/db/migration/` (the tables) and `src/test/java/com/ndrrescue/EvalFlowTest.java`
@@ -172,7 +172,8 @@ That is a small test and not real traffic, so week one measures it.
 
 | Cut or simplified | Why | What it costs |
 |---|---|---|
-| Real WhatsApp and voice | no paid accounts; the sandbox has no channel | the demo page stands in; no delivery or read receipts |
+| Real WhatsApp | no paid account; the sandbox has no channel | the demo page stands in; a tick means "received by us", not read |
+| Voice call, considered and dropped | the browser's speech recognition sends audio to its maker's servers by default, so a spoken address would reach a third party; not worth it for a bonus in the last days | no voice bonus; customers who prefer to talk are not served |
 | Free-form model replies | a promise made by mistake is expensive | fixed wording, the same every time |
 | Delivery results | the sandbox reports none | "rescued" means the TMS accepted a change, not that the parcel arrived |
 | Languages beyond the four | the client named these | others get the chat's current language |

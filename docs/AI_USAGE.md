@@ -56,3 +56,18 @@ Where AI (Claude Code) helped, what we checked, what was wrong, and how it was f
 | Took two STOP spellings from the dropped typo change and shortened the replies in four languages; a separate Java review agent read both commits | Each finding turned into a failing test | Reading "stp" and "mt" as words everywhere would have opted a customer out for an address with "STP" (sewage treatment plant) and blanked a "Mt Carmel" landmark; the new reminder claimed a parcel was still waiting without checking; two replies promised to act | The spellings are read only by the STOP patterns; wording fixed |
 | Made a request and a STOP in one message both happen, asked the model for a missing day or time, widened "yes, return it", added spoken forms; two rounds by a Java review agent | Each finding turned into a failing test; a fresh agent's 60 messages run once, on old and new code | A day after "return it?" with a STOP returned the parcel; complaints naming a time were booked; a short-form fix hid a STOP | After a STOP only a bare request is carried out; all findings fixed; no new wrong write or missed STOP on five sets |
 | Let the stop word come before the message word; asked instead of booking on a condition; review agent rounds until nothing new | Failing tests first; old and new STOP rules run side by side on 1,705 strings | The first version lost a common polite Hindi STOP and added false opt-outs | Fixed before release; code frozen |
+
+## 25 Dec 2026 - polish: console, chat page, guide page, demo masking
+
+Tools used: Claude Code; the ECC 2.2.3 plugin (its planning, design-direction and accessibility skills, and
+its Java and security review agents); Chrome DevTools MCP (screenshots, Lighthouse); axe-core 4.14.1 (one
+script, run against a local copy, not part of the app); a small script driving headless Chrome for the
+README screenshots. Nothing new was added to the application's dependencies.
+
+| Where AI helped | What we checked | What was wrong | How it was fixed |
+|---|---|---|---|
+| Planned the work; you approved it with changes, adding that visual quality matters | Plan read and approved before any code | - | - |
+| Rebuilt the console, chat view, demo chat and home page with one shared stylesheet; added the brand view | Tests written with each part; screenshots on desktop and phone width; all older message sets gave the same result lines as `main` | The demo console showed a landmark given on its own, in all four languages | Failing test first, then a stricter demo view |
+| Separate security review agent over the branch | It ran the masking code on made-up messages; each finding became a failing test | Three leaks left: the first message of an address, the answer to the desk's question, and a correction after the read-back | Once an address comes up, later messages show only if they cannot name a place |
+| Separate Java review agent over the branch | Each finding checked against the code | The queue showed the oldest 8; a failed start left the chat page dead; the timeline claimed a dropped change was never sent | Newest first; the old chat is kept; wording claims less |
+| axe-core and Lighthouse on the local copy | Read each finding | An invalid list in the result cards; no favicon or page description | Fixed |

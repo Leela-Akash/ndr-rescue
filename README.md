@@ -1,15 +1,44 @@
 # NDR Rescue
 
+[![CI](https://github.com/Leela-Akash/ndr-rescue/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Leela-Akash/ndr-rescue/actions/workflows/ci.yml)
+
 A chat agent that rescues failed cash-on-delivery deliveries and writes the result back to the
 transport system (Dellivery TMS sandbox). India AI Open, Round 2.
 
 **Live:** <https://ndr-rescue-85co.onrender.com> (`/health` shows the commit that is running)
 
+![The ops console with a needs-a-person queue and results (demo data)](docs/screenshots/console.png)
+
+| Customer chat, with what was saved in the TMS | One chat in the console |
+|---|---|
+| ![Customer chat (demo data)](docs/screenshots/customer.png) | ![Chat and timeline (demo data)](docs/screenshots/chat.png) |
+
+Screenshots are from a local copy with made-up demo data.
+
+## What it is and why it matters
+
+When a cash-on-delivery parcel cannot be delivered, someone has to call the customer before the courier
+sends it back, and every return is paid for twice with nothing sold. This app messages the customer as
+soon as the failure appears, understands English, Hinglish, Hindi and Tamil, and writes the answer into the
+courier's system exactly once, even when that system is slow or loses a reply. A person sees what needs
+them and can take over any chat.
+
+## Two-minute guide for judges
+
+1. Open the live link, then **Customer chat**. Press "Start a failed delivery", then the example "Book a day".
+   The panel beside the chat shows what was saved in the TMS.
+2. Try "Ask a discount", "Pincode we do not serve", and a Hindi or Tamil example.
+3. Press "Open this chat in the ops console" (`demo` / `rescue-demo`), then "Take over", and reply as the desk.
+4. Open **Console**: who needs a person, results, search and filters.
+5. In a new chat tap "Stop": one confirmation, then silence.
+
+The first page load can take about 45 seconds if the free server is asleep.
+
 ## Test logins
 
 | Page | Login |
 |---|---|
-| `/` customer demo chat | none |
+| `/` guide and `/chat.html` customer demo chat | none |
 | `/console` ops console, demo view | `demo` / `rescue-demo` (addresses and numbers hidden; can act on demo chats only) |
 | `/console` ops console, full view | `ops` / the value of `CONSOLE_PASSWORD` (not published) |
 | `/api/eval/conversations` | none; the caller sends their own TMS key |
@@ -26,7 +55,8 @@ transport system (Dellivery TMS sandbox). India AI Open, Round 2.
 | Bonus: outbound voice call | not built |
 | English, Hinglish, Hindi, Tamil | working; last unseen set scored 83.3% on the first message, 90% after one "yes" (before the final two fixes), weak points in [EVAL](docs/EVAL.md) |
 | PII masking in model prompts and logs | working |
-| Ops console: list, filters, chat view, human takeover, metrics, shipment timeline, self-refresh; fits a phone | working |
+| Ops console: needs-a-person queue, search, filters, chat beside a plain-language timeline, human takeover, metrics, self-refresh; fits a phone | working |
+| Guide page with cached demo counts, example buttons on the demo chat, read-only brand settings | working |
 | Returned or closed parcel: nothing but STOP is written | working |
 | Demo chat page | working on the live link (checked 24 Dec); needs `TMS_API_KEY` |
 | NDR feed (every 5 min) and one reminder | working on the live link (checked 24 Dec); needs `TMS_API_KEY` |
