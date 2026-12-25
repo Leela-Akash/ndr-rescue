@@ -43,9 +43,9 @@ class ConsoleController {
                 @RequestParam(defaultValue = "") String q, @RequestAttribute boolean demo, Model model) {
         String search = q.strip().length() > 40 ? q.strip().substring(0, 40) : q.strip();
         model.addAttribute("rows", queries.list(status, reason, lang, source, search));
+        model.addAttribute("seen", queries.now());
         var queue = queries.queue();
         model.addAttribute("queue", queue);
-        model.addAttribute("seen", queries.now());
         model.addAttribute("waiting", queue.stream().filter(chat -> chat.status().equals("NEEDS_HUMAN"))
                 .mapToInt(ConsoleQueries.Waiting::total).findFirst().orElse(0));
         var metrics = queries.metrics(source);
