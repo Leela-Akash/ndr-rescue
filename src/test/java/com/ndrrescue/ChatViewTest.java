@@ -63,6 +63,16 @@ class ChatViewTest {
     }
 
     @Test
+    void aDroppedChangeIsNotReportedAsNeverSent() {
+        UUID id = start("EVAL");
+        db.sql("INSERT INTO events (key_hash, awb, type, detail) "
+                + "SELECT key_hash, awb, 'WRITE_SUPERSEDED', 'REATTEMPT' FROM conversations WHERE id = ?")
+                .param(id).update();
+
+        assertThat(page(id)).contains("was set aside and will not be sent").doesNotContain("before sending");
+    }
+
+    @Test
     void takeoverIsOneButtonAndTheScreenSaysTheAgentIsPaused() {
         UUID id = start("EVAL");
         assertThat(page(id)).contains(">Take over<", "The agent is replying").doesNotContain("The agent is paused");

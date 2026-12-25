@@ -14,6 +14,7 @@
 <section class="panel" id="queue" data-live="queue" aria-labelledby="queue-title">
   <h2 id="queue-title">Needs a person <span class="count" th:text="${#lists.isEmpty(queue) ? 0 : queue[0].total()}">0</span></h2>
   <p class="empty" th:if="${#lists.isEmpty(queue)}">Nothing is waiting. Chats appear here when a person takes over, a change is not confirmed, or a customer stays silent after the reminder.</p>
+  <p class="muted" th:if="${!#lists.isEmpty(queue) and queue[0].total() > 8}">Showing the newest 8. The rest are in the list below, under "Needs a person".</p>
   <ul class="queue" th:unless="${#lists.isEmpty(queue)}">
     <li th:each="w : ${queue}">
       <span><b th:text="${w.awb()}"></b> <span class="muted" th:text="|${w.brand()} · ${L.language(w.lang())} · ${L.source(w.source())}|"></span></span>

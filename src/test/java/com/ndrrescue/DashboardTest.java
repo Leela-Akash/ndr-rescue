@@ -75,6 +75,19 @@ class DashboardTest {
     }
 
     @Test
+    void theQueueShowsTheNewestSoThatOldSilentChatsCannotHideANewOne() {
+        for (int i = 0; i < 9; i++) {
+            UUID old = start("EVAL");
+            db.sql("UPDATE conversations SET needs_human = true, awb = ?, created_at = now() - make_interval(mins => ?) "
+                    + "WHERE id = ?").params("OLD" + i, 100 - i, old).update();
+        }
+        UUID fresh = start("EVAL");
+        db.sql("UPDATE conversations SET needs_human = true, awb = 'NEWEST' WHERE id = ?").param(fresh).update();
+
+        assertThat(queue(page("/console"))).contains("NEWEST").doesNotContain("OLD0");
+    }
+
+    @Test
     void theBrandSettingsAreShownAndCannotBeChangedFromThePage() {
         String page = http.withBasicAuth("demo", "rescue-demo").getForObject("/console/brands", String.class);
 

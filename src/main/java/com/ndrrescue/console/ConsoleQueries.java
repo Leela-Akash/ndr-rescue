@@ -107,11 +107,11 @@ public class ConsoleQueries {
                 .list();
     }
 
-    /** The chats a person should open, longest waiting first. */
+    /** The chats a person should open, newest first, so that old silent ones cannot hide a new one. */
     List<Waiting> queue() {
         return db.sql("SELECT *, count(*) OVER () AS total FROM (SELECT c.id, c.awb, c.brand, c.lang, c.source, "
                         + WHY + " AS why, c.created_at, " + STATUS + " AS status FROM conversations c) x "
-                        + "WHERE status = 'NEEDS_HUMAN' ORDER BY created_at LIMIT 8")
+                        + "WHERE status = 'NEEDS_HUMAN' ORDER BY created_at DESC LIMIT 8")
                 .query(Waiting.class)
                 .list();
     }

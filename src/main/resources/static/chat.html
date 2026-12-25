@@ -144,6 +144,7 @@ async function send(text) {
 $('start').onclick = async () => {
   $('start').disabled = true;
   $('status').textContent = 'Creating a failed delivery in the sandbox…';
+  const before = chat;
   try {
     chat = null;
     const data = await call('/chat/api/start', {reason: $('reason').value, language: $('language').value});
@@ -152,6 +153,8 @@ $('start').onclick = async () => {
     idle = 0;
     $('text').focus();
   } catch (e) {
+    chat = before;
+    enable();
     $('status').textContent = e.message;
   }
   $('start').disabled = false;

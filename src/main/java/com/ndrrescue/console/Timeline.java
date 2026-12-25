@@ -57,7 +57,7 @@ final class Timeline {
                     yield "The TMS refused the " + noun(write);
                 }
                 case "WRITE_SUPERSEDED" -> "The " + noun(write)
-                        + " was dropped before sending (STOP, takeover, return or a newer choice)";
+                        + " was set aside and will not be sent (again): STOP, takeover, return or a newer choice";
                 case "REMINDER_SENT" -> "One reminder sent after no reply";
                 case "TAKEOVER" -> "The ops desk took over: the agent is paused";
                 case "HANDBACK" -> "Handed back to the agent";

@@ -86,6 +86,47 @@ class DemoMaskingTest {
                 .contains(landmark);
     }
 
+    private void reply(String id, String text) {
+        db.sql("INSERT INTO messages (conversation_id, direction, body, by_ops) VALUES (?::uuid, 'OUT', ?, true)")
+                .params(id, text).update();
+    }
+
+    /** The reader knows address words that the model masker's list does not. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "shop 14, Lotus Arcade, Anna Salai | Lotus Arcade",
+            "फ्लैट 4, लोटस आर्केड              | लोटस आर्केड",
+            "பிளாட் 4, லோட்டஸ்                  | லோட்டஸ்"})
+    void anAddressGivenUnaskedIsHiddenFromItsFirstMessage(String said, String name) {
+        String id = start();
+        say(id, said);
+
+        assertThat(demo("/console/chats/" + id)).doesNotContain(name).contains("[address hidden]");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "villa 12, Palm Meadows, 60002                        | Shiv Sagar hotel",
+            "new address Flat 9, Sea View, near City Mall, 600020 | no, it is Lotus Towers by SBI ATM",
+            "new address Flat 9, Sea View, near City Mall, 999999 | Shiv Sagar hotel"})
+    void whatFollowsAnAddressStaysHidden(String address, String later) {
+        String id = start();
+        say(id, address);
+        say(id, later);
+
+        assertThat(demo("/console/chats/" + id)).doesNotContain(later, "Sea View", "Palm Meadows");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Please tell me your landmark", "where exactly?"})
+    void theAnswerToTheDesksQuestionIsHidden(String question) {
+        String id = start();
+        reply(id, question);
+        say(id, "SBI ATM, Anna Salai");
+
+        assertThat(demo("/console/chats/" + id)).doesNotContain("SBI ATM", "Anna Salai");
+    }
+
     /** An address-problem chat may get the address unasked, in words no list knows. */
     @ParameterizedTest
     @CsvSource({"Lotus Medicals ke saamne wala", "लोटस स्टोर वाली इमारत", "லோட்டஸ் கடை பக்கம்"})

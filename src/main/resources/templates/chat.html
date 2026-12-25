@@ -55,6 +55,7 @@
 
   <section class="panel" aria-labelledby="timeline-title">
     <h2 id="timeline-title">Shipment timeline <span class="muted">IST</span></h2>
+    <p class="muted">How lost answers and server errors are tested: <a href="https://github.com/Leela-Akash/ndr-rescue/blob/main/docs/PROOF.md">proof, row M2</a>.</p>
     <ol class="timeline" data-live="timeline">
       <li th:each="s : ${steps}" th:class="${s.tone()}">
         <time th:text="${s.at()}"></time>

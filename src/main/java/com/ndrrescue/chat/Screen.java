@@ -12,6 +12,11 @@ public final class Screen {
 
     /** The fixed words our own replies start with, taken from the replies themselves so they cannot drift. */
     private static final List<String> ASKS = opening(say -> say.askAddress(List.of()));
+    private static final List<String> REFUSED_PINCODE = Stream.concat(opening(Templates::badPincode).stream(),
+            Stream.of(Lang.values()).map(lang -> {
+                String text = new Templates(lang).notServiceable("#");
+                return text.substring(0, text.indexOf('#'));
+            })).toList();
     private static final List<String> SAVED = opening(say -> say.addressSaved("", "", ""));
 
     private Screen() {
@@ -26,9 +31,15 @@ public final class Screen {
         }).toList();
     }
 
-    /** One of our replies asking for part of an address. */
+    /** One of our replies asking for part of an address, or for another pincode. */
     public static boolean asksForAddress(String reply) {
-        return ASKS.stream().anyMatch(reply::contains);
+        return ASKS.stream().anyMatch(reply::contains) || REFUSED_PINCODE.stream().anyMatch(reply::contains);
+    }
+
+    /** A message the address reader finds an address in; it knows words the model masker's list does not. */
+    public static boolean givesAddress(String message) {
+        AddressReader.Address address = AddressReader.read(message);
+        return address.present() || address.landmark() != null;
     }
 
     /** One of our replies reading the saved address back. */

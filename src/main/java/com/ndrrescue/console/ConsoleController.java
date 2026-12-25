@@ -109,26 +109,30 @@ class ConsoleController {
     }
 
     /**
-     * Hides addresses and numbers. A word list cannot know every landmark, so from the moment an address
-     * is in question (from the start on an address problem) until it has been saved, a customer's message
-     * is shown only if its words could not name a place.
+     * Hides addresses and numbers. A word list cannot know every landmark, so once an address has come up
+     * (from the start on an address problem) a customer's message is shown, for the rest of the chat, only
+     * if its words could not name a place.
      */
     private static List<ConsoleQueries.Line> masked(List<ConsoleQueries.Line> lines, ConsoleQueries.Row chat) {
         List<ConsoleQueries.Line> shown = new ArrayList<>();
         boolean collecting = "ADDRESS_ISSUE".equals(chat.reasonCode());
         for (ConsoleQueries.Line line : lines) {
             String body = line.body();
+            boolean address = Masker.looksLikeAddress(body) || Screen.givesAddress(body);
             boolean hide;
             if (line.direction().equals("IN")) {
-                hide = Masker.looksLikeAddress(body) || (collecting && !Screen.cannotNameAPlace(body));
-                collecting |= Masker.looksLikeAddress(body);
+                hide = address || (collecting && !Screen.cannotNameAPlace(body));
+                collecting |= address;
             } else if (line.byOps()) {
-                // The demo desk types only into demo chats; elsewhere a person may repeat a real address.
-                hide = Masker.looksLikeAddress(body) || (collecting && !chat.source().equals("WEB"));
+                // The demo desk types only into demo chats; elsewhere a person may repeat a real address,
+                // or ask for one in any words, so what follows is hidden too.
+                boolean elsewhere = !chat.source().equals("WEB");
+                hide = address || (collecting && elsewhere);
+                collecting |= address || elsewhere || Screen.asksForAddress(body);
             } else {
                 // Our own replies are fixed text. Only the one that reads the address back carries it.
                 hide = Screen.readsAddressBack(body);
-                collecting = (collecting && !hide) || Screen.asksForAddress(body);
+                collecting |= hide || Screen.asksForAddress(body);
             }
             shown.add(new ConsoleQueries.Line(line.direction(), hide ? "[address hidden]" : Masker.mask(body),
                     line.byOps(), line.at()));
