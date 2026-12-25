@@ -3,93 +3,84 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NDR Rescue - ops console</title>
-<style>
-body{font:15px/1.4 system-ui,sans-serif;margin:0 auto;max-width:1000px;padding:16px}
-.cards{display:flex;flex-wrap:wrap;gap:8px}.card{border:1px solid #ccc;border-radius:8px;padding:8px 14px}
-.card b{display:block;font-size:22px}table{border-collapse:collapse;width:100%;margin-top:12px}
-td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}select,button{font:inherit;padding:4px}
-.NEEDS_HUMAN{color:#b00020;font-weight:600}.RESCUED{color:#0a6b2d;font-weight:600}.scroll{overflow-x:auto}
-h1{color:#075e54;margin:0}a{color:#075e54}select{max-width:100%}
-/* On a phone each shipment is a small card instead of a row that scrolls sideways. */
-@media(max-width:700px){table,tbody,tr{display:block}tr:first-child{display:none}
-tr{border:1px solid #ddd;border-radius:8px;padding:6px 8px;margin-bottom:8px}
-td{display:inline-block;border:0;padding:2px 8px 2px 0;overflow-wrap:anywhere}td:first-child{display:block;font-weight:600}
-.card{flex:1 1 40%}}
-</style>
+<link rel="stylesheet" href="/app.css">
 </head>
-<body>
-<h1>NDR Rescue</h1>
-<p><a href="/">Home</a> · <a href="/chat.html">Customer chat</a> · newest 200 conversations</p>
-<div data-live="summary">
-<div class="cards">
-  <div class="card">Contacted<b th:text="${metrics.contacted()}">0</b></div>
-  <div class="card">Replied<b th:text="${metrics.replied()}">0</b></div>
-  <div class="card">Resolved<b th:text="${metrics.resolved()}">0</b></div>
-  <div class="card">Rescued<b th:text="|${metrics.rescued()} (${metrics.rescuedPercent()}%)|">0</b></div>
-  <div class="card">Returning<b th:text="${metrics.returning()}">0</b></div>
-  <div class="card">Opted out<b th:text="${metrics.optedOut()}">0</b></div>
-  <div class="card">Needs a person<b th:text="${metrics.needsHuman()}">0</b></div>
-  <div class="card">Cost per rescue (estimate)<b th:text="${cost.perRescue() == null} ? '-' : '₹' + ${#numbers.formatDecimal(cost.perRescue(),1,2)}">-</b></div>
-  <div class="card">Time to resolve<b th:text="${metrics.minutesToResolve() == null} ? '-' : (${metrics.minutesToResolve() < 1} ? |${#numbers.formatDecimal(metrics.minutesToResolve() * 60,1,0)} s| : |${#numbers.formatDecimal(metrics.minutesToResolve(),1,1)} min|)">-</b></div>
-</div>
-<p th:classappend="${!modelKey or modelProblems > 0} ? 'NEEDS_HUMAN'"
-   th:text="|Model key ${modelKey ? 'set' : 'missing'} · ${modelProblems} message${modelProblems == 1 ? '' : 's'} with no model answer in 24 h|"></p>
-<p><small th:text="|At list prices: model ₹${#numbers.formatDecimal(cost.modelRupees(),1,2)} + ${cost.messagesSent()} messages as WhatsApp utility ₹${#numbers.formatDecimal(cost.messageRupees(),1,2)}. The demo itself runs on free tiers.|"></small></p>
-</div>
-<form method="get" th:action="@{/console}">
-  <p>
-    <select name="status" aria-label="Status">
-      <option value="">Any status</option>
-      <option th:each="s : ${ {'OPEN','RESCUED','RETURNING','NEEDS_HUMAN','OPTED_OUT'} }" th:value="${s}" th:text="${s}" th:selected="${s == status}"></option>
-    </select>
-    <select name="reason" aria-label="Reason">
-      <option value="">Any reason</option>
-      <option th:each="s : ${ {'CUSTOMER_NOT_REACHABLE','ADDRESS_ISSUE','COD_NOT_READY','CUSTOMER_REFUSED','FUTURE_DELIVERY_REQUESTED'} }" th:value="${s}" th:text="${s}" th:selected="${s == reason}"></option>
-    </select>
-    <select name="lang" aria-label="Language">
-      <option value="">Any language</option>
-      <option th:each="s : ${ {'EN','HINGLISH','HI','TA'} }" th:value="${s}" th:text="${s}" th:selected="${s == lang}"></option>
-    </select>
-    <button>Filter</button>
-  </p>
-</form>
-<div data-live="list">
-<div class="scroll">
-<table>
-  <tr><th>Shipment</th><th>Brand</th><th>Reason</th><th>Language</th><th>Source</th><th>Status</th><th>Started (UTC)</th></tr>
-  <tr th:each="r : ${rows}">
-    <td><a th:href="@{/console/chats/{id}(id=${r.id()})}" th:text="${r.awb()}"></a></td>
-    <td th:text="${r.brand()}"></td><td th:text="${r.reasonCode()}"></td><td th:text="${r.lang()}"></td>
-    <td th:text="${r.source()}"></td><td th:class="${r.status()}" th:text="${r.status()}"></td>
-    <td th:text="${#dates.format(r.createdAt(),'dd MMM HH:mm')}"></td>
-  </tr>
-</table>
-</div>
-<p th:if="${#lists.isEmpty(rows)}">No conversations match.</p>
-</div>
-<script>
-// Reloads the marked parts every 5 s, only while the tab is on screen and someone has touched it in the
-// last 10 minutes: a forgotten tab must not keep the database awake.
-(() => {
-  let active = Date.now();
-  for (const name of ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart', 'visibilitychange']) {
-    addEventListener(name, () => active = Date.now(), {passive: true});
-  }
-  setInterval(async () => {
-    if (document.hidden || Date.now() - active > 600000) return;
-    try {
-      const response = await fetch(location.href, {cache: 'no-store'});
-      if (!response.ok) return;
-      const next = new DOMParser().parseFromString(await response.text(), 'text/html');
-      for (const part of document.querySelectorAll('[data-live]')) {
-        const fresh = next.querySelector('[data-live="' + part.dataset.live + '"]');
-        const busy = part.contains(document.activeElement)
-            || [...part.querySelectorAll('input[type=text]')].some(input => input.value);
-        if (fresh && !busy && fresh.innerHTML !== part.innerHTML) part.innerHTML = fresh.innerHTML;
-      }
-    } catch (e) { /* the next tick tries again */ }
-  }, 5000);
-})();
-</script>
+<body th:with="L=${T(com.ndrrescue.console.Labels)}">
+<header th:replace="~{parts :: top(${demo}, 'console')}"></header>
+<main class="page">
+<h1>Ops console</h1>
+
+<section class="panel" id="queue" data-live="queue" aria-labelledby="queue-title">
+  <h2 id="queue-title">Needs a person <span class="count" th:text="${#lists.isEmpty(queue) ? 0 : queue[0].total()}">0</span></h2>
+  <p class="empty" th:if="${#lists.isEmpty(queue)}">Nothing is waiting. Chats appear here when a person takes over, a change is not confirmed, or a customer stays silent after the reminder.</p>
+  <ul class="queue" th:unless="${#lists.isEmpty(queue)}">
+    <li th:each="w : ${queue}">
+      <span><b th:text="${w.awb()}"></b> <span class="muted" th:text="|${w.brand()} · ${L.language(w.lang())} · ${L.source(w.source())}|"></span></span>
+      <span class="why" th:text="${w.why()}"></span>
+      <span class="muted" th:text="|started ${w.age()} ago|"></span>
+      <a class="button" th:href="@{/console/chats/{id}(id=${w.id()})}" th:attr="aria-label=|Open ${w.awb()}|">Open</a>
+    </li>
+  </ul>
+</section>
+
+<section aria-labelledby="numbers-title" data-live="summary">
+  <h2 id="numbers-title">Results</h2>
+  <p class="muted" th:text="${source == ''} ? 'Counting every chat: the TMS feed, demo chats and test API chats.' : |Counting ${#strings.toLowerCase(L.source(source))}s only.|"></p>
+  <dl class="cards">
+    <div class="card"><dt>Contacted</dt><dd th:text="${metrics.contacted()}">0</dd><small th:text="|${metrics.replied()} replied|"></small></div>
+    <div class="card"><dt>Resolved</dt><dd th:text="${metrics.resolved()}">0</dd><small th:text="|${metrics.returning()} returning · ${metrics.optedOut()} opted out|"></small></div>
+    <div class="card good"><dt>Rescued</dt><dd th:text="|${metrics.rescued()} (${metrics.rescuedPercent()}%)|">0</dd><small>TMS accepted a new day, address or prepaid</small></div>
+    <div class="card"><dt>Median time to resolve</dt><dd th:text="${metrics.minutesToResolve() == null} ? '—' : (${metrics.minutesToResolve() < 1} ? |${#numbers.formatDecimal(metrics.minutesToResolve() * 60,1,0)} s| : |${#numbers.formatDecimal(metrics.minutesToResolve(),1,1)} min|)">—</dd><small>Target: under 2 h</small></div>
+    <div class="card"><dt>Reached within 30 min</dt><dd th:text="${metrics.reachedPercent() == null} ? '—' : |${metrics.reachedPercent()}%|">—</dd><small th:text="${metrics.feedContacts() == 0} ? 'No contacts from the TMS feed yet' : |${metrics.feedInTime()} of ${metrics.feedContacts()} new failures from the feed|"></small></div>
+    <div class="card"><dt>Cost per rescue (estimate)</dt><dd th:text="${cost.perRescue() == null} ? '—' : '₹' + ${#numbers.formatDecimal(cost.perRescue(),1,2)}">—</dd><small>Target: under ₹10, all chats</small></div>
+    <div class="card"><dt>Return freight avoided</dt><dd class="small" th:text="${metrics.rescued() == 0} ? '—' : |up to ₹${metrics.rescued() * 150}–${metrics.rescued() * 200}|">—</dd><small>₹150–200 per rescue, if delivered</small></div>
+  </dl>
+  <p class="muted" th:classappend="${!modelKey or modelProblems > 0} ? 'warn'"
+     th:text="|Model key ${modelKey ? 'set' : 'missing'} · ${modelProblems} message${modelProblems == 1 ? '' : 's'} with no model answer in 24 h · cost at list prices: model ₹${#numbers.formatDecimal(cost.modelRupees(),1,2)} + ${cost.messagesSent()} messages as WhatsApp utility ₹${#numbers.formatDecimal(cost.messageRupees(),1,2)} (the demo runs on free tiers)|"></p>
+</section>
+
+<section class="panel" id="all" aria-labelledby="all-title">
+  <h2 id="all-title">Conversations <span class="muted">newest 200</span></h2>
+  <form class="filters" method="get" th:action="@{/console}" role="search">
+    <label>Search <input type="search" name="q" th:value="${q}" maxlength="40" placeholder="Shipment or brand"></label>
+    <label>Status <select name="status">
+      <option value="">Any</option>
+      <option th:each="s : ${ {'OPEN','RESCUED','RETURNING','NEEDS_HUMAN','OPTED_OUT'} }" th:value="${s}" th:text="${L.status(s)}" th:selected="${s == status}"></option>
+    </select></label>
+    <label>Reason <select name="reason">
+      <option value="">Any</option>
+      <option th:each="s : ${ {'CUSTOMER_NOT_REACHABLE','ADDRESS_ISSUE','COD_NOT_READY','CUSTOMER_REFUSED','FUTURE_DELIVERY_REQUESTED'} }" th:value="${s}" th:text="${L.reason(s)}" th:selected="${s == reason}"></option>
+    </select></label>
+    <label>Language <select name="lang">
+      <option value="">Any</option>
+      <option th:each="s : ${ {'EN','HINGLISH','HI','TA'} }" th:value="${s}" th:text="${L.language(s)}" th:selected="${s == lang}"></option>
+    </select></label>
+    <label>Source <select name="source">
+      <option value="">Any</option>
+      <option th:each="s : ${ {'FEED','WEB','EVAL'} }" th:value="${s}" th:text="${L.source(s)}" th:selected="${s == source}"></option>
+    </select></label>
+    <button>Apply</button>
+    <a href="/console">Clear</a>
+  </form>
+  <div data-live="list">
+    <table class="rows" th:unless="${#lists.isEmpty(rows)}">
+      <thead><tr><th scope="col">Shipment</th><th scope="col">Status</th><th scope="col">Brand</th><th scope="col">Reason</th><th scope="col">Language</th><th scope="col">Source</th><th scope="col">Started (IST)</th></tr></thead>
+      <tbody>
+        <tr th:each="r : ${rows}">
+          <td data-label="Shipment"><a th:href="@{/console/chats/{id}(id=${r.id()})}" th:text="${r.awb()}"></a></td>
+          <td data-label="Status"><span th:class="|chip ${r.status()}|" th:text="${L.status(r.status())}"></span></td>
+          <td data-label="Brand" th:text="${r.brand()}"></td>
+          <td data-label="Reason" th:text="${L.reason(r.reasonCode())}"></td>
+          <td data-label="Language" th:text="${L.language(r.lang())}"></td>
+          <td data-label="Source"><span class="tag" th:text="${L.source(r.source())}"></span></td>
+          <td data-label="Started" th:text="${r.started()}"></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="empty" th:if="${#lists.isEmpty(rows)}">No conversations match. <a href="/console">Clear the filters</a>, or <a href="/chat.html">start a demo chat</a>.</p>
+  </div>
+</section>
+</main>
+<script th:replace="~{parts :: live}"></script>
 </body>
 </html>

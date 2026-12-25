@@ -1,0 +1,167 @@
+package com.ndrrescue;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.ndrrescue.chat.ConversationService;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/** The console dashboard: the queue, search, source labels and the client's own measures. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.context.annotation.Import(EvalFlowTest.FixedClock.class)
+class DashboardTest {
+
+    static final FakeTms TMS = new FakeTms();
+    static final io.zonky.test.db.postgres.embedded.EmbeddedPostgres DB = EvalFlowTest.start();
+    private static final String PASSWORD = "console-test-password";
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("app.database-url", () -> DB.getJdbcUrl("postgres", "postgres"));
+        registry.add("app.tms.base-url", TMS::url);
+        registry.add("app.tms.retry-every-ms", () -> 3_600_000);
+        registry.add("app.tms.calls-per-minute", () -> 100_000);
+        registry.add("app.eval-enabled", () -> true);
+        registry.add("app.secret", () -> "test-secret-that-is-long-enough-000");
+        registry.add("app.console.password", () -> PASSWORD);
+    }
+
+    @AfterAll
+    static void stop() throws IOException {
+        TMS.close();
+    }
+
+    @Autowired TestRestTemplate http;
+    @Autowired JdbcClient db;
+    @Autowired ConversationService conversations;
+
+    @BeforeEach
+    void clean() {
+        TMS.reset();
+        db.sql("TRUNCATE conversations, messages, decisions, events").update();
+    }
+
+    private UUID start(String source) {
+        return conversations.start(FakeTms.KEY, "AWB1", source).orElseThrow().conversationId();
+    }
+
+    private String page(String path) {
+        return http.withBasicAuth("ops", PASSWORD).getForObject(URI.create(http.getRootUri() + path), String.class);
+    }
+
+    private static String queue(String page) {
+        int from = page.indexOf("id=\"queue\"");
+        return page.substring(from, page.indexOf("</section>", from));
+    }
+
+    private static String table(String page) {
+        int from = page.indexOf("id=\"all\"");
+        return page.substring(from, page.indexOf("</section>", from));
+    }
+
+    @Test
+    void chatsThatNeedAPersonAreQueuedAtTheTopWithTheReason() {
+        UUID id = start("EVAL");
+        assertThat(queue(page("/console"))).contains("Nothing is waiting");
+
+        conversations.takeOver(id, true);
+        String list = page("/console");
+
+        assertThat(queue(list)).contains("AWB1", "A person has taken over", "/console/chats/" + id);
+        assertThat(list.indexOf("id=\"queue\"")).isLessThan(list.indexOf("id=\"all\""));
+    }
+
+    @Test
+    void anUnansweredDemoChatReachesTheQueueMinutesAfterItsReminderAndAFeedChatAfterHalfAnHour() {
+        start("WEB");
+        db.sql("UPDATE conversations SET reminded_at = now() - interval '3 minutes'").update();
+        assertThat(queue(page("/console"))).contains("AWB1", "No reply after the reminder");
+
+        db.sql("UPDATE conversations SET source = 'FEED'").update();
+        assertThat(queue(page("/console"))).contains("Nothing is waiting");
+    }
+
+    @Test
+    void everyChatSaysWhereItCameFromAndCanBeFilteredByIt() {
+        start("EVAL");
+        assertThat(table(page("/console"))).contains("Test API");
+        start("WEB");
+
+        assertThat(table(page("/console"))).contains("Test API", "Demo chat");
+        assertThat(table(page("/console?source=WEB"))).contains("class=\"tag\">Demo chat").doesNotContain("class=\"tag\">Test API");
+        assertThat(page("/console?source=WEB")).contains("Counting demo chats only");
+    }
+
+    @Test
+    void searchFindsByShipmentOrBrandAndNeverByMessageText() {
+        UUID id = start("EVAL");
+        http.postForObject("/api/eval/conversations/" + id + "/messages",
+                Map.of("text", "new address Flat 9, Sea View, near City Mall, 600020"), JsonNode.class);
+
+        assertThat(table(page("/console?q=awb"))).contains("AWB1");
+        assertThat(table(page("/console?q=plum"))).contains("AWB1");
+        for (String hidden : new String[] {"Sea View", "600020", "City Mall", "Flat 9"}) {
+            assertThat(table(page("/console?q=" + URLEncoder.encode(hidden, StandardCharsets.UTF_8))))
+                    .contains("No conversations match").doesNotContain("AWB1");
+        }
+        assertThat(page("/console?q=%25")).contains("No conversations match");
+        assertThat(page("/console?q=%3Cscript%3E")).doesNotContain("<script>\"").doesNotContain("value=\"<script>");
+    }
+
+    @Test
+    void timeToResolveIsTheMedianAsTheClientAskedNotTheAverage() {
+        for (int minutes : new int[] {1, 2, 30}) {
+            UUID id = start("EVAL");
+            http.postForObject("/api/eval/conversations/" + id + "/messages",
+                    Map.of("text", "pay online, send me the link"), JsonNode.class);
+            db.sql("UPDATE decisions SET updated_at = now() WHERE conversation_id = ?").param(id).update();
+            db.sql("UPDATE conversations SET created_at = now() - make_interval(mins => ?) WHERE id = ?")
+                    .params(minutes, id).update();
+            db.sql("UPDATE decisions SET status = 'SUCCEEDED' WHERE conversation_id = ?").param(id).update();
+            db.sql("INSERT INTO decisions (id, conversation_id, key_hash, awb, kind, body, status) "
+                    + "SELECT ?, id, key_hash, awb, 'PAYMENT', '{}', 'SUCCEEDED' FROM conversations WHERE id = ? "
+                    + "AND NOT EXISTS (SELECT 1 FROM decisions WHERE conversation_id = ?)")
+                    .params(UUID.randomUUID(), id, id).update();
+        }
+
+        assertThat(page("/console")).containsPattern("Median time to resolve</dt>\\s*<dd>2\\.0 min");
+    }
+
+    @Test
+    void reachWithinThirtyMinutesCountsFeedContactsOnly() {
+        assertThat(page("/console")).containsPattern("Reached within 30 min</dt>\\s*<dd>—");
+        TMS.attemptedAt = Instant.now().minusSeconds(300).toString();
+        start("FEED");
+        db.sql("UPDATE conversations SET source = 'EVAL', awb = 'AWB0'").update();
+        TMS.attemptedAt = Instant.now().minusSeconds(3_000).toString();
+        start("FEED");
+        assertThat(page("/console")).containsPattern("Reached within 30 min</dt>\\s*<dd>0%");
+
+        db.sql("UPDATE conversations SET source = 'FEED' WHERE awb = 'AWB0'").update();
+        assertThat(page("/console")).containsPattern("Reached within 30 min</dt>\\s*<dd>50%");
+    }
+
+    @Test
+    void savedFreightIsShownAsAnUpperBoundThatDependsOnDelivery() {
+        UUID id = start("EVAL");
+        http.postForObject("/api/eval/conversations/" + id + "/messages", Map.of("text", "tomorrow morning"),
+                JsonNode.class);
+
+        assertThat(page("/console")).contains("up to ₹150–200", "if delivered");
+    }
+}

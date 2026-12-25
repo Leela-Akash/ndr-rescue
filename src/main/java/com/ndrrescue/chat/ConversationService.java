@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -136,6 +137,7 @@ public class ConversationService {
                 .params(id, keyHash, vault.encrypt(apiKey), awb, brand, reason, source,
                         shipment.path("address").path("city").textValue())
                 .update();
+        saveAttemptTime(id, ndr.path("attempted_at").asText());
         db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, 'CONVERSATION_STARTED', ?)")
                 .params(keyHash, awb, reason)
                 .update();
@@ -158,6 +160,17 @@ public class ConversationService {
         save(id, "OUT", opening);
         reminders.opened(source);
         return Optional.of(new Started(id, List.of(opening)));
+    }
+
+    /** Only for the console's "reached within 30 minutes"; a time the TMS does not give is simply left out. */
+    private void saveAttemptTime(UUID id, String attemptedAt) {
+        try {
+            db.sql("UPDATE conversations SET attempted_at = ?::timestamptz WHERE id = ?")
+                    .params(Instant.parse(attemptedAt).toString(), id)
+                    .update();
+        } catch (DateTimeParseException e) {
+            log.debug("No attempt time for conversation {}", id);
+        }
     }
 
     /** Returns the replies, or empty if there is no such conversation. */

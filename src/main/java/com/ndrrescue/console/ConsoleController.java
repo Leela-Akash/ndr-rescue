@@ -39,14 +39,21 @@ class ConsoleController {
 
     @GetMapping
     String list(@RequestParam(defaultValue = "") String status, @RequestParam(defaultValue = "") String reason,
-                @RequestParam(defaultValue = "") String lang, Model model) {
-        model.addAttribute("rows", queries.list(status, reason, lang));
-        var metrics = queries.metrics();
+                @RequestParam(defaultValue = "") String lang, @RequestParam(defaultValue = "") String source,
+                @RequestParam(defaultValue = "") String q, @RequestAttribute boolean demo, Model model) {
+        String search = q.strip().length() > 40 ? q.strip().substring(0, 40) : q.strip();
+        model.addAttribute("rows", queries.list(status, reason, lang, source, search));
+        model.addAttribute("queue", queries.queue());
+        var metrics = queries.metrics(source);
         model.addAttribute("metrics", metrics);
-        model.addAttribute("cost", costs.estimate(metrics.rescued()));
+        // The cost is of everything sent, so it is divided by every rescue, whatever the filter.
+        model.addAttribute("cost", costs.estimate(queries.metrics("").rescued()));
         model.addAttribute("status", status);
         model.addAttribute("reason", reason);
         model.addAttribute("lang", lang);
+        model.addAttribute("source", source);
+        model.addAttribute("q", search);
+        model.addAttribute("demo", demo);
         model.addAttribute("modelKey", modelKey);
         model.addAttribute("modelProblems", queries.modelProblems());
         return "list";
