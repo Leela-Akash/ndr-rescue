@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -150,6 +151,13 @@ class DemoMaskingTest {
         say(id, said);
 
         assertThat(demo("/console/chats/" + id)).doesNotContain("Lotus", "Sharma");
+    }
+
+    @Test
+    void theReadBackIsCutAtTheEarliestOpeningSoNothingBeforeALaterOneSurvives() {
+        String reply = "Ho gaya. Address save ho gaya: Flat 9 Sea View Done! Address saved: x";
+
+        assertThat(com.ndrrescue.chat.Screen.withoutTheAddress(reply)).doesNotContain("Sea View");
     }
 
     /** An address-problem chat may get the address unasked, in words no list knows. */

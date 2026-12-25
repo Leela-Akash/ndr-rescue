@@ -39,6 +39,7 @@
       <span class="actions">
         <form method="post" th:if="${w.status() == 'NEEDS_HUMAN' and (!demo or w.source() == 'WEB')}" th:action="@{/console/chats/{id}/handled(id=${w.id()})}">
           <input type="hidden" name="list" value="true">
+          <input type="hidden" name="seen" th:value="${seen}">
           <button class="secondary" th:attr="aria-label=|Mark ${w.awb()} as handled|">Mark as handled</button>
         </form>
         <a class="button" th:href="@{/console/chats/{id}(id=${w.id()})}" th:attr="aria-label=|Open ${w.awb()}|">Open</a>

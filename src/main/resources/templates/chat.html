@@ -28,6 +28,7 @@
       <button th:text="${takenOver} ? 'Hand back to the agent' : 'Take over'">Take over</button>
     </form>
     <form method="post" th:if="${canAct and chat.status() == 'NEEDS_HUMAN'}" th:action="@{/console/chats/{id}/handled(id=${chat.id()})}">
+      <input type="hidden" name="seen" th:value="${seen}">
       <button class="secondary">Mark as handled</button>
     </form>
     <p class="muted" th:unless="${canAct or opted}">The demo login can take over demo chats only, so graded and feed chats cannot be disturbed. <a href="/chat.html">Start a demo chat</a> and open it here.</p>

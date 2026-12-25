@@ -38,12 +38,15 @@ public class ConsoleQueries {
             + "min(d.updated_at) AS at FROM decisions d WHERE d.conversation_id = c.id AND d.status = 'SUCCEEDED' "
             + "AND d.kind <> 'OPT_OUT' GROUP BY d.kind) k)";
 
-    /** The desk dealt with it, and since then no customer message and no newly failed write. */
-    private static final String HANDLED = "(c.handled_at IS NOT NULL "
-            + "AND (c.last_in_at IS NULL OR c.last_in_at <= c.handled_at) "
-            + "AND NOT EXISTS (SELECT 1 FROM decisions d WHERE d.conversation_id = c.id "
-            + "AND ((d.status = 'FAILED' AND d.updated_at > c.handled_at) "
-            + "OR (d.status = 'UNKNOWN' AND d.created_at > c.handled_at))))";
+    /** A failed or unconfirmed write, named with its state, so that a retry of the same one is not news. */
+    private static final String BAD_WRITES = "FROM decisions d WHERE d.conversation_id = c.id "
+            + "AND d.status IN ('FAILED', 'UNKNOWN')";
+
+    /** The desk dealt with it, and no write has failed or gone unconfirmed since. */
+    private static final String HANDLED = "(c.handled_at IS NOT NULL AND NOT EXISTS (SELECT 1 " + BAD_WRITES
+            + " AND NOT (d.id || ':' || d.status = ANY(c.handled_writes))))";
+
+    private static final String WROTE_SINCE = "(c.handled_at IS NOT NULL AND c.last_in_at > c.handled_at)";
 
     /** The same rule as DecisionService.closed: what the TMS showed us, or a return we made. */
     private static final String CLOSED = "(EXISTS (SELECT 1 FROM events e WHERE e.key_hash = c.key_hash "
@@ -53,6 +56,7 @@ public class ConsoleQueries {
     /** One word per chat, the same everywhere: list, filter and queue. */
     private static final String STATUS = "CASE WHEN c.opted_out THEN 'OPTED_OUT' "
             + "WHEN c.taken_over THEN 'WITH_PERSON' "
+            + "WHEN " + WROTE_SINCE + " THEN 'NEEDS_HUMAN' "
             + "WHEN c.needs_human OR " + UNCONFIRMED + " THEN CASE WHEN " + HANDLED
             + " THEN 'HANDLED' ELSE 'NEEDS_HUMAN' END "
             + "WHEN c.done_kind = 'RTO' THEN 'RETURNING' "
@@ -64,6 +68,7 @@ public class ConsoleQueries {
             + "WHEN " + UNCONFIRMED + " THEN 'A change is not confirmed by the TMS' "
             + "WHEN c.needs_human AND " + CLOSED + " THEN 'Parcel closed, no more changes' "
             + "WHEN c.needs_human THEN 'The brand does not allow the change' "
+            + "WHEN " + WROTE_SINCE + " THEN 'The customer wrote again after it was handled' "
             + "ELSE 'No reply after the reminder' END";
 
     /**
@@ -189,10 +194,22 @@ public class ConsoleQueries {
                 .single();
     }
 
-    /** Takes the chat off the queue and notes it on the timeline. Nothing is sent and the agent is not woken. */
-    void markHandled(UUID id) {
-        int changed = db.sql("UPDATE conversations SET handled_at = now() WHERE id = ? AND NOT opted_out")
-                .param(id)
+    /** The database's time in milliseconds: what a page showed is measured on the same clock as messages. */
+    long now() {
+        return db.sql("SELECT (extract(epoch FROM clock_timestamp()) * 1000)::bigint + 1").query(Long.class).single();
+    }
+
+    /**
+     * Takes a waiting chat off the queue and notes it on the timeline. Nothing is sent and the agent is not
+     * woken. seen is when the clicked page was made: a message newer than that keeps the chat waiting.
+     */
+    void markHandled(UUID id, long seen) {
+        String shown = "COALESCE(to_timestamp(NULLIF(?, 0) / 1000.0), now())";
+        int changed = db.sql("UPDATE conversations c SET handled_at = LEAST(now(), " + shown + "), "
+                        + "handled_writes = ARRAY(SELECT d.id || ':' || d.status " + BAD_WRITES + ") "
+                        + "WHERE c.id = ? AND (" + STATUS + ") = 'NEEDS_HUMAN' "
+                        + "AND (c.last_in_at IS NULL OR c.last_in_at <= " + shown + ")")
+                .params(seen, id, seen)
                 .update();
         if (changed == 1) {
             db.sql("INSERT INTO events (key_hash, awb, type, detail) "

@@ -58,13 +58,14 @@ public final class Screen {
 
     /** Our read-back of a saved address, cut after its fixed first words: whatever follows is dropped. */
     public static String withoutTheAddress(String reply) {
-        for (String opening : SAVED) {
-            int at = reply.indexOf(opening);
-            if (at >= 0) {
-                return reply.substring(0, at + opening.length()) + ": [address hidden]";
-            }
-        }
-        return "[address hidden]";
+        return SAVED.stream()
+                .filter(reply::contains)
+                .mapToInt(opening -> reply.indexOf(opening) + opening.length())
+                .min()
+                .stream()
+                .mapToObj(end -> reply.substring(0, end) + ": [address hidden]")
+                .findFirst()
+                .orElse("[address hidden]");
     }
 
     /** Exactly the words of one of the demo page's example buttons that holds no address. */

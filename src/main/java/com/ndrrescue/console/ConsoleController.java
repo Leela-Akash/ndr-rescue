@@ -45,6 +45,7 @@ class ConsoleController {
         model.addAttribute("rows", queries.list(status, reason, lang, source, search));
         var queue = queries.queue();
         model.addAttribute("queue", queue);
+        model.addAttribute("seen", queries.now());
         model.addAttribute("waiting", queue.stream().filter(chat -> chat.status().equals("NEEDS_HUMAN"))
                 .mapToInt(ConsoleQueries.Waiting::total).findFirst().orElse(0));
         var metrics = queries.metrics(source);
@@ -64,6 +65,7 @@ class ConsoleController {
 
     @GetMapping("/chats/{id}")
     String chat(@PathVariable UUID id, @RequestAttribute boolean demo, Model model) {
+        model.addAttribute("seen", queries.now());
         var chat = queries.find(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("chat", chat);
         model.addAttribute("demo", demo);
@@ -77,9 +79,9 @@ class ConsoleController {
 
     @PostMapping("/chats/{id}/handled")
     String handled(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean list,
-                   @RequestAttribute boolean demo) {
+                   @RequestParam(defaultValue = "0") long seen, @RequestAttribute boolean demo) {
         allow(id, demo);
-        queries.markHandled(id);
+        queries.markHandled(id, seen);
         return list ? "redirect:/console" : back(id);
     }
 

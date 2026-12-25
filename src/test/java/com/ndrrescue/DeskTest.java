@@ -87,11 +87,15 @@ class DeskTest {
     }
 
     private int markHandled(String user, String password, UUID id) {
+        return post(user, password, id, new LinkedMultiValueMap<>());
+    }
+
+    private int post(String user, String password, UUID id, LinkedMultiValueMap<String, String> form) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
         return http.withBasicAuth(user, password)
                 .postForEntity("/console/chats/" + id + "/handled",
-                        new HttpEntity<>(new LinkedMultiValueMap<String, String>(), headers), String.class)
+                        new HttpEntity<>(form, headers), String.class)
                 .getStatusCode().value();
     }
 
@@ -145,6 +149,74 @@ class DeskTest {
                 .params(UUID.randomUUID(), id).update();
 
         assertThat(queue()).contains("AWB1", "not confirmed by the TMS");
+    }
+
+    private void write(UUID id, String status) {
+        db.sql("INSERT INTO decisions (id, conversation_id, key_hash, awb, kind, body, status) "
+                        + "SELECT ?, id, key_hash, awb, 'REATTEMPT', '{}', ? FROM conversations WHERE id = ?")
+                .params(UUID.randomUUID(), status, id).update();
+    }
+
+    private void writesBecome(String status) {
+        db.sql("UPDATE decisions SET status = ?, updated_at = now() + interval '1 second'").param(status).update();
+    }
+
+    @Test
+    void aWriteThatWasInFlightAndThenWentUnconfirmedBringsTheChatBack() {
+        UUID id = needingAPerson("EVAL");
+        write(id, "PENDING");
+        markHandled("ops", PASSWORD, id);
+        assertThat(queue()).contains("Nothing is waiting");
+
+        writesBecome("UNKNOWN");
+
+        assertThat(queue()).contains("AWB1", "not confirmed by the TMS");
+    }
+
+    @Test
+    void retryingAWriteTheDeskAlreadyKnewAboutDoesNotBringTheChatBack() {
+        UUID id = needingAPerson("EVAL");
+        write(id, "UNKNOWN");
+        markHandled("ops", PASSWORD, id);
+
+        writesBecome("UNKNOWN");
+
+        assertThat(queue()).contains("Nothing is waiting");
+    }
+
+    @Test
+    void aSilentChatComesBackWhenTheCustomerFinallyReplies() {
+        UUID id = start("EVAL");
+        db.sql("UPDATE conversations SET reminded_at = now() - interval '31 minutes'").update();
+        assertThat(queue()).contains("No reply after the reminder");
+        markHandled("ops", PASSWORD, id);
+        assertThat(queue()).contains("Nothing is waiting");
+
+        say(id, "tomorrow morning");
+
+        assertThat(queue()).contains("AWB1", "wrote again");
+    }
+
+    @Test
+    void aClickOnAnOldPageCannotDismissAMessageThatPageNeverShowed() {
+        UUID id = needingAPerson("EVAL");
+        long seen = System.currentTimeMillis() - 60_000;
+        say(id, "hello?");
+        LinkedMultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("seen", Long.toString(seen));
+
+        post("ops", PASSWORD, id, form);
+
+        assertThat(queue()).contains("AWB1", "name=\"seen\"");
+    }
+
+    @Test
+    void onlyAChatThatIsWaitingCanBeMarked() {
+        UUID id = start("EVAL");
+
+        markHandled("ops", PASSWORD, id);
+
+        assertThat(chat(id)).doesNotContain("Marked as handled");
     }
 
     @Test
