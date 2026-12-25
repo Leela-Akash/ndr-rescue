@@ -17,6 +17,17 @@ public final class Labels {
         };
     }
 
+    /** What a confirmed change did, for a chat that later opted out. */
+    public static String done(String kind) {
+        return switch (kind) {
+            case "REATTEMPT" -> "delivery booked";
+            case "ADDRESS" -> "address saved";
+            case "PAYMENT" -> "online payment link sent";
+            case "RTO" -> "return requested";
+            default -> kind;
+        };
+    }
+
     public static String source(String code) {
         return switch (code) {
             case "WEB" -> "Demo chat";

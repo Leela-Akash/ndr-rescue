@@ -29,8 +29,8 @@
   <h2 id="numbers-title">Results</h2>
   <p class="muted" th:text="${source == ''} ? 'Counting every chat: the TMS feed, demo chats and test API chats.' : |Counting ${#strings.toLowerCase(L.source(source))}s only.|"></p>
   <dl class="cards">
-    <div class="card"><dt>Contacted</dt><dd th:text="${metrics.contacted()}">0</dd><dd class="hint" th:text="|${metrics.replied()} replied|"></dd></div>
-    <div class="card"><dt>Resolved</dt><dd th:text="${metrics.resolved()}">0</dd><dd class="hint" th:text="|${metrics.returning()} returning · ${metrics.optedOut()} opted out|"></dd></div>
+    <div class="card"><dt>Contacted</dt><dd th:text="${metrics.contacted()}">0</dd><dd class="hint" th:text="|${metrics.replied()} replied · ${metrics.optedOut()} opted out|"></dd></div>
+    <div class="card"><dt>Resolved</dt><dd th:text="${metrics.resolved()}">0</dd><dd class="hint" th:text="|${metrics.rescued()} rescued + ${metrics.returning()} returning|"></dd></div>
     <div class="card good"><dt>Rescued</dt><dd th:text="|${metrics.rescued()} (${metrics.rescuedPercent()}%)|">0</dd><dd class="hint">TMS accepted a new day, address or prepaid</dd></div>
     <div class="card"><dt>Median time to resolve</dt><dd th:text="${metrics.minutesToResolve() == null} ? '—' : (${metrics.minutesToResolve() < 1} ? |${#numbers.formatDecimal(metrics.minutesToResolve() * 60,1,0)} s| : |${#numbers.formatDecimal(metrics.minutesToResolve(),1,1)} min|)">—</dd><dd class="hint">Target: under 2 h</dd></div>
     <div class="card"><dt>Reached within 30 min</dt><dd th:text="${metrics.reachedPercent() == null} ? '—' : |${metrics.reachedPercent()}%|">—</dd><dd class="hint" th:text="${metrics.feedContacts() == 0} ? 'No contacts from the TMS feed yet' : |${metrics.feedInTime()} of ${metrics.feedContacts()} new failures from the feed|"></dd></div>
@@ -70,7 +70,7 @@
       <tbody>
         <tr th:each="r : ${rows}">
           <td data-label="Shipment"><a th:href="@{/console/chats/{id}(id=${r.id()})}" th:text="${r.awb()}"></a></td>
-          <td data-label="Status"><span th:class="|chip ${r.status()}|" th:text="${L.status(r.status())}"></span></td>
+          <td data-label="Status"><span th:class="|chip ${r.status()}|" th:text="${r.label()}"></span></td>
           <td data-label="Brand" th:text="${r.brand()}"></td>
           <td data-label="Reason" th:text="${L.reason(r.reasonCode())}"></td>
           <td data-label="Language" th:text="${L.language(r.lang())}"></td>

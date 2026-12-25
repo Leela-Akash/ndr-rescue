@@ -14,6 +14,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -85,6 +87,49 @@ class DashboardTest {
         db.sql("UPDATE conversations SET needs_human = true, awb = 'NEWEST' WHERE id = ?").param(fresh).update();
 
         assertThat(queue(page("/console"))).contains("NEWEST").doesNotContain("OLD0");
+    }
+
+    private void say(UUID id, String text) {
+        http.postForObject("/api/eval/conversations/" + id + "/messages", Map.of("text", text), JsonNode.class);
+    }
+
+    /** What was done stays done: a STOP afterwards, or in the same message, does not take it off the counts. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "tomorrow morning                              | please stop messaging me | delivery booked          | 1 | 0",
+            "deliver tomorrow evening and stop messaging me |                          | delivery booked          | 1 | 0",
+            "send me the payment link                      | please stop messaging me | online payment link sent | 1 | 0",
+            "I do not want it, return it                   | yes;please stop messaging me | return requested     | 0 | 1"})
+    void aChatThatOptedOutStillCountsWhatWasDone(String first, String then, String saved, int rescued, int returning) {
+        UUID id = start("EVAL");
+        say(id, first);
+        if (then != null) {
+            for (String next : then.split(";")) {
+                say(id, next);
+            }
+        }
+        assertThat(TMS.writes).contains("opt-out").hasSizeGreaterThan(1);
+
+        String list = page("/console");
+
+        assertThat(table(list)).contains("Opted out · " + saved);
+        assertThat(page("/console/chats/" + id)).contains("Opted out · " + saved);
+        assertThat(list).containsPattern("Rescued</dt>\\s*<dd>" + rescued + " \\(")
+                .containsPattern("Resolved</dt>\\s*<dd>1</dd>")
+                .contains(rescued + " rescued + " + returning + " returning", "1 opted out")
+                .contains(rescued == 1 ? "up to ₹150–200" : "Return freight avoided</dt>");
+        if (rescued == 1) {
+            assertThat(list).containsPattern("Cost per rescue \\(estimate\\)</dt>\\s*<dd>₹");
+        }
+    }
+
+    @Test
+    void anOptOutWithNothingSavedSaysOnlyThat() {
+        UUID id = start("EVAL");
+        say(id, "please stop messaging me");
+
+        assertThat(table(page("/console"))).contains("Opted out").doesNotContain("Opted out ·");
+        assertThat(page("/console")).contains("0 rescued + 0 returning", "1 opted out");
     }
 
     @Test

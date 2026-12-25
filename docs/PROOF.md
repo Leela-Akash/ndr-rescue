@@ -85,7 +85,7 @@ Hostile cases through the public eval endpoints, reading the shipment in the TMS
 | G2 per-brand tone, actions, languages | `app.brands` in `application.yml`; `BrandCostTest` | no brand is restricted on the live link |
 | Bonus: pincode serviceability check | live: `999999` refused in English, Hindi and Tamil; `600020` saved | |
 | Bonus: replies in Hindi and Tamil script | live: bookings, pincode refusal and STOP answered in both scripts | |
-| Bonus: outbound voice call | not built | |
+| Bonus: outbound voice call | left out on purpose, for privacy ([trade-off](../ARCHITECTURE.md#trade-offs)) | |
 
 ## Submission checklist
 

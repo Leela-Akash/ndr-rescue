@@ -52,7 +52,7 @@ The first page load can take about 45 seconds if the free server is asleep.
 | Reschedule, corrected address, prepaid, return, opt-out | working |
 | Bonus: pincode serviceability check before an address is saved | working on the live link |
 | Bonus: replies in Hindi and Tamil script | working on the live link |
-| Bonus: outbound voice call | not built |
+| Bonus: outbound voice call | left out on purpose, for privacy: browser speech recognition would send a spoken address to a third party ([trade-off](ARCHITECTURE.md#trade-offs)) |
 | English, Hinglish, Hindi, Tamil | working; last unseen set scored 83.3% on the first message, 90% after one "yes" (before the final two fixes), weak points in [EVAL](docs/EVAL.md) |
 | PII masking in model prompts and logs | working |
 | Ops console: needs-a-person queue, search, filters, chat beside a plain-language timeline, human takeover, metrics, self-refresh; fits a phone | working |

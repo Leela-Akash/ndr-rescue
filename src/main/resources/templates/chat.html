@@ -12,7 +12,7 @@
 <p class="back"><a th:href="@{/console}">&larr; All conversations</a></p>
 <div class="title" data-live="head">
   <h1 th:text="${chat.awb()}"></h1>
-  <span th:class="|chip ${chat.status()}|" th:text="${L.status(chat.status())}"></span>
+  <span th:class="|chip ${chat.status()}|" th:text="${chat.label()}"></span>
   <span class="tag" th:text="${L.source(chat.source())}"></span>
   <span class="muted" th:text="|${chat.brand()} · ${L.reason(chat.reasonCode())} · ${L.language(chat.lang())} · started ${chat.started()} IST|"></span>
 </div>

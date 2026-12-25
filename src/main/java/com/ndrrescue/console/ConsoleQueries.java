@@ -23,7 +23,15 @@ public class ConsoleQueries {
     private static final String SILENT = "(c.last_in_at IS NULL AND c.reminded_at < now() - "
             + "CASE c.source WHEN 'WEB' THEN interval '2 minutes' ELSE interval '30 minutes' END)";
 
-    /** One word per chat, the same everywhere: list, filter, queue and metrics. */
+    /**
+     * What was really done for this chat. The chat's own note of it can be overwritten by the opt-out, so
+     * after a STOP it is read from the confirmed decisions.
+     */
+    private static final String DONE = "COALESCE(NULLIF(c.done_kind, 'OPT_OUT'), (SELECT d.kind FROM decisions d "
+            + "WHERE d.conversation_id = c.id AND d.status = 'SUCCEEDED' AND d.kind <> 'OPT_OUT' "
+            + "ORDER BY d.updated_at DESC LIMIT 1))";
+
+    /** One word per chat, the same everywhere: list, filter and queue. */
     private static final String STATUS = "CASE WHEN c.opted_out THEN 'OPTED_OUT' "
             + "WHEN c.taken_over OR c.needs_human OR " + UNCONFIRMED + " THEN 'NEEDS_HUMAN' "
             + "WHEN c.done_kind = 'RTO' THEN 'RETURNING' "
@@ -40,7 +48,14 @@ public class ConsoleQueries {
             .withZone(ZoneId.of("Asia/Kolkata"));
 
     record Row(UUID id, String awb, String brand, String reasonCode, String lang, String source, String status,
-               Timestamp createdAt) {
+               Timestamp createdAt, String done) {
+
+        /** The status in words; after a STOP it still says what had been saved. */
+        public String label() {
+            return status.equals("OPTED_OUT") && done != null
+                    ? Labels.status(status) + " · " + Labels.done(done)
+                    : Labels.status(status);
+        }
 
         public String started() {
             return IST.format(createdAt.toInstant());
@@ -97,7 +112,7 @@ public class ConsoleQueries {
     /** Search looks at the shipment number and the brand only: never at anything a customer wrote. */
     List<Row> list(String status, String reason, String lang, String source, String search) {
         return db.sql("SELECT * FROM (SELECT c.id, c.awb, c.brand, c.reason_code, c.lang, c.source, " + STATUS
-                        + " AS status, c.created_at FROM conversations c) x "
+                        + " AS status, c.created_at, " + DONE + " AS done FROM conversations c) x "
                         + "WHERE (? = '' OR status = ?) AND (? = '' OR reason_code = ?) AND (? = '' OR lang = ?) "
                         + "AND (? = '' OR source = ?) "
                         + "AND (? = '' OR position(lower(?) IN lower(awb)) > 0 OR position(lower(?) IN lower(brand)) > 0) "
@@ -118,7 +133,7 @@ public class ConsoleQueries {
 
     Optional<Row> find(UUID id) {
         return db.sql("SELECT c.id, c.awb, c.brand, c.reason_code, c.lang, c.source, " + STATUS
-                        + " AS status, c.created_at FROM conversations c WHERE c.id = ?")
+                        + " AS status, c.created_at, " + DONE + " AS done FROM conversations c WHERE c.id = ?")
                 .param(id)
                 .query(Row.class)
                 .optional();
@@ -149,12 +164,12 @@ public class ConsoleQueries {
     /** source is empty for every chat, or EVAL, WEB or FEED. */
     Metrics metrics(String source) {
         return db.sql("WITH s AS (SELECT c.source, c.created_at, c.attempted_at, c.last_in_at, " + STATUS
-                        + " AS status, (SELECT min(d.updated_at) FROM decisions d WHERE d.conversation_id = c.id "
+                        + " AS status, " + DONE + " AS done, (SELECT min(d.updated_at) FROM decisions d WHERE d.conversation_id = c.id "
                         + " AND d.status = 'SUCCEEDED' AND d.kind <> 'OPT_OUT') AS resolved_at FROM conversations c "
                         + "WHERE (? = '' OR c.source = ?)) "
                         + "SELECT count(*) AS contacted, count(last_in_at) AS replied, "
-                        + "count(*) FILTER (WHERE status = 'RESCUED') AS rescued, "
-                        + "count(*) FILTER (WHERE status = 'RETURNING') AS returning, "
+                        + "count(*) FILTER (WHERE done IN ('REATTEMPT', 'ADDRESS', 'PAYMENT')) AS rescued, "
+                        + "count(*) FILTER (WHERE done = 'RTO') AS returning, "
                         + "count(*) FILTER (WHERE status = 'OPTED_OUT') AS opted_out, "
                         + "count(*) FILTER (WHERE status = 'NEEDS_HUMAN') AS needs_human, "
                         + "(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM resolved_at - created_at)) "
