@@ -1,8 +1,8 @@
 # Proof, requirement by requirement
 
-Checked on 24 Dec 2026. Live build `4611f48` (`/health` shows it). Later commits change documents only.
+Checked on 25 Dec 2026. Live build `e2e8092` (`/health` shows it). Later commits change documents only.
 Rows below that name an older build were not repeated on this one, unless the next section says so.
-599 tests, 0 failures, 1 skipped (a smoke test that needs a real TMS key); CI runs them on every push.
+1115 tests, 0 failures, 1 skipped (a smoke test that needs a real TMS key); CI runs them on every push.
 
 **Words used:** *live* = seen on the deployed app; *test* = an automated test (class and method);
 *local* = seen on a copy run on the developer's PC.
@@ -16,8 +16,20 @@ Rows below that name an older build were not repeated on this one, unless the ne
 | M3 agent per failure reason, customer's language, structured outcome | tests `booksInHinglishHindiAndTamilAndRepliesInTheSameLanguage`, `aMissingLandmarkIsAskedForAndAShortAnswerCompletesIt`, `aBadOrUnservedPincodeIsAskedAgainAndTheRestIsKept`, `returnsAreConfirmedFirstInEveryLanguage`. Live: rows below | last unseen set, before the final two fixes: 83.3% right on the first message, 90% after one "yes" ([EVAL.md](EVAL.md)) |
 | M3 confirms back, one reminder, polite close on refusal or abuse | every write is answered with what was done; `FeedReminderTest.oneReminderAndNeverASecond`; live on `87ba44c`: one reminder and no second one; live abuse and refund cases wrote nothing | |
 | M4 write-back and per-shipment timeline | live: re-attempt, address, payment link, return and opt-out read back from the TMS; `ConsoleTest.listsChatsWithFiltersTimelineAndMetricsAndNeverTheKey` | delivery itself: the sandbox reports none |
-| M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live on `87ba44c`: takeover, also in mid-message, demo address masking and self-refresh; local screenshots of the final layout on desktop and 390 px | how the final layout looks has not been checked on the live link |
+| M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live on `87ba44c`: takeover, also in mid-message, demo address masking and self-refresh; local screenshots of the final layout on desktop and 390 px; live on `e2e8092`: the console on a desktop | the console at phone width has not been checked on the live link |
 | M6 masked PII, no refund or discount promises, STOP | `addressesAndNumbersNeverReachTheModel`, `GroqClassifierTest.masksNumbersAndHoldsBackAddresses`, `stopWorksInEveryLanguage`, `stopOptsOutAndNothingIsEverSentAgain`. Live: refund, prompt injection and STOP-then-book in several languages | masking uses word lists: a name, or an address with none of the words, can pass |
+
+## Checked on build `e2e8092`
+
+- A parcel returned by the desk (`DLVA950100745`): four requests in four languages got "this parcel is closed"
+  and nothing was written.
+- 12 chats back to back through the eval endpoints: 12/12 correct in the TMS in 105 s, median 290 ms, slowest
+  1.5 s.
+- A day asked for with STOP, a conditional booking and paying online on a condition behaved as on `4611f48`.
+- The Rescued card and the Rescued filter both gave 175; Returning gave 20 in both places.
+- An opted-out chat says nobody can message the customer, and offers nothing to send.
+- axe: no violations on the home page and on a customer chat long enough to scroll, at 1200 px and 390 px.
+- All older message sets gave the same results as on the build before.
 
 ## Checked on build `4611f48`
 
