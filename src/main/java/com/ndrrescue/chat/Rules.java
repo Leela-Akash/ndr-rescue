@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -207,8 +208,53 @@ final class Rules {
             "(?:[\\s,;.!।]|\\b(?:and|but|also|then|aur|lekin)\\b|और|पर(?![\\p{L}\\p{M}])|लेकिन|ஆனால்|மற்றும்)+$",
             Pattern.UNICODE_CHARACTER_CLASS);
 
+    /*
+     * Asking for a person needs two things: words that ask (not ones that report), and someone to talk to.
+     * "Delivery person", "the person who came" and "wrong person" match neither form.
+     */
+    private static final String SOMEONE = "(((a|an|any|some|your|the) )?((real|live|actual) )?(person|human( being)?"
+            + "|someone|somebody|agent|representative|executive)\\b(?! (who|that|at|in|near|from|else)\\b)"
+            + "|((a|an|your|the) )?(customer (care|service|support)|call cent(re|er)|support team)\\b)";
+    private static final String HINDI_SOMEONE = "(कॉल ?सेंटर|कस्टमर केयर|ग्राहक सेवा|किसी (इंसान|आदमी|व्यक्ति|एजेंट|अधिकारी)"
+            + "|किसी से|इंसान)";
+    private static final List<Pattern> PERSON = patterns(
+            "\\b(want|need|wish|would like|i'd like|wanna|have)( to)? (talk|speak|chat) (to|with) " + SOMEONE,
+            "\\b(can|could|may) (i|we) (please )?(talk|speak|chat) (to|with) " + SOMEONE,
+            "^(please |pls |kindly )?(let me |connect me |transfer me |i want to |talk |speak )((talk|speak|chat) )?"
+                    + "(to|with) " + SOMEONE,
+            "\\b(please |pls )?(connect|transfer) me (to|with) " + SOMEONE,
+            "\\bi (want|need) (a )?(human|real person|live agent)\\b",
+            "^(please )?(human|agent|customer care|call cent(re|er))( please| pls)?$",
+            "(\\b(call ?cent(er|re)|customer ?care|customer service)|\\b(kisi|ek|real) (insaan|aadmi|vyakti|banda|person"
+                    + "|human|executive|agent)|(?<!delivery )\\b(insaan|human|executive)) (se|ke saath)( (meri|mujhe))? "
+                    + "baat (karni|karna|krni|krna|karao|karwao|karwa|kara|karana|karaiye|karwaiye)\\b",
+            HINDI_SOMEONE + " (से )?(मुझे )?(मेरी )?बात (करनी|करना|कराओ|कराइए|कराइये|कराएँ|कराएं|करवाओ|करवाइए|करा|करवा)",
+            "(?<!டெலிவரி )(?<!வந்த )(?<!தவறான )(கால் ?சென்ட|கஸ்டமர் ?கே|வாடிக்கையாளர் சேவை|நபர|மனித|ஒருவர)"
+                    + "\\S{0,8}( (கிட்ட|உடன்))? பேச(ணும்| ?வேண்டும்| ?வேணும்| விரும்பு| முடியுமா|லாமா)");
+
+    private static boolean asksForPerson(String piece) {
+        String said = normalise(piece);
+        return any(PERSON, said) && !negated(said);
+    }
+
+    static boolean wantsPerson(String text) {
+        return PIECE.splitAsStream(normalise(text)).map(String::strip).anyMatch(Rules::asksForPerson);
+    }
+
+    /** What else the message says, or an empty string. */
+    static String withoutPersonRequest(String text) {
+        String kept = without(text, Rules::asksForPerson);
+        return kept == null ? text : kept;
+    }
+
     /** The message without the parts that ask us to stop, or null if the STOP cannot be told apart. */
     static String withoutStop(String text) {
+        String kept = without(text, Rules::stop);
+        return kept == null || kept.isEmpty() ? null : kept;
+    }
+
+    /** The message without the matching parts, or null if no single part matches. */
+    private static String without(String text, Predicate<String> part) {
         StringBuilder rest = new StringBuilder();
         boolean removed = false;
         var delimiter = PIECE.matcher(text);
@@ -217,7 +263,7 @@ final class Rules {
             boolean found = delimiter.find(from);
             int end = found ? delimiter.start() : text.length();
             int next = found ? delimiter.end() : text.length();
-            if (stop(text.substring(from, end))) {
+            if (part.test(text.substring(from, end))) {
                 removed = true;
             } else {
                 rest.append(text, from, next);
@@ -225,8 +271,7 @@ final class Rules {
             from = next;
         }
         // "return it, and" must read as "return it": the joining word belonged to the part taken out.
-        String kept = TRAILING.matcher(rest).replaceFirst("").strip();
-        return removed && !kept.isEmpty() ? kept : null;
+        return removed ? TRAILING.matcher(rest).replaceFirst("").strip() : null;
     }
 
     /**

@@ -66,6 +66,7 @@ public class ConsoleQueries {
 
     private static final String WHY = "CASE WHEN c.taken_over THEN 'With a person' "
             + "WHEN " + UNCONFIRMED + " THEN 'A change is not confirmed by the TMS' "
+            + "WHEN c.asked_person THEN 'Customer asked for a person' "
             + "WHEN c.needs_human AND " + CLOSED + " THEN 'Parcel closed, no more changes' "
             + "WHEN c.needs_human THEN 'The brand does not allow the change' "
             + "WHEN " + WROTE_SINCE + " THEN 'The customer wrote again after it was handled' "

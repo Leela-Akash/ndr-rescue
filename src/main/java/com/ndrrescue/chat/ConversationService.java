@@ -227,8 +227,12 @@ public class ConversationService {
             } else if (chat.optedOut() || takenOver(id)) {
                 return Optional.of(List.of()); // silent: opted out, or a person is handling this chat
             } else {
-                reply = decisions.closed(chat.keyHash(), chat.awb()) ? closed(chat, stored(text))
-                        : reply(chat, stored(text));
+                if (Rules.wantsPerson(stored(text))) {
+                    reply = forAPerson(chat, stored(text));
+                } else {
+                    reply = decisions.closed(chat.keyHash(), chat.awb()) ? closed(chat, stored(text))
+                            : reply(chat, stored(text));
+                }
                 if (find(id).orElseThrow().optedOut() && !reply.equals(chat.say().optedOut())) {
                     return Optional.of(List.of()); // STOP arrived while we were working
                 }
@@ -344,6 +348,48 @@ public class ConversationService {
         String words = (label.day() == null ? "" : label.day().replace("day_after", "day after tomorrow"))
                 + " " + (label.slot() == null ? "" : label.slot());
         return RescheduleParser.parse(words, today);
+    }
+
+    /**
+     * The customer asked for a person: the desk is told, and nothing is written for that. A clear request
+     * beside it is still carried out, and the agent stays with the chat.
+     */
+    private String forAPerson(Conversation chat, String text) {
+        db.sql("UPDATE conversations SET needs_human = true, asked_person = true WHERE id = ?").param(chat.id()).update();
+        db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, 'PERSON_ASKED', 'customer')")
+                .params(chat.keyHash(), chat.awb())
+                .update();
+        String rest = Rules.withoutPersonRequest(text);
+        // A STOP in words only the model can read must not be lost beside the request.
+        if (Rules.mentionsContact(rest) && label(chat, rest).map(Label::intents).orElse(List.of())
+                .contains(Label.Intent.STOP_MESSAGES)) {
+            optOut(chat);
+            return chat.say().optedOut();
+        }
+        if (decisions.closed(chat.keyHash(), chat.awb())) {
+            ask(chat.id(), null, null);
+            saveDraft(chat.id(), null, null);
+            return chat.say().askedPerson(false);
+        }
+        if (isRequest(rest)) {
+            String done = reply(chat, rest);
+            return done.equals(chat.say().optedOut()) ? done : chat.say().askedPerson(false) + " " + done;
+        }
+        // A question asked earlier is not answered by a later "ok", as after any other message.
+        if ("RETURN".equals(chat.askKind()) || "PAY".equals(chat.askKind())) {
+            ask(chat.id(), null, null);
+        } else if ("GUESS".equals(chat.askKind())) {
+            ask(chat.id(), null, null);
+            saveDraft(chat.id(), null, null);
+        }
+        return chat.say().askedPerson(true);
+    }
+
+    /** Whether the rules can see something to do; a bare yes or small talk is not it. */
+    private boolean isRequest(String text) {
+        String said = Words.normalise(text).text();
+        return namesDay(said, LocalDate.now(clock)) || AddressReader.read(text).present() || Rules.payNow(said)
+                || Rules.pay(said) || Rules.returnIt(said) || Rules.unwanted(said) || Rules.promise(said);
     }
 
     /** Nothing can change any more: say so, and leave it with the desk. */

@@ -37,7 +37,7 @@ class TemplatesTest {
         }
         List<String> replies = List.of(say.askSlot(), say.askDay(days), say.booked(DAY, "afternoon"),
                 say.confirmGuess(DAY, "afternoon"), say.askSlotFor(DAY), say.teamWill("Plum"), say.reminder(),
-                say.missedPart(), say.alreadyBooked(DAY, "afternoon"), say.changedSince(days),
+                say.missedPart(), say.askedPerson(true), say.askedPerson(false), say.alreadyBooked(DAY, "afternoon"), say.changedSince(days),
                 say.notAvailable(DAY, days), say.slotPassed("morning"), say.notConfirmed(), say.rejected(),
                 say.optedOut(), say.parcelClosed(), say.cannotCheck(), say.clarify(), say.noPromise(), say.close(),
                 say.redirect(), say.askPay(), say.payDone(), say.askReturn(), say.returnDone(), say.kept(),

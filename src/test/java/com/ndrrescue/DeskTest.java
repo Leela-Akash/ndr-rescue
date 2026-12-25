@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.ndrrescue.chat.ConversationService;
 import java.io.IOException;
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -358,7 +359,7 @@ class DeskTest {
             resolvedAfter("WEB", minutes);
         }
         assertThat(page("/console")).containsPattern("Median time to resolve</dt>\\s*<dd[^>]*>not enough chats yet")
-                .contains("Demo and feed chats only");
+                .contains("Demo chats, answered in seconds. Real customers will take longer.");
 
         resolvedAfter("FEED", 6);
 
@@ -379,6 +380,93 @@ class DeskTest {
     @Test
     void theModelLineIsInPlainWords() {
         assertThat(page("/console")).contains("Language model not connected").doesNotContain("Model key");
+    }
+
+    private List<String> replies(UUID id, String text) {
+        return conversations.handle(id, text).orElseThrow();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "I want to talk to a person|our team can see this chat",
+        "call centre se baat karni hai|Hamari team ye chat dekh sakti hai",
+        "मुझे किसी व्यक्ति से बात करनी है|हमारी टीम यह चैट देख सकती है",
+        "எனக்கு ஒரு நபரிடம் பேச வேண்டும்|எங்கள் குழு இந்த உரையாடலைப் பார்க்க முடியும்"})
+    void askingForAPersonQueuesTheChatAndWritesNothing(String text, String expected) {
+        UUID id = start("WEB");
+
+        assertThat(replies(id, text)).singleElement().asString().contains(expected);
+
+        assertThat(queue()).contains("AWB1", "Customer asked for a person");
+        assertThat(chat(id)).contains("Customer asked to talk to a person");
+        assertThat(TMS.writes).isEmpty();
+        assertThat(conversations.takenOver(id)).isFalse();
+    }
+
+    @Test
+    void theAgentStillBooksAfterAPersonWasAskedFor() {
+        UUID id = start("WEB");
+        replies(id, "I want to talk to a person");
+
+        assertThat(replies(id, "tomorrow morning")).singleElement().asString().startsWith("Done!");
+
+        assertThat(TMS.writes).hasSize(1);
+        assertThat(queue()).contains("AWB1", "Customer asked for a person");
+    }
+
+    @Test
+    void aRequestInTheSameMessageIsDoneToo() {
+        UUID id = start("WEB");
+
+        assertThat(replies(id, "deliver tomorrow morning, and I want to talk to a person")).singleElement().asString()
+                .contains("our team can see this chat", "Done!").doesNotContain("You can also give");
+
+        assertThat(TMS.writes).hasSize(1);
+        assertThat(queue()).contains("Customer asked for a person");
+    }
+
+    @Test
+    void stopStillWinsOverAskingForAPerson() {
+        UUID id = start("WEB");
+
+        assertThat(replies(id, "I want to talk to a person. stop messaging me")).singleElement().asString()
+                .contains("opted out").doesNotContain("team can see");
+
+        assertThat(queue()).contains("Nothing is waiting");
+        assertThat(replies(id, "I want to talk to a person")).isEmpty();
+    }
+
+    @Test
+    void anOpenReturnQuestionIsDroppedWhenAPersonIsAskedFor() {
+        UUID id = start("WEB");
+        replies(id, "cancel the order");
+        replies(id, "yes, I want to talk to a person");
+        replies(id, "ok");
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void aClosedParcelInvitesNoDeliveryDay() {
+        TMS.deskReturns();
+        UUID id = start("WEB");
+
+        assertThat(replies(id, "I want to talk to a person")).singleElement().asString()
+                .contains("our team can see this chat").doesNotContain("delivery day");
+
+        assertThat(queue()).contains("Customer asked for a person");
+    }
+
+    @Test
+    void askingAgainAfterItWasHandledBringsItBack() {
+        UUID id = start("EVAL");
+        replies(id, "I want to talk to a person");
+        markHandled("ops", PASSWORD, id);
+        assertThat(queue()).contains("Nothing is waiting");
+
+        replies(id, "customer care please");
+
+        assertThat(queue()).contains("Customer asked for a person");
     }
 
     @Test

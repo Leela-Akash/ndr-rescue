@@ -179,6 +179,17 @@ record Templates(Lang lang) {
                 "மன்னிக்கவும், இந்த பார்சல் முடிக்கப்பட்டது அல்லது விற்பனையாளருக்குத் திரும்புகிறது; டெலிவரியை மாற்ற முடியாது. குழுவிடம் சொல்லியுள்ளோம்.");
     }
 
+    /** No call and no time is promised. */
+    String askedPerson(boolean canBook) {
+        String noted = t("I have noted that you want to talk to a person, and our team can see this chat.",
+                "Aap kisi insaan se baat karna chahte hain, ye note kar liya hai. Hamari team ye chat dekh sakti hai.",
+                "आप किसी व्यक्ति से बात करना चाहते हैं, यह दर्ज कर लिया है। हमारी टीम यह चैट देख सकती है।",
+                "நீங்கள் ஒரு நபரிடம் பேச விரும்புவதைக் குறித்துக் கொண்டேன். எங்கள் குழு இந்த உரையாடலைப் பார்க்க முடியும்.");
+        return !canBook ? noted : noted + " " + t("You can also give a delivery day here.",
+                "Delivery ka din aap yahan bhi bata sakte hain.", "डिलीवरी का दिन आप यहाँ भी बता सकते हैं।",
+                "டெலிவரி நாளையும் இங்கே சொல்லலாம்.");
+    }
+
     String cannotCheck() {
         return t("Sorry, I cannot check your booking right now. Please ask me again in a little while.",
                 "Maaf kijiye, abhi booking check nahi ho pa rahi. Thodi der mein dobara poochein.",

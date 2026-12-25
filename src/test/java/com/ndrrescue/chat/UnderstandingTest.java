@@ -39,6 +39,32 @@ class UnderstandingTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {
+        "I want to talk to a person", "can I speak to someone?", "please connect me to customer care",
+        "I need to talk with a real person", "let me talk to an agent", "I want a human", "customer care please",
+        "call centre se baat karni hai", "customer care se baat karao", "kisi insaan se baat karni hai",
+        "मुझे किसी व्यक्ति से बात करनी है", "कॉल सेंटर से बात करनी है", "कस्टमर केयर से बात कराइए",
+        "எனக்கு ஒரு நபரிடம் பேச வேண்டும்", "கால் சென்டரிடம் பேச வேண்டும்", "கஸ்டமர் கேர் கிட்ட பேசணும்",
+        "deliver tomorrow morning, and I want to talk to a person"})
+    void clearlyAsksForAPerson(String text) {
+        assertThat(Rules.wantsPerson(text)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "the delivery person did not come", "I want to talk to the delivery person", "can I talk to the delivery boy",
+        "the person who came was rude", "I want to talk to the person who came", "you gave it to the wrong person",
+        "wrong person", "I don't want to talk to a person", "please talk to someone at the gate",
+        "I spoke to customer care yesterday", "give it to another person", "call me before you come",
+        "delivery agent se baat karni hai", "customer care se baat ho gayi thi", "kisi insaan se baat nahi karni",
+        "डिलीवरी वाले से बात करनी है", "गलत व्यक्ति को दे दिया", "डिलीवरी एजेंट से बात हुई थी",
+        "டெலிவரி நபரிடம் பேச வேண்டும்", "வந்த நபரிடம் பேசினேன்", "தவறான நபருக்கு கொடுத்தீர்கள்",
+        "tomorrow morning", "STOP"})
+    void otherTalkOfPeopleIsNotAsking(String text) {
+        assertThat(Rules.wantsPerson(text)).isFalse();
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"yes", "ys", "yaa", "yup", "yes please", "ok done", "haanji", "ji haan", "bilkul",
         "theek hai", "kar dijiye", "हाँ", "जी हाँ", "बिल्कुल", "सही है", "कर दीजिए",
         "ஆமா", "ஆமாங்க", "சரிங்க", "ஓகே", "பண்ணுங்க", "ஆம், சரி"})
