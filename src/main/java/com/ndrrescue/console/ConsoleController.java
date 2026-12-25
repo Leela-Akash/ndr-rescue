@@ -66,7 +66,7 @@ class ConsoleController {
         model.addAttribute("demo", demo);
         model.addAttribute("canAct", !demo || chat.source().equals("WEB"));
         model.addAttribute("messages", demo ? masked(queries.messages(id), chat) : queries.messages(id));
-        model.addAttribute("events", queries.events(id));
+        model.addAttribute("steps", Timeline.of(queries.events(id)));
         model.addAttribute("takenOver", conversations.takenOver(id));
         return "chat";
     }

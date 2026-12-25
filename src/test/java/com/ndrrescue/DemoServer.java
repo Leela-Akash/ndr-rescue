@@ -39,12 +39,18 @@ class DemoServer {
     @Autowired JdbcClient db;
 
     private int number = 1000;
+    /** The first chat loses the TMS's answer to its write, to show how a retry looks. */
+    private boolean lostAnswer = true;
 
     private UUID chat(String source, String brand, String reason, int minutesAgo, String... says) {
         TMS.reset();
         TMS.reason(reason);
         TMS.attemptedAt = Instant.now().minusSeconds((minutesAgo + 6L) * 60).toString();
         UUID id = conversations.start(FakeTms.KEY, "AWB1", source).orElseThrow().conversationId();
+        if (lostAnswer) {
+            TMS.fail(FakeTms.Fault.DROP_AFTER_COMMIT, 1);
+            lostAnswer = false;
+        }
         for (String text : says) {
             conversations.handle(id, text);
         }

@@ -60,6 +60,10 @@ public class ConsoleQueries {
     }
 
     record Line(String direction, String body, boolean byOps, Timestamp at) {
+
+        public String time() {
+            return IST.format(at.toInstant());
+        }
     }
 
     record Event(String type, String detail, Timestamp at) {

@@ -3,69 +3,67 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title th:text="|${chat.awb()} - NDR Rescue|">Chat</title>
-<style>
-body{font:15px/1.4 system-ui,sans-serif;margin:0 auto;max-width:700px;padding:16px}
-.msg{border-radius:10px;padding:8px 12px;margin:6px 0;max-width:85%;overflow-wrap:anywhere}
-.msg span{white-space:pre-wrap}
-.IN{background:#eee}.OUT{background:#dcefff;margin-left:auto}.ops{background:#ffe7b3}
-input[type=text]{font:inherit;padding:6px;width:100%;max-width:420px;box-sizing:border-box}button{font:inherit;padding:6px 12px}
-small{color:#555}
-</style>
+<link rel="stylesheet" href="/app.css">
 </head>
-<body>
-<p><a th:href="@{/console}">&larr; All conversations</a></p>
-<h1 th:text="${chat.awb()}"></h1>
-<div data-live="head">
-<p th:text="|${chat.brand()} · ${chat.reasonCode()} · ${chat.lang()} · ${chat.status()}|"></p>
-<p th:if="${demo}"><small>Demo login: addresses and numbers are hidden. You can take over web demo chats only.</small></p>
+<body th:with="L=${T(com.ndrrescue.console.Labels)}">
+<header th:replace="~{parts :: top(${demo}, 'console')}"></header>
+<main class="page">
+<p class="back"><a th:href="@{/console}">&larr; All conversations</a></p>
+<div class="title" data-live="head">
+  <h1 th:text="${chat.awb()}"></h1>
+  <span th:class="|chip ${chat.status()}|" th:text="${L.status(chat.status())}"></span>
+  <span class="tag" th:text="${L.source(chat.source())}"></span>
+  <span class="muted" th:text="|${chat.brand()} · ${L.reason(chat.reasonCode())} · ${L.language(chat.lang())} · started ${chat.started()} IST|"></span>
 </div>
+
 <div data-live="takeover">
-<form method="post" th:if="${canAct}" th:action="@{/console/chats/{id}/takeover(id=${chat.id()})}">
-  <input type="hidden" name="on" th:value="${!takenOver}">
-  <button th:text="${takenOver} ? 'Hand back to the agent' : 'Take over'">Take over</button>
-</form>
+  <div th:class="|banner ${takenOver} ? 'paused' : ''|">
+    <p th:if="${chat.status() == 'OPTED_OUT'}"><b>This customer said STOP.</b> Nothing more is sent to them.</p>
+    <p th:if="${chat.status() != 'OPTED_OUT' and takenOver}"><b>You have this chat. The agent is paused:</b> it will not reply or change the shipment. STOP still works.</p>
+    <p th:if="${chat.status() != 'OPTED_OUT' and !takenOver}"><b>The agent is replying.</b> Take over to answer the customer yourself.</p>
+    <form method="post" th:if="${canAct}" th:action="@{/console/chats/{id}/takeover(id=${chat.id()})}">
+      <input type="hidden" name="on" th:value="${!takenOver}">
+      <button th:text="${takenOver} ? 'Hand back to the agent' : 'Take over'">Take over</button>
+    </form>
+    <p class="muted" th:unless="${canAct}">The demo login can take over demo chats only, so graded and feed chats cannot be disturbed. <a href="/chat.html">Start a demo chat</a> and open it here.</p>
+  </div>
 </div>
-<div data-live="messages">
-<div th:each="m : ${messages}" th:class="|msg ${m.direction()}${m.byOps() ? ' ops' : ''}|">
-  <span th:text="${m.body()}"></span><br>
-  <small th:text="|${m.direction() == 'IN' ? 'Customer' : m.byOps() ? 'Ops desk' : 'Agent'} · ${#dates.format(m.at(),'HH:mm:ss')} UTC|"></small>
+
+<div class="split">
+  <section class="panel" aria-labelledby="chat-title">
+    <h2 id="chat-title">Conversation</h2>
+    <div class="log" data-live="messages">
+      <div th:each="m : ${messages}" th:class="|bubble ${m.direction()}${m.byOps() ? ' ops' : ''}|">
+        <b th:text="${m.direction() == 'IN' ? 'Customer' : m.byOps() ? 'Ops desk' : 'Agent'}"></b>
+        <span th:text="${m.body()}"></span>
+        <small th:text="${m.time()}"></small>
+      </div>
+      <p class="empty" th:if="${#lists.isEmpty(messages)}">No messages yet.</p>
+    </div>
+    <div data-live="reply">
+      <form class="send" method="post" th:if="${canAct and takenOver and chat.status() != 'OPTED_OUT'}" th:action="@{/console/chats/{id}/reply(id=${chat.id()})}">
+        <input type="text" name="text" maxlength="500" required aria-label="Reply as the ops desk" placeholder="Reply as the ops desk">
+        <button>Send reply</button>
+      </form>
+    </div>
+    <form class="send" method="post" th:if="${canAct}" th:action="@{/console/chats/{id}/customer(id=${chat.id()})}">
+      <input type="text" name="text" maxlength="1000" required aria-label="Type as the customer (demo)" placeholder="Type as the customer (demo)">
+      <button class="secondary">Send as customer</button>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="timeline-title">
+    <h2 id="timeline-title">Shipment timeline <span class="muted">IST</span></h2>
+    <ol class="timeline" data-live="timeline">
+      <li th:each="s : ${steps}" th:class="${s.tone()}">
+        <time th:text="${s.at()}"></time>
+        <span th:text="${s.text()}"></span>
+        <code th:text="${s.code()}"></code>
+      </li>
+    </ol>
+  </section>
 </div>
-</div>
-<div data-live="reply">
-<form method="post" th:if="${canAct and takenOver and chat.status() != 'OPTED_OUT'}" th:action="@{/console/chats/{id}/reply(id=${chat.id()})}">
-  <p><input type="text" name="text" maxlength="500" required aria-label="Reply as ops" placeholder="Reply as the ops desk"> <button>Send</button></p>
-</form>
-</div>
-<form method="post" th:if="${canAct}" th:action="@{/console/chats/{id}/customer(id=${chat.id()})}">
-  <p><input type="text" name="text" maxlength="1000" required aria-label="Customer message" placeholder="Type as the customer (demo)"> <button>Send as customer</button></p>
-</form>
-<h2>Shipment timeline</h2>
-<ul data-live="timeline">
-  <li th:each="e : ${events}" th:text="|${#dates.format(e.at(),'dd MMM HH:mm:ss')} · ${e.type()} · ${e.detail()}|"></li>
-</ul>
-<script>
-// Reloads the marked parts every 5 s, only while the tab is on screen and someone has touched it in the
-// last 10 minutes: a forgotten tab must not keep the database awake.
-(() => {
-  let active = Date.now();
-  for (const name of ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart', 'visibilitychange']) {
-    addEventListener(name, () => active = Date.now(), {passive: true});
-  }
-  setInterval(async () => {
-    if (document.hidden || Date.now() - active > 600000) return;
-    try {
-      const response = await fetch(location.href, {cache: 'no-store'});
-      if (!response.ok) return;
-      const next = new DOMParser().parseFromString(await response.text(), 'text/html');
-      for (const part of document.querySelectorAll('[data-live]')) {
-        const fresh = next.querySelector('[data-live="' + part.dataset.live + '"]');
-        const busy = part.contains(document.activeElement)
-            || [...part.querySelectorAll('input[type=text]')].some(input => input.value);
-        if (fresh && !busy && fresh.innerHTML !== part.innerHTML) part.innerHTML = fresh.innerHTML;
-      }
-    } catch (e) { /* the next tick tries again */ }
-  }, 5000);
-})();
-</script>
+</main>
+<script th:replace="~{parts :: live}"></script>
 </body>
 </html>
