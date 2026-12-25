@@ -138,7 +138,7 @@ input, select { font: inherit; color: inherit; background: #fff; border: 1px sol
 .setup { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .setup label { display: grid; font-size: 12px; color: var(--muted); }
 .setup select { color: var(--ink); font-size: 14px; }
-.wall { background: #edf2f1; margin: 0; padding: 14px; height: 340px; overflow-y: auto; }
+.wall { background: #edf2f1; margin: 0; padding: 14px; height: clamp(220px, 34vh, 420px); overflow-y: auto; }
 .wall .bubble { background: #fff; box-shadow: var(--shadow); }
 .wall .bubble.OUT { background: #cfeae5; }
 .wall .bubble.ops { background: var(--warn-soft); }
