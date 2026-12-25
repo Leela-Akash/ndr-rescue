@@ -355,14 +355,14 @@ public class ConversationService {
      * beside it is still carried out, and the agent stays with the chat.
      */
     private String forAPerson(Conversation chat, String text) {
-        db.sql("UPDATE conversations SET needs_human = true, asked_person = true WHERE id = ?").param(chat.id()).update();
+        db.sql("UPDATE conversations SET needs_human = true, asked_person_at = now() WHERE id = ?").param(chat.id()).update();
         db.sql("INSERT INTO events (key_hash, awb, type, detail) VALUES (?, ?, 'PERSON_ASKED', 'customer')")
                 .params(chat.keyHash(), chat.awb())
                 .update();
         String rest = Rules.withoutPersonRequest(text);
         // A STOP in words only the model can read must not be lost beside the request.
-        if (Rules.mentionsContact(rest) && label(chat, rest).map(Label::intents).orElse(List.of())
-                .contains(Label.Intent.STOP_MESSAGES)) {
+        if (Rules.mentionsContact(CALL_CENTRE.matcher(text).replaceAll(" "))
+                && label(chat, text).map(Label::intents).orElse(List.of()).contains(Label.Intent.STOP_MESSAGES)) {
             optOut(chat);
             return chat.say().optedOut();
         }
@@ -371,19 +371,24 @@ public class ConversationService {
             saveDraft(chat.id(), null, null);
             return chat.say().askedPerson(false);
         }
-        if (isRequest(rest)) {
+        // A question asked earlier is never answered here: a yes beside this request returns nothing and
+        // pays nothing. Nor is it answered by a later "ok".
+        if ("GUESS".equals(chat.askKind())) {
+            saveDraft(chat.id(), null, null);
+        }
+        if (!"ADDRESS".equals(chat.askKind())) {
+            ask(chat.id(), null, null);
+            chat = find(chat.id()).orElseThrow();
+        }
+        if (isRequest(rest) && !Rules.personFirst(text)) {
             String done = reply(chat, rest);
             return done.equals(chat.say().optedOut()) ? done : chat.say().askedPerson(false) + " " + done;
         }
-        // A question asked earlier is not answered by a later "ok", as after any other message.
-        if ("RETURN".equals(chat.askKind()) || "PAY".equals(chat.askKind())) {
-            ask(chat.id(), null, null);
-        } else if ("GUESS".equals(chat.askKind())) {
-            ask(chat.id(), null, null);
-            saveDraft(chat.id(), null, null);
-        }
         return chat.say().askedPerson(true);
     }
+
+    /** "Call centre" names who is wanted; it is not about calls to the customer. */
+    private static final Pattern CALL_CENTRE = Pattern.compile("(?i)call ?cent(er|re)|कॉल ?सेंटर|கால் ?சென்டர?");
 
     /** Whether the rules can see something to do; a bare yes or small talk is not it. */
     private boolean isRequest(String text) {

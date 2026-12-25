@@ -216,7 +216,7 @@ final class Rules {
             + "|someone|somebody|agent|representative|executive)\\b(?! (who|that|at|in|near|from|else)\\b)"
             + "|((a|an|your|the) )?(customer (care|service|support)|call cent(re|er)|support team)\\b)";
     private static final String HINDI_SOMEONE = "(कॉल ?सेंटर|कस्टमर केयर|ग्राहक सेवा|किसी (इंसान|आदमी|व्यक्ति|एजेंट|अधिकारी)"
-            + "|किसी से|इंसान)";
+            + "|किसी से|इंसान|एजेंट)";
     private static final List<Pattern> PERSON = patterns(
             "\\b(want|need|wish|would like|i'd like|wanna|have)( to)? (talk|speak|chat) (to|with) " + SOMEONE,
             "\\b(can|could|may) (i|we) (please )?(talk|speak|chat) (to|with) " + SOMEONE,
@@ -226,15 +226,38 @@ final class Rules {
             "\\bi (want|need) (a )?(human|real person|live agent)\\b",
             "^(please )?(human|agent|customer care|call cent(re|er))( please| pls)?$",
             "(\\b(call ?cent(er|re)|customer ?care|customer service)|\\b(kisi|ek|real) (insaan|aadmi|vyakti|banda|person"
-                    + "|human|executive|agent)|(?<!delivery )\\b(insaan|human|executive)) (se|ke saath)( (meri|mujhe))? "
+                    + "|human|executive|agent)|\\b(insaan|human|executive|agent|kisi)) (se|ke saath)( (meri|mujhe))? "
                     + "baat (karni|karna|krni|krna|karao|karwao|karwa|kara|karana|karaiye|karwaiye)\\b",
             HINDI_SOMEONE + " (से )?(मुझे )?(मेरी )?बात (करनी|करना|कराओ|कराइए|कराइये|कराएँ|कराएं|करवाओ|करवाइए|करा|करवा)",
-            "(?<!டெலிவரி )(?<!வந்த )(?<!தவறான )(கால் ?சென்ட|கஸ்டமர் ?கே|வாடிக்கையாளர் சேவை|நபர|மனித|ஒருவர)"
+            "(?<!வந்த )(?<!தவறான )(கால் ?சென்ட|கஸ்டமர் ?கே|வாடிக்கையாளர் சேவை|நபர|மனித|ஒருவர)"
                     + "\\S{0,8}( (கிட்ட|உடன்))? பேச(ணும்| ?வேண்டும்| ?வேணும்| விரும்பு| முடியுமா|லாமா)");
+
+    /** Whoever brings the parcel is not who is being asked for. */
+    private static final List<Pattern> DELIVERER = patterns(
+            "\\b(delivery (wale|wala|vale|boy|guy|person|agent|man|partner)|deliver(ing|s) (my|the|this)|courier|rider)\\b",
+            "डिलीवरी (वाले|वाला|बॉय|एजेंट|पार्टनर)|कूरियर",
+            "டெலிவரி (செய்|செய்யும்|செய்த|பையன்|நபர|ஏஜென்ட)");
+    /** "Do not connect me", "no need to talk": the refusal stands just before the words that would ask. */
+    private static final Pattern REFUSED_BEFORE = Pattern.compile(
+            "\\b(don'?t|dont|do not|not|never|no need)( (really|actually|want|need))?( to)?\\s*$");
+    /** In Hinglish and Hindi it stands just after: "baat karni nahi hai". */
+    private static final Pattern REFUSED_AFTER = Pattern.compile("^(\\s*\\S+)?\\s*(nahi|nahin|mat|नहीं)(?![\\p{L}\\p{M}])");
 
     private static boolean asksForPerson(String piece) {
         String said = normalise(piece);
-        return any(PERSON, said) && !negated(said);
+        if (any(DELIVERER, said)) {
+            return false;
+        }
+        return PERSON.stream().map(pattern -> pattern.matcher(said)).anyMatch(found -> found.find()
+                && !REFUSED_BEFORE.matcher(said.substring(0, found.start())).find()
+                && !REFUSED_AFTER.matcher(said.substring(found.end())).find());
+    }
+
+    private static final Pattern FIRST = Pattern.compile("\\b(first|before|pehle|pahle)\\b|पहले|முதலில்");
+
+    /** "A person first": whatever else was said waits until after that talk. */
+    static boolean personFirst(String text) {
+        return FIRST.matcher(normalise(text)).find();
     }
 
     static boolean wantsPerson(String text) {

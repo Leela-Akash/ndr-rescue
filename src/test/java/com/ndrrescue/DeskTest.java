@@ -446,6 +446,41 @@ class DeskTest {
         assertThat(TMS.writes).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Yes cancel it, but I want to talk to a person first",
+        "haan return kar do, lekin pehle mujhe customer care se baat karni hai",
+        "yes return it. I want to talk to a person"})
+    void anOpenReturnIsNeverConfirmedBesideARequestForAPerson(String text) {
+        UUID id = start("WEB");
+        replies(id, "cancel the order");
+
+        replies(id, text);
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void whatIsWantedOnlyAfterTalkingIsNotDoneYet() {
+        UUID id = start("WEB");
+
+        replies(id, "I want to talk to a person first, then deliver tomorrow morning");
+
+        assertThat(TMS.writes).isEmpty();
+    }
+
+    @Test
+    void theReasonDoesNotStayAfterItWasHandled() {
+        UUID id = start("EVAL");
+        replies(id, "I want to talk to a person");
+        markHandled("ops", PASSWORD, id);
+
+        replies(id, "thanks");
+
+        assertThat(queue()).contains("wrote again after it was handled").doesNotContain("asked for a person",
+                "brand does not allow");
+    }
+
     @Test
     void aClosedParcelInvitesNoDeliveryDay() {
         TMS.deskReturns();
