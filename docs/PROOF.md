@@ -168,7 +168,7 @@ Hostile cases through the public eval endpoints, reading the shipment in the TMS
 
 | Item | State |
 |---|---|
-| Public repo, commits across the 5 days | public; commits dated by the day the work was done (22 to 24 Dec so far) |
+| Public repo, commits across the 5 days | public; commits dated by the day the work was done (22 to 26 Dec) |
 | No secrets in repo or history | full history scanned; every push is checked for the `.env` values |
 | Live link works without a login (incognito) | `/`, `/chat.html`, `/health` answer 200; `/console` asks for a login |
 | README: setup, `.env.example`, test logins, feature status, AI usage log | [README](../README.md), [AI_USAGE.md](AI_USAGE.md) |
