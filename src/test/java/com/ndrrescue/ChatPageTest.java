@@ -38,6 +38,7 @@ class ChatPageTest {
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("app.database-url", () -> DB.getJdbcUrl("postgres", "postgres"));
         registry.add("app.tms.base-url", TMS::url);
+        registry.add("app.tms.calls-per-minute", () -> 100_000);
         registry.add("app.tms.retry-every-ms", () -> 3_600_000);
         registry.add("app.tms.demo-api-key", () -> FakeTms.KEY);
         registry.add("app.eval-enabled", () -> true);
