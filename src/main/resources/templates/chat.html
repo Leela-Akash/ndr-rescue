@@ -17,16 +17,20 @@
   <span class="muted" th:text="|${chat.brand()} · ${L.reason(chat.reasonCode())} · ${L.language(chat.lang())} · started ${chat.started()} IST|"></span>
 </div>
 
-<div data-live="takeover">
+<div data-live="takeover" th:with="opted=${chat.status() == 'OPTED_OUT'}">
   <div th:class="|banner ${takenOver} ? 'paused' : ''|">
-    <p th:if="${chat.status() == 'OPTED_OUT'}"><b>This customer said STOP.</b> Nothing more is sent to them.</p>
-    <p th:if="${chat.status() != 'OPTED_OUT' and takenOver}"><b>You have this chat. The agent is paused:</b> it will not reply or change the shipment. STOP still works.</p>
-    <p th:if="${chat.status() != 'OPTED_OUT' and !takenOver}"><b>The agent is replying.</b> Take over to answer the customer yourself.</p>
-    <form method="post" th:if="${canAct}" th:action="@{/console/chats/{id}/takeover(id=${chat.id()})}">
+    <p th:if="${opted}"><b>This customer opted out. Nobody can message them.</b></p>
+    <p th:if="${!opted and takenOver}"><b>You have this chat. The agent is paused:</b> it will not reply or change the shipment. STOP still works.</p>
+    <p th:if="${!opted and !takenOver and closed}"><b>Parcel closed, no more changes.</b> Take over to answer the customer yourself.</p>
+    <p th:if="${!opted and !takenOver and !closed}"><b>The agent is replying.</b> Take over to answer the customer yourself.</p>
+    <form method="post" th:if="${canAct and !opted}" th:action="@{/console/chats/{id}/takeover(id=${chat.id()})}">
       <input type="hidden" name="on" th:value="${!takenOver}">
       <button th:text="${takenOver} ? 'Hand back to the agent' : 'Take over'">Take over</button>
     </form>
-    <p class="muted" th:unless="${canAct}">The demo login can take over demo chats only, so graded and feed chats cannot be disturbed. <a href="/chat.html">Start a demo chat</a> and open it here.</p>
+    <form method="post" th:if="${canAct and chat.status() == 'NEEDS_HUMAN'}" th:action="@{/console/chats/{id}/handled(id=${chat.id()})}">
+      <button class="secondary">Mark as handled</button>
+    </form>
+    <p class="muted" th:unless="${canAct or opted}">The demo login can take over demo chats only, so graded and feed chats cannot be disturbed. <a href="/chat.html">Start a demo chat</a> and open it here.</p>
   </div>
 </div>
 
@@ -47,7 +51,7 @@
         <button>Send reply</button>
       </form>
     </div>
-    <form class="send" method="post" th:if="${canAct}" th:action="@{/console/chats/{id}/customer(id=${chat.id()})}">
+    <form class="send" method="post" th:if="${canAct and chat.status() != 'OPTED_OUT'}" th:action="@{/console/chats/{id}/customer(id=${chat.id()})}">
       <input type="text" name="text" maxlength="1000" required aria-label="Type as the customer (demo)" placeholder="Type as the customer (demo)">
       <button class="secondary">Send as customer</button>
     </form>

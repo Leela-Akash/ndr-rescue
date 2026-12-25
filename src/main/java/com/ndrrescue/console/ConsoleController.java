@@ -43,7 +43,10 @@ class ConsoleController {
                 @RequestParam(defaultValue = "") String q, @RequestAttribute boolean demo, Model model) {
         String search = q.strip().length() > 40 ? q.strip().substring(0, 40) : q.strip();
         model.addAttribute("rows", queries.list(status, reason, lang, source, search));
-        model.addAttribute("queue", queries.queue());
+        var queue = queries.queue();
+        model.addAttribute("queue", queue);
+        model.addAttribute("waiting", queue.stream().filter(chat -> chat.status().equals("NEEDS_HUMAN"))
+                .mapToInt(ConsoleQueries.Waiting::total).findFirst().orElse(0));
         var metrics = queries.metrics(source);
         model.addAttribute("metrics", metrics);
         // The cost is of everything sent, so it is divided by every rescue, whatever the filter.
@@ -68,7 +71,16 @@ class ConsoleController {
         model.addAttribute("messages", demo ? masked(queries.messages(id), chat) : queries.messages(id));
         model.addAttribute("steps", Timeline.of(queries.events(id)));
         model.addAttribute("takenOver", conversations.takenOver(id));
+        model.addAttribute("closed", queries.closed(id));
         return "chat";
+    }
+
+    @PostMapping("/chats/{id}/handled")
+    String handled(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean list,
+                   @RequestAttribute boolean demo) {
+        allow(id, demo);
+        queries.markHandled(id);
+        return list ? "redirect:/console" : back(id);
     }
 
     @PostMapping("/chats/{id}/takeover")
@@ -121,7 +133,7 @@ class ConsoleController {
             boolean address = Masker.looksLikeAddress(body) || Screen.givesAddress(body);
             boolean hide;
             if (line.direction().equals("IN")) {
-                hide = address || (collecting && !Screen.cannotNameAPlace(body));
+                hide = address || (collecting && !Screen.cannotNameAPlace(body) && !Screen.publishedButton(body));
                 collecting |= address;
             } else if (line.byOps()) {
                 // The demo desk types only into demo chats; elsewhere a person may repeat a real address,
@@ -134,7 +146,10 @@ class ConsoleController {
                 hide = Screen.readsAddressBack(body);
                 collecting |= hide || Screen.asksForAddress(body);
             }
-            shown.add(new ConsoleQueries.Line(line.direction(), hide ? "[address hidden]" : Masker.mask(body),
+            String text = !hide ? Masker.mask(body)
+                    : Screen.readsAddressBack(body) && line.direction().equals("OUT") && !line.byOps()
+                    ? Masker.mask(Screen.withoutTheAddress(body)) : "[address hidden]";
+            shown.add(new ConsoleQueries.Line(line.direction(), text,
                     line.byOps(), line.at()));
         }
         return shown;

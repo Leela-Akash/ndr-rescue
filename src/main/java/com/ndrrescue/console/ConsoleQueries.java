@@ -5,14 +5,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Everything the console reads. The TMS key columns are never selected. */
+/** Everything the console reads, and its one note of its own: "handled". The TMS key columns are never selected. */
 @Repository
 public class ConsoleQueries {
 
@@ -24,37 +26,76 @@ public class ConsoleQueries {
             + "CASE c.source WHEN 'WEB' THEN interval '2 minutes' ELSE interval '30 minutes' END)";
 
     /**
-     * What was really done for this chat. The chat's own note of it can be overwritten by the opt-out, so
-     * after a STOP it is read from the confirmed decisions.
+     * What was really done for this chat, last. The chat's own note of it can be overwritten by the opt-out,
+     * so after a STOP it is read from the confirmed decisions.
      */
     private static final String DONE = "COALESCE(NULLIF(c.done_kind, 'OPT_OUT'), (SELECT d.kind FROM decisions d "
             + "WHERE d.conversation_id = c.id AND d.status = 'SUCCEEDED' AND d.kind <> 'OPT_OUT' "
             + "ORDER BY d.updated_at DESC LIMIT 1))";
 
+    /** Every kind of change the TMS confirmed for this chat, in the order they happened. */
+    private static final String SAVED = "(SELECT string_agg(k.kind, ',' ORDER BY k.at) FROM (SELECT d.kind, "
+            + "min(d.updated_at) AS at FROM decisions d WHERE d.conversation_id = c.id AND d.status = 'SUCCEEDED' "
+            + "AND d.kind <> 'OPT_OUT' GROUP BY d.kind) k)";
+
+    /** The desk dealt with it, and since then no customer message and no newly failed write. */
+    private static final String HANDLED = "(c.handled_at IS NOT NULL "
+            + "AND (c.last_in_at IS NULL OR c.last_in_at <= c.handled_at) "
+            + "AND NOT EXISTS (SELECT 1 FROM decisions d WHERE d.conversation_id = c.id "
+            + "AND ((d.status = 'FAILED' AND d.updated_at > c.handled_at) "
+            + "OR (d.status = 'UNKNOWN' AND d.created_at > c.handled_at))))";
+
+    /** The same rule as DecisionService.closed: what the TMS showed us, or a return we made. */
+    private static final String CLOSED = "(EXISTS (SELECT 1 FROM events e WHERE e.key_hash = c.key_hash "
+            + "AND e.awb = c.awb AND e.type = 'SHIPMENT_CLOSED') OR EXISTS (SELECT 1 FROM decisions r "
+            + "WHERE r.key_hash = c.key_hash AND r.awb = c.awb AND r.kind = 'RTO' AND r.status = 'SUCCEEDED'))";
+
     /** One word per chat, the same everywhere: list, filter and queue. */
     private static final String STATUS = "CASE WHEN c.opted_out THEN 'OPTED_OUT' "
-            + "WHEN c.taken_over OR c.needs_human OR " + UNCONFIRMED + " THEN 'NEEDS_HUMAN' "
+            + "WHEN c.taken_over THEN 'WITH_PERSON' "
+            + "WHEN c.needs_human OR " + UNCONFIRMED + " THEN CASE WHEN " + HANDLED
+            + " THEN 'HANDLED' ELSE 'NEEDS_HUMAN' END "
             + "WHEN c.done_kind = 'RTO' THEN 'RETURNING' "
             + "WHEN c.done_kind IN ('REATTEMPT', 'ADDRESS', 'PAYMENT') THEN 'RESCUED' "
-            + "WHEN " + SILENT + " THEN 'NEEDS_HUMAN' "
+            + "WHEN " + SILENT + " THEN CASE WHEN " + HANDLED + " THEN 'HANDLED' ELSE 'NEEDS_HUMAN' END "
             + "ELSE 'OPEN' END";
 
-    private static final String WHY = "CASE WHEN c.taken_over THEN 'A person has taken over' "
+    private static final String WHY = "CASE WHEN c.taken_over THEN 'With a person' "
             + "WHEN " + UNCONFIRMED + " THEN 'A change is not confirmed by the TMS' "
-            + "WHEN c.needs_human THEN 'Parcel closed, or the brand does not allow the change' "
+            + "WHEN c.needs_human AND " + CLOSED + " THEN 'Parcel closed, no more changes' "
+            + "WHEN c.needs_human THEN 'The brand does not allow the change' "
             + "ELSE 'No reply after the reminder' END";
+
+    /**
+     * Every chat with its status and its outcome (RESCUED, RETURNING or none). The cards and the status
+     * filter both read the outcome from here, so they cannot disagree. A STOP does not undo what was done.
+     */
+    private static final String CHATS = "SELECT x.*, CASE WHEN status IN ('RESCUED', 'RETURNING') THEN status "
+            + "WHEN status = 'OPTED_OUT' AND done = 'RTO' THEN 'RETURNING' "
+            + "WHEN status = 'OPTED_OUT' AND NOT needs_human AND done IN ('REATTEMPT', 'ADDRESS', 'PAYMENT') "
+            + "THEN 'RESCUED' END AS outcome "
+            + "FROM (SELECT c.id, c.awb, c.brand, c.reason_code, c.lang, c.source, c.created_at, c.attempted_at, "
+            + "c.last_in_at, c.needs_human, " + STATUS + " AS status, " + DONE + " AS done, " + SAVED + " AS saved, "
+            + "(SELECT min(d.updated_at) FROM decisions d WHERE d.conversation_id = c.id "
+            + "AND d.status = 'SUCCEEDED' AND d.kind <> 'OPT_OUT') AS resolved_at FROM conversations c) x";
+
+    /** Fewer timed chats than this and a median would mislead. */
+    private static final int ENOUGH_FOR_A_MEDIAN = 5;
 
     private static final DateTimeFormatter IST = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH)
             .withZone(ZoneId.of("Asia/Kolkata"));
 
     record Row(UUID id, String awb, String brand, String reasonCode, String lang, String source, String status,
-               Timestamp createdAt, String done) {
+               Timestamp createdAt, String done, String saved, int total) {
 
         /** The status in words; after a STOP it still says what had been saved. */
         public String label() {
-            return status.equals("OPTED_OUT") && done != null
-                    ? Labels.status(status) + " · " + Labels.done(done)
-                    : Labels.status(status);
+            String kinds = saved != null ? saved : done;
+            if (!status.equals("OPTED_OUT") || kinds == null) {
+                return Labels.status(status);
+            }
+            return Labels.status(status) + " · "
+                    + Arrays.stream(kinds.split(",")).map(Labels::done).collect(Collectors.joining(", "));
         }
 
         public String started() {
@@ -62,8 +103,9 @@ public class ConsoleQueries {
         }
     }
 
-    record Waiting(UUID id, String awb, String brand, String lang, String source, String why, Timestamp createdAt,
-                   int total) {
+    /** total is how many chats have this status, not only those shown. */
+    record Waiting(UUID id, String awb, String brand, String lang, String source, String why, String status,
+                   Timestamp createdAt, int total) {
 
         /** How long ago the chat began, in the largest whole unit. */
         public String age() {
@@ -111,32 +153,53 @@ public class ConsoleQueries {
 
     /** Search looks at the shipment number and the brand only: never at anything a customer wrote. */
     List<Row> list(String status, String reason, String lang, String source, String search) {
-        return db.sql("SELECT * FROM (SELECT c.id, c.awb, c.brand, c.reason_code, c.lang, c.source, " + STATUS
-                        + " AS status, c.created_at, " + DONE + " AS done FROM conversations c) x "
-                        + "WHERE (? = '' OR status = ?) AND (? = '' OR reason_code = ?) AND (? = '' OR lang = ?) "
-                        + "AND (? = '' OR source = ?) "
+        return db.sql("SELECT y.*, count(*) OVER () AS total FROM (" + CHATS + ") y "
+                        + "WHERE (? = '' OR status = ? OR outcome = ?) AND (? = '' OR reason_code = ?) "
+                        + "AND (? = '' OR lang = ?) AND (? = '' OR source = ?) "
                         + "AND (? = '' OR position(lower(?) IN lower(awb)) > 0 OR position(lower(?) IN lower(brand)) > 0) "
                         + "ORDER BY created_at DESC LIMIT 200")
-                .params(status, status, reason, reason, lang, lang, source, source, search, search, search)
+                .params(status, status, status, reason, reason, lang, lang, source, source, search, search, search)
                 .query(Row.class)
                 .list();
     }
 
-    /** The chats a person should open, newest first, so that old silent ones cannot hide a new one. */
+    /** The newest five nobody has picked up, then the newest few that a person has. */
     List<Waiting> queue() {
-        return db.sql("SELECT *, count(*) OVER () AS total FROM (SELECT c.id, c.awb, c.brand, c.lang, c.source, "
-                        + WHY + " AS why, c.created_at, " + STATUS + " AS status FROM conversations c) x "
-                        + "WHERE status = 'NEEDS_HUMAN' ORDER BY created_at DESC LIMIT 8")
+        return db.sql("SELECT * FROM (SELECT x.*, count(*) OVER (PARTITION BY status) AS total, "
+                        + "row_number() OVER (PARTITION BY status ORDER BY created_at DESC) AS place "
+                        + "FROM (SELECT c.id, c.awb, c.brand, c.lang, c.source, " + WHY + " AS why, c.created_at, "
+                        + STATUS + " AS status FROM conversations c) x "
+                        + "WHERE status IN ('NEEDS_HUMAN', 'WITH_PERSON')) y "
+                        + "WHERE place <= CASE status WHEN 'NEEDS_HUMAN' THEN 5 ELSE 3 END ORDER BY status, place")
                 .query(Waiting.class)
                 .list();
     }
 
     Optional<Row> find(UUID id) {
-        return db.sql("SELECT c.id, c.awb, c.brand, c.reason_code, c.lang, c.source, " + STATUS
-                        + " AS status, c.created_at, " + DONE + " AS done FROM conversations c WHERE c.id = ?")
+        return db.sql("SELECT y.*, 1 AS total FROM (" + CHATS + ") y WHERE id = ?")
                 .param(id)
                 .query(Row.class)
                 .optional();
+    }
+
+    boolean closed(UUID id) {
+        return db.sql("SELECT " + CLOSED + " FROM conversations c WHERE c.id = ?")
+                .param(id)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** Takes the chat off the queue and notes it on the timeline. Nothing is sent and the agent is not woken. */
+    void markHandled(UUID id) {
+        int changed = db.sql("UPDATE conversations SET handled_at = now() WHERE id = ? AND NOT opted_out")
+                .param(id)
+                .update();
+        if (changed == 1) {
+            db.sql("INSERT INTO events (key_hash, awb, type, detail) "
+                            + "SELECT key_hash, awb, 'HANDLED', 'ops desk' FROM conversations WHERE id = ?")
+                    .param(id)
+                    .update();
+        }
     }
 
     List<Line> messages(UUID id) {
@@ -163,18 +226,16 @@ public class ConsoleQueries {
 
     /** source is empty for every chat, or EVAL, WEB or FEED. */
     Metrics metrics(String source) {
-        return db.sql("WITH s AS (SELECT c.source, c.created_at, c.attempted_at, c.last_in_at, " + STATUS
-                        + " AS status, c.needs_human, " + DONE + " AS done, (SELECT min(d.updated_at) FROM decisions d WHERE d.conversation_id = c.id "
-                        + " AND d.status = 'SUCCEEDED' AND d.kind <> 'OPT_OUT') AS resolved_at FROM conversations c "
-                        + "WHERE (? = '' OR c.source = ?)) "
+        return db.sql("WITH s AS (SELECT * FROM (" + CHATS + ") y WHERE (? = '' OR source = ?)) "
                         + "SELECT count(*) AS contacted, count(last_in_at) AS replied, "
-                        + "count(*) FILTER (WHERE status = 'RESCUED' OR (status = 'OPTED_OUT' AND NOT needs_human "
-                        + "AND done IN ('REATTEMPT', 'ADDRESS', 'PAYMENT'))) AS rescued, "
-                        + "count(*) FILTER (WHERE status = 'RETURNING' OR (status = 'OPTED_OUT' AND done = 'RTO')) AS returning, "
+                        + "count(*) FILTER (WHERE outcome = 'RESCUED') AS rescued, "
+                        + "count(*) FILTER (WHERE outcome = 'RETURNING') AS returning, "
                         + "count(*) FILTER (WHERE status = 'OPTED_OUT') AS opted_out, "
                         + "count(*) FILTER (WHERE status = 'NEEDS_HUMAN') AS needs_human, "
-                        + "(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM resolved_at - created_at)) "
-                        + "/ 60)::float8 AS minutes_to_resolve, "
+                        // Demo and feed chats only: a script on the test API answers itself in milliseconds.
+                        + "CASE WHEN count(resolved_at) FILTER (WHERE source <> 'EVAL') >= " + ENOUGH_FOR_A_MEDIAN
+                        + " THEN (percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM resolved_at - created_at)) "
+                        + "FILTER (WHERE source <> 'EVAL') / 60)::float8 END AS minutes_to_resolve, "
                         + "count(*) FILTER (WHERE source = 'FEED' AND attempted_at IS NOT NULL) AS feed_contacts, "
                         + "count(*) FILTER (WHERE source = 'FEED' AND created_at <= attempted_at + interval '30 minutes') "
                         + "AS feed_in_time FROM s")

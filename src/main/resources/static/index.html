@@ -44,7 +44,6 @@
       <div class="card"><dt>Customers contacted</dt><dd id="contacted">—</dd></div>
       <div class="card good"><dt>Parcels rescued</dt><dd id="rescued">—</dd></div>
       <div class="card"><dt>Chats resolved</dt><dd id="resolved">—</dd></div>
-      <div class="card"><dt>Median time to resolve</dt><dd id="median">—</dd></div>
     </dl>
     <p class="muted" id="as-of">Loading the numbers…</p>
   </section>
@@ -74,10 +73,6 @@
 <script>
 fetch('/stats').then(r => r.ok ? r.json() : Promise.reject()).then(data => {
   for (const key of ['contacted', 'rescued', 'resolved']) document.getElementById(key).textContent = data[key];
-  const median = data.medianMinutes;
-  if (median !== null) {
-    document.getElementById('median').textContent = median < 1 ? Math.round(median * 60) + ' s' : median.toFixed(1) + ' min';
-  }
   document.getElementById('as-of').textContent = 'From sandbox shipments, including test chats. Counted at ' + data.asOf + ' IST.';
 }).catch(() => { document.getElementById('as-of').textContent = 'The numbers are not available right now.'; });
 </script>

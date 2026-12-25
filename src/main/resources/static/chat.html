@@ -33,14 +33,14 @@
         <option value="FUTURE_DELIVERY_REQUESTED">Asked for a later date</option>
       </select></label>
       <label>Language <select id="language">
-        <option value="en">English</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option>
+        <option value="en">English</option><option value="hinglish">Hinglish (opens in English)</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option>
       </select></label>
       <button id="start">Start a failed delivery</button>
     </div>
-    <div id="log" class="log wall" role="log" aria-label="Messages"></div>
+    <div id="log" class="log wall" role="log" aria-label="Messages" tabindex="0"></div>
     <p id="typing" class="typing" hidden><span></span><span></span><span></span> Agent is typing</p>
     <p id="status" class="status" role="status">Choose a reason and press start.</p>
-    <div class="examples">
+    <div class="examples" id="examples">
       <div class="tabs" id="tabs" role="group" aria-label="Language of the examples"></div>
       <div class="chips" id="chips"></div>
       <p class="muted">Or stay silent: one reminder comes after about 2 minutes, and about 3 minutes later the chat joins the console's "Needs a person" queue.</p>
@@ -93,17 +93,18 @@ function show(data) {
   }));
   $('no-steps').hidden = data.steps.length > 0;
   $('open').hidden = false;
+  $('examples').hidden = data.optedOut;
   $('open').querySelector('a').href = '/console/chats/' + data.id;
   const written = data.writes.some(w => w.endsWith('SUCCEEDED'));
-  $('status').textContent = data.optedOut ? 'You opted out. Start a new delivery to try again.'
+  $('status').textContent = data.optedOut ? 'This customer opted out. Nobody can message them. Start a new delivery to try again.'
       : data.withDesk ? 'A person at the ops desk has this chat.'
       : written ? 'Saved in the courier system. See the panel.' : 'Nothing changed in the courier system yet.';
   enable();
 }
 
 function enable() {
-  const off = !chat || busy;
-  $('text').disabled = !chat;
+  const off = !chat || busy || chat.optedOut;
+  $('text').disabled = !chat || chat.optedOut;
   $('go').disabled = off;
   for (const button of $('chips').querySelectorAll('button')) button.disabled = off;
 }
@@ -119,7 +120,7 @@ async function call(url, body) {
 }
 
 async function send(text) {
-  if (!chat || busy || !text) return false;
+  if (!chat || busy || chat.optedOut || !text) return false;
   busy = true;
   enable();
   $('log').append(bubble('you', text, 'sending…'));
@@ -148,8 +149,10 @@ $('start').onclick = async () => {
   const before = chat;
   try {
     chat = null;
-    const data = await call('/chat/api/start', {reason: $('reason').value, language: $('language').value});
-    choose($('language').value);
+    // Hinglish has no opening message of its own: the chat opens in English and answers in Hinglish.
+    const picked = $('language').value === 'en' && tab === 'hinglish' ? 'hinglish' : $('language').value;
+    const data = await call('/chat/api/start', {reason: $('reason').value, language: picked === 'hinglish' ? 'en' : picked});
+    choose(picked);
     show(data);
     idle = 0;
     $('text').focus();
@@ -178,11 +181,14 @@ function choose(language) {
     button.onclick = () => choose(code);
     return button;
   }));
+  // No delivery on Sundays, so on a Saturday "tomorrow" is not a day anyone can book.
+  const saturday = new Date().toLocaleDateString('en-US', {timeZone: 'Asia/Kolkata', weekday: 'short'}) === 'Sat';
   $('chips').replaceChildren(...(examples[tab] || []).map(example => {
+    const words = saturday && example.saturday || example.text;
     const button = el('button', 'example');
     button.type = 'button';
-    button.append(el('b', '', example.label), el('span', '', example.text));
-    button.onclick = () => send(example.text);
+    button.append(el('b', '', example.label), el('span', '', words));
+    button.onclick = () => send(words);
     return button;
   }));
   enable();

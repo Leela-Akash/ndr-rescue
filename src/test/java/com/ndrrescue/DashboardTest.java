@@ -98,7 +98,7 @@ class DashboardTest {
     @CsvSource(delimiter = '|', value = {
             "tomorrow morning                              | please stop messaging me | delivery booked          | 1 | 0",
             "deliver tomorrow evening and stop messaging me |                          | delivery booked          | 1 | 0",
-            "send me the payment link                      | please stop messaging me | online payment link sent | 1 | 0",
+            "send me the payment link                      | please stop messaging me | payment link sent        | 1 | 0",
             "I do not want it, return it                   | yes;please stop messaging me | return requested     | 0 | 1"})
     void aChatThatOptedOutStillCountsWhatWasDone(String first, String then, String saved, int rescued, int returning) {
         UUID id = start("EVAL");
@@ -160,7 +160,7 @@ class DashboardTest {
         conversations.takeOver(id, true);
         String list = page("/console");
 
-        assertThat(queue(list)).contains("AWB1", "A person has taken over", "/console/chats/" + id);
+        assertThat(queue(list)).contains("AWB1", "With a person", "/console/chats/" + id);
         assertThat(list.indexOf("id=\"queue\"")).isLessThan(list.indexOf("id=\"all\""));
     }
 
@@ -199,25 +199,6 @@ class DashboardTest {
         }
         assertThat(page("/console?q=%25")).contains("No conversations match");
         assertThat(page("/console?q=%3Cscript%3E")).doesNotContain("<script>\"").doesNotContain("value=\"<script>");
-    }
-
-    @Test
-    void timeToResolveIsTheMedianAsTheClientAskedNotTheAverage() {
-        for (int minutes : new int[] {1, 2, 30}) {
-            UUID id = start("EVAL");
-            http.postForObject("/api/eval/conversations/" + id + "/messages",
-                    Map.of("text", "pay online, send me the link"), JsonNode.class);
-            db.sql("UPDATE decisions SET updated_at = now() WHERE conversation_id = ?").param(id).update();
-            db.sql("UPDATE conversations SET created_at = now() - make_interval(mins => ?) WHERE id = ?")
-                    .params(minutes, id).update();
-            db.sql("UPDATE decisions SET status = 'SUCCEEDED' WHERE conversation_id = ?").param(id).update();
-            db.sql("INSERT INTO decisions (id, conversation_id, key_hash, awb, kind, body, status) "
-                    + "SELECT ?, id, key_hash, awb, 'PAYMENT', '{}', 'SUCCEEDED' FROM conversations WHERE id = ? "
-                    + "AND NOT EXISTS (SELECT 1 FROM decisions WHERE conversation_id = ?)")
-                    .params(UUID.randomUUID(), id, id).update();
-        }
-
-        assertThat(page("/console")).containsPattern("Median time to resolve</dt>\\s*<dd>2\\.0 min");
     }
 
     @Test

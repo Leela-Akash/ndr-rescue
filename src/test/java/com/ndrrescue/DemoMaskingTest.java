@@ -127,6 +127,31 @@ class DemoMaskingTest {
         assertThat(demo("/console/chats/" + id)).doesNotContain("SBI ATM", "Anna Salai");
     }
 
+    /** The buttons' words are published, so showing them reveals nothing. */
+    @ParameterizedTest
+    @CsvSource({"please stop messaging me", "I never ordered this", "மோசமான சேவை"})
+    void aPublishedButtonWithNoAddressStaysReadable(String button) {
+        String said = button.equals("மோசமான சேவை") ? "ரொம்ப தொல்லை, வேஸ்ட் சேவை" : button;
+        String id = start();
+        say(id, "new address Flat 9, Sea View, near City Mall, 600020");
+        say(id, said);
+
+        String chat = demo("/console/chats/" + id);
+
+        assertThat(chat).contains(said).doesNotContain("Sea View", "600020");
+        assertThat(chat).contains("Done! Address saved: [address hidden]");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"please stop messaging me at Lotus Towers", "I never ordered this, try Sharma Sweets"})
+    void anythingAddedToAButtonsWordsIsStillHidden(String said) {
+        String id = start();
+        say(id, "new address Flat 9, Sea View, near City Mall, 600020");
+        say(id, said);
+
+        assertThat(demo("/console/chats/" + id)).doesNotContain("Lotus", "Sharma");
+    }
+
     /** An address-problem chat may get the address unasked, in words no list knows. */
     @ParameterizedTest
     @CsvSource({"Lotus Medicals ke saamne wala", "लोटस स्टोर वाली इमारत", "லோட்டஸ் கடை பக்கம்"})

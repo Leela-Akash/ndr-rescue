@@ -174,7 +174,7 @@ class ConsoleTest {
         say(id, "blorp the flumph whenever");
 
         assertThat(page("/console/chats/" + id)).contains("MODEL_FAILED");
-        assertThat(page("/console")).contains("Model key missing", "1 message");
+        assertThat(page("/console")).contains("Language model not connected", "1 message(s) in 24 h");
     }
 
     @Test

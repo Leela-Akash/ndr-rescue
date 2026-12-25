@@ -24,7 +24,7 @@ class HomeStats {
     private static final DateTimeFormatter IST = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH)
             .withZone(ZoneId.of("Asia/Kolkata"));
 
-    record Counts(int contacted, int rescued, int resolved, Double medianMinutes, String asOf) {
+    record Counts(int contacted, int rescued, int resolved, String asOf) {
     }
 
     private final ConsoleQueries queries;
@@ -41,8 +41,7 @@ class HomeStats {
         if (counts == null || now.isAfter(readAt.plus(KEEP))) {
             try {
                 var metrics = queries.metrics("");
-                counts = new Counts(metrics.contacted(), metrics.rescued(), metrics.resolved(),
-                        metrics.minutesToResolve(), IST.format(now));
+                counts = new Counts(metrics.contacted(), metrics.rescued(), metrics.resolved(), IST.format(now));
                 readAt = now;
             } catch (RuntimeException e) {
                 log.warn("Home page counts not read: {}", e.getClass().getSimpleName());

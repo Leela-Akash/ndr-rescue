@@ -181,3 +181,26 @@ button.example span { font-size: 12px; overflow: hidden; text-overflow: ellipsis
   .flow li:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -19px; }
   .hero h1 { font-size: 24px; }
 }
+
+/* The console's results in one row, then the queue. */
+.cards.results { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.cards.results .card { padding: 8px 10px; }
+.cards.results dd { font-size: 20px; }
+.cards.results dd.small { font-size: 14px; line-height: 1.4; }
+.cards.results dd.hint { font-size: 11px; }
+.queue li { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) 9em 17em; }
+.queue .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.queue form { margin: 0; }
+.queue li.with-person .why { color: var(--muted); }
+.chip.WITH_PERSON { background: #e4eef8; color: #1d4e7a; }
+.chip.HANDLED { background: #e9edf0; color: #3d4a55; }
+.wall:focus-visible { outline: 3px solid #1d4ed8; outline-offset: -3px; }
+
+@media (max-width: 1000px) {
+  .cards.results { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .cards.results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .queue li { grid-template-columns: 1fr; }
+  .queue .actions { justify-content: flex-start; }
+}

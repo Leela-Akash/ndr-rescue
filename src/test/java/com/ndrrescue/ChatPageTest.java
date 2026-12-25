@@ -183,6 +183,15 @@ class ChatPageTest {
         }
     }
 
+    /** A list that scrolls must be reachable by keyboard; axe only notices once it is long. */
+    @Test
+    void theMessageAreaCanBeReachedByKeyboardAndHinglishCanBeChosen() {
+        String page = http.getForObject("/chat.html", String.class);
+
+        assertThat(page).containsPattern("<div id=\"log\"[^>]*tabindex=\"0\"");
+        assertThat(page).contains("<option value=\"hinglish\">", "opted out. Nobody can message them", "saturday");
+    }
+
     @Test
     void anUnknownReasonOrLanguageIsRefused() {
         assertThat(http.postForEntity("/chat/api/start", Map.of("reason", "NONSENSE", "language", "en"),

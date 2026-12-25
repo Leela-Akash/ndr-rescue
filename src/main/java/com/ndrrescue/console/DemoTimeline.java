@@ -15,7 +15,7 @@ public class DemoTimeline {
 
     private static final Set<String> SHOWN = Set.of("CONVERSATION_STARTED", "WRITE_RETRIED", "WRITE_VERIFIED",
             "WRITE_ALREADY_THERE", "WRITE_SUCCEEDED", "WRITE_UNKNOWN", "WRITE_FAILED", "WRITE_SUPERSEDED",
-            "REMINDER_SENT", "TAKEOVER", "HANDBACK", "SHIPMENT_CLOSED", "ACTION_NOT_ALLOWED");
+            "REMINDER_SENT", "TAKEOVER", "HANDBACK", "SHIPMENT_CLOSED", "ACTION_NOT_ALLOWED", "HANDLED");
 
     public record Entry(String at, String text, String tone) {
     }

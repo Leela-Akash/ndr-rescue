@@ -1,6 +1,13 @@
 package com.ndrrescue.chat;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ndrrescue.llm.Masker;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -18,6 +25,8 @@ public final class Screen {
                 return text.substring(0, text.indexOf('#'));
             })).toList();
     private static final List<String> SAVED = opening(say -> say.addressSaved("", "", ""));
+
+    private static final Set<String> BUTTONS = buttons();
 
     private Screen() {
     }
@@ -45,6 +54,39 @@ public final class Screen {
     /** One of our replies reading the saved address back. */
     public static boolean readsAddressBack(String reply) {
         return SAVED.stream().anyMatch(reply::contains);
+    }
+
+    /** Our read-back of a saved address, cut after its fixed first words: whatever follows is dropped. */
+    public static String withoutTheAddress(String reply) {
+        for (String opening : SAVED) {
+            int at = reply.indexOf(opening);
+            if (at >= 0) {
+                return reply.substring(0, at + opening.length()) + ": [address hidden]";
+            }
+        }
+        return "[address hidden]";
+    }
+
+    /** Exactly the words of one of the demo page's example buttons that holds no address. */
+    public static boolean publishedButton(String message) {
+        return BUTTONS.contains(message);
+    }
+
+    private static Set<String> buttons() {
+        try (InputStream file = Screen.class.getResourceAsStream("/static/examples.json")) {
+            Set<String> words = new HashSet<>();
+            new ObjectMapper().readTree(file).forEach(language -> language.forEach(button -> {
+                for (String field : new String[] {"text", "saturday"}) {
+                    String text = button.path(field).asText();
+                    if (!text.isEmpty() && !givesAddress(text) && !Masker.looksLikeAddress(text)) {
+                        words.add(text);
+                    }
+                }
+            }));
+            return Set.copyOf(words);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Only words that ask for a day or a payment, say yes or no, or say stop: none can name a place. */

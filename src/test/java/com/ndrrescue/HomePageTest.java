@@ -48,7 +48,8 @@ class HomePageTest {
         assertThat(first.get("contacted").asInt()).isEqualTo(1);
         assertThat(second).isEqualTo(first);
         assertThat(first.fieldNames()).toIterable()
-                .containsExactlyInAnyOrder("contacted", "rescued", "resolved", "medianMinutes", "asOf");
+                .containsExactlyInAnyOrder("contacted", "rescued", "resolved", "asOf");
+        assertThat(http.getForObject("/", String.class)).doesNotContain("Median");
     }
 
     @Test

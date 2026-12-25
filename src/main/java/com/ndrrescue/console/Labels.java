@@ -12,6 +12,8 @@ public final class Labels {
             case "RESCUED" -> "Rescued";
             case "RETURNING" -> "Returning";
             case "NEEDS_HUMAN" -> "Needs a person";
+            case "WITH_PERSON" -> "With a person";
+            case "HANDLED" -> "Handled";
             case "OPTED_OUT" -> "Opted out";
             default -> code;
         };
@@ -22,7 +24,7 @@ public final class Labels {
         return switch (kind) {
             case "REATTEMPT" -> "delivery booked";
             case "ADDRESS" -> "address saved";
-            case "PAYMENT" -> "online payment link sent";
+            case "PAYMENT" -> "payment link sent";
             case "RTO" -> "return requested";
             default -> kind;
         };

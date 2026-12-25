@@ -1,0 +1,317 @@
+package com.ndrrescue;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.ndrrescue.chat.ConversationService;
+import java.io.IOException;
+import java.net.URI;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.util.LinkedMultiValueMap;
+
+/** What the desk does with a chat: the queue, "handled", closed and opted-out chats, and honest counts. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.context.annotation.Import(EvalFlowTest.FixedClock.class)
+class DeskTest {
+
+    static final FakeTms TMS = new FakeTms();
+    static final io.zonky.test.db.postgres.embedded.EmbeddedPostgres DB = EvalFlowTest.start();
+    private static final String PASSWORD = "console-test-password";
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("app.database-url", () -> DB.getJdbcUrl("postgres", "postgres"));
+        registry.add("app.tms.base-url", TMS::url);
+        registry.add("app.tms.retry-every-ms", () -> 3_600_000);
+        registry.add("app.tms.calls-per-minute", () -> 100_000);
+        registry.add("app.eval-enabled", () -> true);
+        registry.add("app.secret", () -> "test-secret-that-is-long-enough-000");
+        registry.add("app.console.password", () -> PASSWORD);
+    }
+
+    @AfterAll
+    static void stop() throws IOException {
+        TMS.close();
+    }
+
+    @Autowired TestRestTemplate http;
+    @Autowired JdbcClient db;
+    @Autowired ConversationService conversations;
+
+    @BeforeEach
+    void clean() {
+        TMS.reset();
+        db.sql("TRUNCATE conversations, messages, decisions, events").update();
+    }
+
+    private UUID start(String source) {
+        return conversations.start(FakeTms.KEY, "AWB1", source).orElseThrow().conversationId();
+    }
+
+    private void say(UUID id, String text) {
+        conversations.handle(id, text);
+    }
+
+    private String page(String path) {
+        return http.withBasicAuth("ops", PASSWORD).getForObject(URI.create(http.getRootUri() + path), String.class);
+    }
+
+    private String chat(UUID id) {
+        return page("/console/chats/" + id);
+    }
+
+    private static String section(String page, String id) {
+        int from = page.indexOf("id=\"" + id + "\"");
+        return page.substring(from, page.indexOf("</section>", from));
+    }
+
+    private String queue() {
+        return section(page("/console"), "queue");
+    }
+
+    private int markHandled(String user, String password, UUID id) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        return http.withBasicAuth(user, password)
+                .postForEntity("/console/chats/" + id + "/handled",
+                        new HttpEntity<>(new LinkedMultiValueMap<String, String>(), headers), String.class)
+                .getStatusCode().value();
+    }
+
+    private UUID needingAPerson(String source) {
+        UUID id = start(source);
+        db.sql("UPDATE conversations SET needs_human = true WHERE id = ?").param(id).update();
+        return id;
+    }
+
+    @Test
+    void handledLeavesTheQueueIsOnTheTimelineAndTouchesNothingElse() {
+        UUID id = needingAPerson("EVAL");
+        assertThat(queue()).contains("AWB1", "Mark as handled");
+
+        assertThat(markHandled("ops", PASSWORD, id)).isLessThan(400);
+
+        assertThat(queue()).contains("Nothing is waiting");
+        assertThat(chat(id)).contains("Marked as handled by the ops desk", ">Handled<");
+        assertThat(TMS.writes).isEmpty();
+        assertThat(conversations.takenOver(id)).isFalse();
+    }
+
+    @Test
+    void theDemoLoginCanMarkOnlyDemoChatsAsHandled() {
+        UUID graded = needingAPerson("EVAL");
+        assertThat(markHandled("demo", "rescue-demo", graded)).isEqualTo(403);
+        assertThat(queue()).contains("AWB1");
+
+        assertThat(markHandled("demo", "rescue-demo", needingAPerson("WEB"))).isLessThan(400);
+    }
+
+    @Test
+    void aNewCustomerMessageBringsAHandledChatBack() {
+        UUID id = needingAPerson("EVAL");
+        markHandled("ops", PASSWORD, id);
+        assertThat(queue()).contains("Nothing is waiting");
+
+        say(id, "hello?");
+
+        assertThat(queue()).contains("AWB1");
+    }
+
+    @Test
+    void aNewFailedWriteBringsAHandledChatBack() {
+        UUID id = needingAPerson("EVAL");
+        markHandled("ops", PASSWORD, id);
+        assertThat(queue()).contains("Nothing is waiting");
+
+        db.sql("INSERT INTO decisions (id, conversation_id, key_hash, awb, kind, body, status) "
+                        + "SELECT ?, id, key_hash, awb, 'REATTEMPT', '{}', 'FAILED' FROM conversations WHERE id = ?")
+                .params(UUID.randomUUID(), id).update();
+
+        assertThat(queue()).contains("AWB1", "not confirmed by the TMS");
+    }
+
+    @Test
+    void theReasonShownIsTheOneThatApplies() {
+        UUID id = needingAPerson("EVAL");
+        assertThat(queue()).contains("The brand does not allow the change").doesNotContain("Parcel closed");
+
+        db.sql("INSERT INTO events (key_hash, awb, type, detail) "
+                + "SELECT key_hash, awb, 'SHIPMENT_CLOSED', 'no more changes' FROM conversations WHERE id = ?")
+                .param(id).update();
+
+        assertThat(queue()).contains("Parcel closed, no more changes").doesNotContain("brand does not allow");
+    }
+
+    @Test
+    void aClosedParcelsChatDoesNotSayTheAgentIsReplying() {
+        TMS.deskReturns();
+        UUID id = start("EVAL");
+
+        assertThat(chat(id)).contains("Parcel closed, no more changes").doesNotContain("The agent is replying");
+    }
+
+    @Test
+    void aChatSomeoneHasIsShownBelowTheOnesNobodyPickedUp() {
+        UUID taken = start("EVAL");
+        db.sql("UPDATE conversations SET awb = 'TAKEN' WHERE id = ?").param(taken).update();
+        conversations.takeOver(taken, true);
+        UUID waiting = start("EVAL");
+        db.sql("UPDATE conversations SET awb = 'WAITING', needs_human = true, created_at = now() - interval '1 day' "
+                + "WHERE id = ?").param(waiting).update();
+
+        String queue = queue();
+
+        assertThat(queue).contains("With a person", "class=\"with-person\"");
+        assertThat(queue.indexOf("WAITING")).isLessThan(queue.indexOf("TAKEN"));
+        assertThat(queue).containsPattern("class=\"count\">1<");
+    }
+
+    @Test
+    void resultsComeFirstAndOnlyTheNewestFiveWait() {
+        for (int i = 0; i < 7; i++) {
+            UUID id = needingAPerson("EVAL");
+            db.sql("UPDATE conversations SET awb = ?, created_at = now() - make_interval(mins => ?) WHERE id = ?")
+                    .params("W" + i, 100 - i, id).update();
+        }
+        String page = page("/console");
+
+        assertThat(page.indexOf("id=\"numbers-title\"")).isLessThan(page.indexOf("id=\"queue\""));
+        assertThat(section(page, "queue")).contains(">W6<", ">W2<", "newest 5").doesNotContain(">W1<", ">W0<");
+    }
+
+    private static int card(String page, String name) {
+        Matcher card = Pattern.compile(name + "</dt>\\s*<dd[^>]*>(\\d+)").matcher(page);
+        assertThat(card.find()).isTrue();
+        return Integer.parseInt(card.group(1));
+    }
+
+    private static int found(String page) {
+        Matcher found = Pattern.compile("(\\d+) found").matcher(section(page, "all"));
+        assertThat(found.find()).as("a count of matches").isTrue();
+        return Integer.parseInt(found.group(1));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Rescued, RESCUED, 2", "Returning, RETURNING, 1"})
+    void theCardAndTheFilterAlwaysGiveTheSameNumber(String name, String status, int expected) {
+        say(start("EVAL"), "tomorrow morning");
+        UUID taken = start("EVAL");
+        db.sql("UPDATE conversations SET done_kind = 'ADDRESS', awb = 'OTHER' WHERE id = ?").param(taken).update();
+        conversations.takeOver(taken, true);
+        UUID returned = start("WEB");
+        db.sql("UPDATE conversations SET done_kind = 'RTO', opted_out = true WHERE id = ?").param(returned).update();
+        UUID closedLater = needingAPerson("EVAL");
+        db.sql("UPDATE conversations SET done_kind = 'REATTEMPT' WHERE id = ?").param(closedLater).update();
+
+        // Last: a STOP covers the whole shipment, so later chats about it would start opted out.
+        UUID optedOut = start("EVAL");
+        say(optedOut, "send me the payment link");
+        say(optedOut, "please stop messaging me");
+
+        String all = page("/console");
+        assertThat(card(all, "Resolved")).isEqualTo(3);
+        String filtered = page("/console?status=" + status);
+        assertThat(found(filtered)).isEqualTo(expected);
+        if (status.equals("RESCUED")) {
+            assertThat(card(all, "Rescued")).isEqualTo(expected);
+        }
+        String web = page("/console?source=WEB&status=" + status);
+        assertThat(found(web)).isEqualTo(status.equals("RESCUED") ? card(web, "Rescued") : 1);
+    }
+
+    @Test
+    void anOptedOutChatListsEverythingThatWasSaved() {
+        UUID id = start("EVAL");
+        say(id, "tomorrow morning");
+        say(id, "new address Flat 9, Sea View, near City Mall, 600020");
+        say(id, "send me the payment link");
+        say(id, "please stop messaging me");
+
+        assertThat(chat(id)).contains("Opted out · delivery booked, address saved, payment link sent");
+    }
+
+    @Test
+    void anOptedOutChatOffersNothingToSend() {
+        UUID id = start("WEB");
+        say(id, "please stop messaging me");
+
+        assertThat(chat(id)).contains("This customer opted out. Nobody can message them.")
+                .doesNotContain(">Take over<", "Send as customer", "Send reply", "Mark as handled");
+    }
+
+    @Test
+    void theDeskCannotSendAnythingAfterStop() {
+        UUID id = start("WEB");
+        conversations.takeOver(id, true);
+        say(id, "please stop messaging me");
+        int before = db.sql("SELECT count(*) FROM messages").query(Integer.class).single();
+
+        conversations.opsReply(id, "one more thing");
+
+        assertThat(db.sql("SELECT count(*) FROM messages").query(Integer.class).single()).isEqualTo(before);
+    }
+
+    private void resolvedAfter(String source, int minutes) {
+        UUID id = start(source);
+        db.sql("UPDATE conversations SET created_at = now() - make_interval(mins => ?) WHERE id = ?")
+                .params(minutes, id).update();
+        db.sql("INSERT INTO decisions (id, conversation_id, key_hash, awb, kind, body, status) "
+                        + "SELECT ?, id, key_hash, awb, 'PAYMENT', '{}', 'SUCCEEDED' FROM conversations WHERE id = ?")
+                .params(UUID.randomUUID(), id).update();
+    }
+
+    @Test
+    void theMedianIgnoresTestApiChatsAndWaitsForEnoughOthers() {
+        for (int i = 0; i < 10; i++) {
+            resolvedAfter("EVAL", 1);
+        }
+        for (int minutes : new int[] {4, 4, 6, 30}) {
+            resolvedAfter("WEB", minutes);
+        }
+        assertThat(page("/console")).containsPattern("Median time to resolve</dt>\\s*<dd[^>]*>not enough chats yet")
+                .contains("Demo and feed chats only");
+
+        resolvedAfter("FEED", 6);
+
+        // The median of 4, 4, 6, 6, 30 is 6; the average would be 10.
+        assertThat(page("/console")).containsPattern("Median time to resolve</dt>\\s*<dd[^>]*>6\\.0 min");
+    }
+
+    @Test
+    void bigRupeeFiguresHaveSeparators() {
+        for (int i = 0; i < 10; i++) {
+            UUID id = start("EVAL");
+            db.sql("UPDATE conversations SET done_kind = 'REATTEMPT' WHERE id = ?").param(id).update();
+        }
+
+        assertThat(page("/console")).contains("up to ₹1,500–2,000");
+    }
+
+    @Test
+    void theModelLineIsInPlainWords() {
+        assertThat(page("/console")).contains("Language model not connected").doesNotContain("Model key");
+    }
+
+    @Test
+    void theEvalEndpointStillAnswers() {
+        assertThat(http.postForObject("/api/eval/conversations",
+                Map.of("awb", "AWB1", "tms_api_key", FakeTms.KEY), JsonNode.class).has("conversation_id")).isTrue();
+    }
+}

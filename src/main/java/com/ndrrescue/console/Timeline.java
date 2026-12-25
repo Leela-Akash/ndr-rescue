@@ -56,6 +56,7 @@ final class Timeline {
                     tone = "bad";
                     yield "The TMS refused the " + noun(write);
                 }
+                case "HANDLED" -> "Marked as handled by the ops desk";
                 case "WRITE_SUPERSEDED" -> "The " + noun(write)
                         + " was set aside and will not be sent (again): STOP, takeover, return or a newer choice";
                 case "REMINDER_SENT" -> "One reminder sent after no reply";
