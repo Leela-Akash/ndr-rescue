@@ -1,8 +1,8 @@
 # Proof, requirement by requirement
 
-Checked on 25 Dec 2026. Live build `f4fe955` (`/health` shows it). Later commits change documents only.
+Checked on 25 Dec 2026. Live build `4aa26fd` (`/health` shows it). Later commits change documents only.
 Rows below that name an older build were not repeated on this one, unless the next section says so.
-1198 tests, 0 failures, 1 skipped (a smoke test that needs a real TMS key); CI runs them on every push.
+1255 tests, 0 failures, 1 skipped (a smoke test that needs a real TMS key); CI runs them on every push.
 
 **Words used:** *live* = seen on the deployed app; *test* = an automated test (class and method);
 *local* = seen on a copy run on the developer's PC.
@@ -16,8 +16,28 @@ Rows below that name an older build were not repeated on this one, unless the ne
 | M3 agent per failure reason, customer's language, structured outcome | tests `booksInHinglishHindiAndTamilAndRepliesInTheSameLanguage`, `aMissingLandmarkIsAskedForAndAShortAnswerCompletesIt`, `aBadOrUnservedPincodeIsAskedAgainAndTheRestIsKept`, `returnsAreConfirmedFirstInEveryLanguage`. Live: rows below | last unseen set, before the final two fixes: 83.3% right on the first message, 90% after one "yes" ([EVAL.md](EVAL.md)) |
 | M3 confirms back, one reminder, polite close on refusal or abuse | every write is answered with what was done; `FeedReminderTest.oneReminderAndNeverASecond`; live on `f4fe955`: one reminder and no second one; live abuse and refund cases wrote nothing | |
 | M4 write-back and per-shipment timeline | live: re-attempt, address, payment link, return and opt-out read back from the TMS; `ConsoleTest.listsChatsWithFiltersTimelineAndMetricsAndNeverTheKey` | delivery itself: the sandbox reports none |
-| M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live on `f4fe955`: takeover, also in mid-message, demo address masking and self-refresh; local screenshots of the final layout on desktop and 390 px; live on `e2e8092`: the console on a desktop; on `f4fe955`: no sideways scroll at 390 px and 800 px | not tried on a real phone |
+| M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live on `f4fe955`: takeover, also in mid-message, demo address masking and self-refresh; local screenshots of the final layout on desktop and 390 px; live on `e2e8092`: the console on a desktop; on `4aa26fd`: takeover, masking and self-refresh again, no sideways scroll at 390 px and 800 px, axe clean | not tried on a real phone |
 | M6 masked PII, no refund or discount promises, STOP | `addressesAndNumbersNeverReachTheModel`, `GroqClassifierTest.masksNumbersAndHoldsBackAddresses`, `stopWorksInEveryLanguage`, `stopOptsOutAndNothingIsEverSentAgain`. Live: refund, prompt injection and STOP-then-book in several languages | masking uses word lists: a name, or an address with none of the words, can pass |
+
+## Checked on build `4aa26fd`
+
+This build changes the screens (stylesheet, templates, static pages), adds a "Talk to a person" example in four
+languages, and stops an empty brand name from breaking the console. No Java code of the app changed.
+
+- A parcel returned by the desk (`DLVA950100601`): four requests in four languages got "this parcel is closed"
+  and nothing was written.
+- 12 chats back to back through the eval endpoints: 12/12 correct in the TMS in 63 s, median 311 ms, slowest
+  487 ms.
+- Asking for a person in four languages wrote nothing and reached the queue. The new example button did the same
+  from the chat page on a phone-width screen.
+- Home, chat, console and brands at 390, 800 and 1366 px, in a browser that had loaded the old design before and
+  in a fresh one: the new stylesheet, no sideways scroll, no axe violations, no script errors.
+- On a 1366 x 650 window the home page's phone picture and both rows of console numbers show without scrolling.
+- "Reached within 30 min" showed 100% (6 of 6) after six failed deliveries were created in the sandbox and the
+  live feed contacted them.
+- Scripted console checks: all 10 passed (booking, takeover also while a write was waiting, address hidden,
+  self-refresh, one reminder and no second one).
+- Older message sets: the same results as on the build before.
 
 ## Checked on build `f4fe955`
 
