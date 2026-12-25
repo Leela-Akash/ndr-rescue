@@ -1,8 +1,8 @@
 # Proof, requirement by requirement
 
-Checked on 25 Dec 2026. Live build `4aa26fd` (`/health` shows it). Later commits change documents only.
+Checked on 26 Dec 2026. Live build `e9cd3f7` (`/health` shows it). Later commits change documents only.
 Rows below that name an older build were not repeated on this one, unless the next section says so.
-1255 tests, 0 failures, 1 skipped (a smoke test that needs a real TMS key); CI runs them on every push.
+1382 tests, 0 failures, 1 skipped (a smoke test that needs a real TMS key); CI runs them on every push.
 
 **Words used:** *live* = seen on the deployed app; *test* = an automated test (class and method);
 *local* = seen on a copy run on the developer's PC.
@@ -18,6 +18,29 @@ Rows below that name an older build were not repeated on this one, unless the ne
 | M4 write-back and per-shipment timeline | live: re-attempt, address, payment link, return and opt-out read back from the TMS; `ConsoleTest.listsChatsWithFiltersTimelineAndMetricsAndNeverTheKey` | delivery itself: the sandbox reports none |
 | M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live on `f4fe955`: takeover, also in mid-message, demo address masking and self-refresh; local screenshots of the final layout on desktop and 390 px; live on `e2e8092`: the console on a desktop; on `4aa26fd`: takeover, masking and self-refresh again, no sideways scroll at 390 px and 800 px, axe clean | not tried on a real phone |
 | M6 masked PII, no refund or discount promises, STOP | `addressesAndNumbersNeverReachTheModel`, `GroqClassifierTest.masksNumbersAndHoldsBackAddresses`, `stopWorksInEveryLanguage`, `stopOptsOutAndNothingIsEverSentAgain`. Live: refund, prompt injection and STOP-then-book in several languages | masking uses word lists: a name, or an address with none of the words, can pass |
+
+## Checked on build `e9cd3f7`
+
+This build reads "don't call me, just message me" as a choice of channel, leaves a correction of a saved address
+to a person, asks once more before passing an unclear return to the desk, stops reading Hindi "छूट गया" as a
+discount demand, and reads a few more words.
+
+- A parcel returned by the desk (`DLVSE3ED4CD2`): four requests in four languages got "this parcel is closed" and
+  nothing was written.
+- 12 chats back to back through the eval endpoints: **10 of 12 as scripted**, in 64 s, median 411 ms, slowest
+  26 s. "திங்கட்கிழமை மாலை அனுப்புங்க" was asked "did you mean Monday evening?" instead of being booked, and
+  "don't call, somvar ko aana" **opted the customer out**. The previous build's rules answer the second the same
+  way, and the change to day reading in this build does not touch weekdays.
+- "Don't call me, just message me" in five wordings across four languages: none opted out and nothing was
+  written; each chat then booked Monday evening (the Tamil spelling above after one "yes").
+- STOP in four languages and "don't call or message me": each opted out, and nothing was written afterwards.
+- A correction after a saved address: the address did not change, the chat reached the queue, and it left the
+  queue once the whole address was sent (`DLVSCDCFF12E`).
+- "मेरा कॉल छूट गया था, ..." and "28 tarik ko subah bhej do" booked. An insisting answer to "return it?" was
+  asked once more, then queued, with nothing returned. "manager se baat karao" and its Tamil form were queued.
+- Home, chat, console, brands and a chat timeline at 390, 800 and 1366 px, with the new queue labels on screen:
+  no sideways scroll, no axe violations, no script errors.
+- Older message sets, without the model: no new wrong write and no new missed STOP.
 
 ## Checked on build `4aa26fd`
 
@@ -163,4 +186,6 @@ Hostile cases through the public eval endpoints, reading the shipment in the TMS
 - The feed starts at most 5 chats every 5 minutes (about 60 an hour) and silently skips a failure more than 60
   minutes old, so a large batch or a long outage leaves deliveries uncontacted ([README](../README.md#the-live-feed-and-its-limits)).
 - A correction of a saved address is left to a person; the agent does not apply it.
+- "Don't call" beside a delivery request can opt the customer out and drop the request ("don't call, send it
+  Monday", "don't call, somvar ko aana", and some Hindi and Tamil forms). Found on 26 Dec; not fixed.
 - Free hosting sleeps without traffic; the first request then takes about 45 seconds.
