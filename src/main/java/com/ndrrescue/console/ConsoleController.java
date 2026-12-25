@@ -1,6 +1,7 @@
 package com.ndrrescue.console;
 
 import com.ndrrescue.chat.ConversationService;
+import com.ndrrescue.chat.Screen;
 import com.ndrrescue.llm.Masker;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,7 +58,7 @@ class ConsoleController {
         model.addAttribute("chat", chat);
         model.addAttribute("demo", demo);
         model.addAttribute("canAct", !demo || chat.source().equals("WEB"));
-        model.addAttribute("messages", demo ? masked(queries.messages(id)) : queries.messages(id));
+        model.addAttribute("messages", demo ? masked(queries.messages(id), chat) : queries.messages(id));
         model.addAttribute("events", queries.events(id));
         model.addAttribute("takenOver", conversations.takenOver(id));
         return "chat";
@@ -100,17 +101,29 @@ class ConsoleController {
         }
     }
 
-    /** Hides addresses and numbers, including the answer to a question about an address. */
-    private static List<ConsoleQueries.Line> masked(List<ConsoleQueries.Line> lines) {
+    /**
+     * Hides addresses and numbers. A word list cannot know every landmark, so from the moment an address
+     * is in question (from the start on an address problem) until it has been saved, a customer's message
+     * is shown only if its words could not name a place.
+     */
+    private static List<ConsoleQueries.Line> masked(List<ConsoleQueries.Line> lines, ConsoleQueries.Row chat) {
         List<ConsoleQueries.Line> shown = new ArrayList<>();
-        boolean addressAsked = false;
+        boolean collecting = "ADDRESS_ISSUE".equals(chat.reasonCode());
         for (ConsoleQueries.Line line : lines) {
-            boolean in = line.direction().equals("IN");
-            boolean hide = Masker.looksLikeAddress(line.body()) || (in && addressAsked);
-            if (!in) {
-                addressAsked = hide;
+            String body = line.body();
+            boolean hide;
+            if (line.direction().equals("IN")) {
+                hide = Masker.looksLikeAddress(body) || (collecting && !Screen.cannotNameAPlace(body));
+                collecting |= Masker.looksLikeAddress(body);
+            } else if (line.byOps()) {
+                // The demo desk types only into demo chats; elsewhere a person may repeat a real address.
+                hide = Masker.looksLikeAddress(body) || (collecting && !chat.source().equals("WEB"));
+            } else {
+                // Our own replies are fixed text. Only the one that reads the address back carries it.
+                hide = Screen.readsAddressBack(body);
+                collecting = (collecting && !hide) || Screen.asksForAddress(body);
             }
-            shown.add(new ConsoleQueries.Line(line.direction(), hide ? "[address hidden]" : Masker.mask(line.body()),
+            shown.add(new ConsoleQueries.Line(line.direction(), hide ? "[address hidden]" : Masker.mask(body),
                     line.byOps(), line.at()));
         }
         return shown;
