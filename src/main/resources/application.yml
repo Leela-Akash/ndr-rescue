@@ -46,6 +46,12 @@ app:
     demo-api-key: ${TMS_API_KEY:}
 
 spring:
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # Static pages and styles are checked with the server before reuse, so a deploy shows at once.
+          no-cache: true
   main:
     banner-mode: "off"
   jmx:

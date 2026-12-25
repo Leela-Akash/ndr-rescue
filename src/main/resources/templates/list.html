@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NDR Rescue - ops console</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/app.css?v=3">
 </head>
 <body th:with="L=${T(com.ndrrescue.console.Labels)}">
 <header th:replace="~{parts :: top(${demo}, 'console')}"></header>
@@ -18,7 +18,7 @@
     <div class="card"><dt>Contacted</dt><dd th:text="${metrics.contacted()}">0</dd><dd class="hint" th:text="|${metrics.replied()} replied · ${metrics.optedOut()} opted out|"></dd></div>
     <div class="card"><dt>Resolved</dt><dd th:text="${metrics.resolved()}">0</dd><dd class="hint" th:text="|${metrics.rescued()} rescued + ${metrics.returning()} returning|"></dd></div>
     <div class="card good"><dt>Rescued</dt><dd th:text="|${metrics.rescued()} (${metrics.rescuedPercent()}%)|">0</dd><dd class="hint">TMS accepted a new day, address or prepaid</dd></div>
-    <div class="card"><dt>Median time to resolve</dt><dd th:classappend="${metrics.minutesToResolve() == null} ? 'small'" th:text="${metrics.minutesToResolve() == null} ? 'not enough chats yet' : (${metrics.minutesToResolve() < 1} ? |${#numbers.formatDecimal(metrics.minutesToResolve() * 60,1,0)} s| : |${#numbers.formatDecimal(metrics.minutesToResolve(),1,1)} min|)">—</dd><dd class="hint">Demo and feed chats only. Target: under 2 h</dd></div>
+    <div class="card"><dt>Median time to resolve</dt><dd th:classappend="${metrics.minutesToResolve() == null} ? 'small'" th:text="${metrics.minutesToResolve() == null} ? 'not enough chats yet' : (${metrics.minutesToResolve() < 1} ? |${#numbers.formatDecimal(metrics.minutesToResolve() * 60,1,0)} s| : |${#numbers.formatDecimal(metrics.minutesToResolve(),1,1)} min|)">—</dd><dd class="hint">Demo chats, answered in seconds. Real customers will take longer.</dd></div>
     <div class="card"><dt>Reached within 30 min</dt><dd th:text="${metrics.reachedPercent() == null} ? '—' : |${metrics.reachedPercent()}%|">—</dd><dd class="hint" th:text="${metrics.feedContacts() == 0} ? 'No contacts from the TMS feed yet' : |${metrics.feedInTime()} of ${metrics.feedContacts()} new failures from the feed|"></dd></div>
     <div class="card"><dt>Cost per rescue (estimate)</dt><dd th:text="${cost.perRescue() == null} ? '—' : '₹' + ${#numbers.formatDecimal(cost.perRescue(),1,2)}">—</dd><dd class="hint">Target: under ₹10, all chats</dd></div>
     <div class="card"><dt>Return freight avoided</dt><dd class="small" th:text="${metrics.rescued() == 0} ? '—' : |up to ₹${#numbers.formatInteger(metrics.rescued() * 150, 1, 'COMMA')}–${#numbers.formatInteger(metrics.rescued() * 200, 1, 'COMMA')}|">—</dd><dd class="hint">₹150–200 per rescue, if delivered</dd></div>

@@ -58,4 +58,17 @@ class HomePageTest {
                 .contains("Two minutes", "Demo data", "class=\"flow\"", "class=\"tour\"", "fetch('/stats')",
                         "href=\"/chat.html\"", "href=\"/console\"", "rescue-demo");
     }
+
+    /** A returning visitor gets the new styles, and a cached page is checked again before it is used. */
+    @Test
+    void theStylesheetLinkIsVersionedAndPagesAreRevalidated() {
+        for (String path : new String[] {"/", "/chat.html"}) {
+            var page = http.getForEntity(path, String.class);
+            assertThat(page.getBody()).contains("href=\"/app.css?v=3\"").doesNotContain("href=\"/app.css\"");
+            assertThat(page.getHeaders().getCacheControl()).isEqualTo("no-cache");
+        }
+        assertThat(http.withBasicAuth("demo", "rescue-demo").getForObject("/console", String.class))
+                .contains("href=\"/app.css?v=3\"");
+        assertThat(http.getForEntity("/app.css?v=3", String.class).getHeaders().getCacheControl()).isEqualTo("no-cache");
+    }
 }
