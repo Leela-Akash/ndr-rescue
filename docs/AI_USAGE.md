@@ -71,3 +71,18 @@ README screenshots. Nothing new was added to the application's dependencies.
 | Separate security review agent over the branch | It ran the masking code on made-up messages; each finding became a failing test | Three leaks left: the first message of an address, the answer to the desk's question, and a correction after the read-back | Once an address comes up, later messages show only if they cannot name a place |
 | Separate Java review agent over the branch | Each finding checked against the code | The queue showed the oldest 8; a failed start left the chat page dead; the timeline claimed a dropped change was never sent | Newest first; the old chat is kept; wording claims less |
 | axe-core and Lighthouse on the local copy | Read each finding | An invalid list in the result cards; no favicon or page description | Fixed |
+
+## 25 Dec 2026 (evening) - a person on request, the new design, a final review
+
+| Where AI helped | What we checked | What was wrong | How it was fixed |
+|---|---|---|---|
+| Added "talk to a person": the chat is queued for the desk with a fixed reply; a separate Java review agent | Each finding turned into a failing test | The first version would have returned a parcel on "yes cancel it, but I want to talk to a person first", and switched a payment on "I will pay online, if not possible I want to talk to a person" | Nothing beside such a request confirms an open question, and a conditional message writes nothing |
+| New look for the home page, chat and console, to your six points; a "Talk to a person" example | Screens at three widths, axe, the older message sets, live checks | An empty brand name from the sandbox would have broken the whole console list | A failing test first, then fixed |
+| A review that played the graders: three agents judged the live app, another wrote 60 unseen messages, and 76 scripted chats were run | Claims re-run on the live app, reading the TMS | "Don't call me, just message me" opted the customer out for good; a correction of a saved address was ignored; Hindi "कॉल छूट गया" was read as asking for a discount; the unseen messages were right 57% of the time on the first reply, not the 83% the README quoted from an older set | Nothing changed that night; you approved a narrow fix round |
+
+## 26 Dec 2026 - the approved fix round
+
+| Where AI helped | What we checked | What was wrong | How it was fixed |
+|---|---|---|---|
+| Fixed channel preference, address correction, the discount misreading, the insisting return answer and missing words; tests first, one commit each | Every older message set and the last 60, before and after, without the model; old and new STOP decisions side by side on 2,147 strings from the pack, the sets and the tests | The only STOP changes are the intended ones. Reviewing its own diff, Claude Code found "just message me" beside a request for a person could still reach the model, which may read it as an opt-out | A failing test first, then fixed. No separate review agent this round |
+| Replaced the accuracy claim, described the feed's limits and brought this log up to date | Numbers recomputed from the raw run file | The README still quoted the older, higher figures | Replaced |

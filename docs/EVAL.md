@@ -8,6 +8,34 @@ mvn test -Dtest=EvalHarness#blind -Deval.pack=<pack>/sample_conversations.jsonl 
 
 Add `-Deval.groq=true` with `GROQ_API_KEY` exported to include the model. Without the key the model is silently skipped and every call counts as unanswered.
 
+## The latest unseen test: 25 Dec, live build `4aa26fd`
+
+| 60 messages | Right on the first reply | Right after one "yes" | Wrong writes | Missed STOPs |
+|---|---|---|---|---|
+| All | **34 (57%)** | **46 (77%)** | 1 | 0 |
+| English (15) | 8 | 12 | 0 | 0 |
+| Hinglish (15) | 9 | 11 | 0 | 0 |
+| Hindi (15) | 9 | 12 | 0 | 0 |
+| Tamil (15) | 8 | 11 | 1 | 0 |
+
+**How it was made.** A separate AI agent, told that it had never seen the project and must not look for it,
+read only the competition brief, the client brief and the kickoff transcript. It wrote 60 first replies, 15 per
+language, asked to sound hurried and indirect and to avoid textbook wording, and said for each what the courier
+system should show. They were sent once to the live app through the eval endpoints, with the model on, and
+judged by what the TMS showed. "After one yes" means the script answered our first question with a yes when
+something asked for was still missing.
+
+**The wrong write.** A Tamil message meaning "my mother-in-law did not know and sent it back; I do want it,
+Monday afternoon" was answered with "return it?", and the script's "yes" returned the parcel. A person reading
+the question might well have said no, but the question was the wrong one. This is still so.
+
+**Since then** (26 Dec) several of its failures were fixed, so the 60 are now development data and no new score
+is taken from them. The current build has not been measured on unseen messages.
+
+It is lower than the 83% and 90% quoted before, which came from an earlier set of 60, written by another
+agent and run on an older build. Real customers may be harder again: the writer is the same model family as
+the builder.
+
 ## Blind sets, first run only
 
 Each set of 60 (15 per language) was written by a separate agent that was told not to read the code. It is the same model family as the one that wrote the code, so real customers may well be harder.
@@ -89,7 +117,11 @@ Zero wrong writes on 60 cases is weak evidence: a code review between the rounds
 - Tamil is the weakest language (11/15 on the third set).
 - A Hinglish condition without "agar" or "if" ("ghar pe raha to aa jana") is still booked.
 - With a condition and only a day or only a time, the other half is asked for and the answer books it.
-- "call mat karo message karo" (do not call, send a message) opts the customer out of everything.
+- "Someone sent it back by mistake, I want it" can be answered with "return it?" (nothing is written without a yes).
+- A correction of a saved address is never applied on its own: the customer is asked for the whole address, and the
+  chat waits for a person until one is saved.
+- "Don't call me, just message me" is read as a choice of channel only in the plain wordings; anything doubtful
+  still opts out, which errs towards silence.
 - Only a whole "yes" moves money or returns a parcel. An unusual way of agreeing is asked again.
 - A return asked for in the same message as STOP is not done unless we had already asked: the customer is told
   it was not marked.

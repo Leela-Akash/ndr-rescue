@@ -13,7 +13,7 @@ Rows below that name an older build were not repeated on this one, unless the ne
 |---|---|---|
 | M1 discovery, up to 2 pages | [discovery.md](discovery.md): users, today's process, success measures, scope, risks | not reviewed with a real user |
 | M2 TMS client: retries, backoff, rate limit, pagination, idempotent writes | tests `EvalFlowTest.serverErrorsAndRateLimitsAreRetried`, `lostResponseIsRetriedWithTheSameKeyAndBooksOnce`; `RateLimiterTest`; `QueueTest`; `FeedReminderTest.aFailureAddedJustBeforeTheListGrewANewPageIsNotMissed`, `aFailedReadOfTheNewPageDoesNotDropTheOldOne`. Live: two identical messages at once made one booking; 12 chats back to back, 12/12 correct ([PERF.md](PERF.md)) | the feed's page rollover has not happened live; a restart forgets the call count |
-| M3 agent per failure reason, customer's language, structured outcome | tests `booksInHinglishHindiAndTamilAndRepliesInTheSameLanguage`, `aMissingLandmarkIsAskedForAndAShortAnswerCompletesIt`, `aBadOrUnservedPincodeIsAskedAgainAndTheRestIsKept`, `returnsAreConfirmedFirstInEveryLanguage`. Live: rows below | last unseen set, before the final two fixes: 83.3% right on the first message, 90% after one "yes" ([EVAL.md](EVAL.md)) |
+| M3 agent per failure reason, customer's language, structured outcome | tests `booksInHinglishHindiAndTamilAndRepliesInTheSameLanguage`, `aMissingLandmarkIsAskedForAndAShortAnswerCompletesIt`, `aBadOrUnservedPincodeIsAskedAgainAndTheRestIsKept`, `returnsAreConfirmedFirstInEveryLanguage`. Live: rows below | 60 unseen messages on build `4aa26fd`: 34 right on the first reply, 46 after one "yes", 1 wrong write, 0 missed STOPs ([EVAL.md](EVAL.md)); not measured again after the 26 Dec fixes |
 | M3 confirms back, one reminder, polite close on refusal or abuse | every write is answered with what was done; `FeedReminderTest.oneReminderAndNeverASecond`; live on `f4fe955`: one reminder and no second one; live abuse and refund cases wrote nothing | |
 | M4 write-back and per-shipment timeline | live: re-attempt, address, payment link, return and opt-out read back from the TMS; `ConsoleTest.listsChatsWithFiltersTimelineAndMetricsAndNeverTheKey` | delivery itself: the sandbox reports none |
 | M5 console: list with filters, chat view, takeover, metrics | `ConsoleTest` (9 tests); live on `f4fe955`: takeover, also in mid-message, demo address masking and self-refresh; local screenshots of the final layout on desktop and 390 px; live on `e2e8092`: the console on a desktop; on `4aa26fd`: takeover, masking and self-refresh again, no sideways scroll at 390 px and 800 px, axe clean | not tried on a real phone |
@@ -160,5 +160,7 @@ Hostile cases through the public eval endpoints, reading the shipment in the TMS
 - A return made by the desk in the middle of a chat is seen only at the next read of the shipment.
 - When many chats queue for the TMS, a reply can take up to about 55 seconds.
 - A restart or deploy forgets the call count, so 30 calls a minute can be passed briefly; a 429 is retried.
-- More than 50 new failures between two feed polls would not all be contacted.
+- The feed starts at most 5 chats every 5 minutes (about 60 an hour) and silently skips a failure more than 60
+  minutes old, so a large batch or a long outage leaves deliveries uncontacted ([README](../README.md#the-live-feed-and-its-limits)).
+- A correction of a saved address is left to a person; the agent does not apply it.
 - Free hosting sleeps without traffic; the first request then takes about 45 seconds.

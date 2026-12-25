@@ -53,7 +53,7 @@ Evidence for each line, and what is not proven, is in [PROOF.md](docs/PROOF.md).
 |---|---|
 | M1 Discovery note | done |
 | M2 TMS client: rate limit, retries, pagination, one write per decision | working |
-| M3 Chat agent in English, Hinglish, Hindi and Tamil, with one reminder | working; [accuracy](docs/EVAL.md) on unseen messages: 83.3% first time, 90% after one "yes" |
+| M3 Chat agent in English, Hinglish, Hindi and Tamil, with one reminder | working; on 60 unseen messages: 57% right on the first reply, 77% after one "yes", 1 wrong write ([how it was measured](docs/EVAL.md)) |
 | M4 Write-back: new day, address, prepaid, return, opt-out | working |
 | M5 Ops console: needs-a-person queue, filters, timeline, takeover, metrics | working |
 | M6 Masked personal data, no promises, STOP | working |
@@ -80,6 +80,20 @@ Evidence for each line, and what is not proven, is in [PROOF.md](docs/PROOF.md).
 | Outbound voice call | privacy: [a spoken address would reach a third party](ARCHITECTURE.md#trade-offs) |
 | Real WhatsApp | no paid account |
 | Delivery results | the sandbox reports none |
+
+## The live feed and its limits
+
+The app reads the sandbox's list of failed deliveries and opens a chat for each new one. There is no SMS or
+WhatsApp here, so that opening message is only recorded and shown in the console.
+
+- It reads the list every 5 minutes, for the one sandbox key in its settings, and leaves a new failure 60 seconds.
+  A chat therefore starts 1 to 6 minutes after the failure.
+- At most 5 chats start per round, about 60 an hour.
+- A failure more than 60 minutes old is skipped, and the console says nothing about it. After a burst of more than
+  about 60 in an hour, or an hour's outage, the rest are never contacted: they are only in the TMS's own list.
+- One shipment gets one feed chat, also after a restart.
+
+A real rollout would need a stored queue in place of the 60-minute window.
 
 ## Set up
 
