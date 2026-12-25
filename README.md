@@ -29,7 +29,7 @@ them and can take over any chat.
    The panel beside the chat shows what was saved in the TMS.
 2. Try "Ask a discount", "Pincode we do not serve", and a Hindi or Tamil example.
 3. Press "Open this chat in the ops console" (`demo` / `rescue-demo`), then "Take over", and reply as the desk.
-4. Open **Console**: who needs a person, results, search and filters.
+4. Open **Console**: results, then who needs a person ("Mark as handled" clears one), search and filters.
 5. In a new chat tap "Stop": one confirmation, then silence.
 
 The first page load can take about 45 seconds if the free server is asleep.

@@ -69,7 +69,7 @@ middle of a chat is seen only at the next read.
 | A request may wait up to 55 s for a free TMS call | a burst is served, not refused | a slow answer under load; a client with a shorter timeout would give up |
 | Server-rendered console that re-reads itself every 5 s | no front-end build | not push; stops after 10 idle minutes so Neon can sleep |
 | No voice call | no spoken address reaches a third party: the browser's speech recognition sends audio to its maker's servers by default | customers who prefer to talk are not served |
-| The demo login's view hides more than it needs to | its password is public, so an address, even a bare landmark, must not show | some harmless lines are hidden too |
+| The demo login's view hides more than it needs to | its password is public, so an address, even a bare landmark, must not show | some harmless lines are hidden too. The one exception: a message that is exactly a published example button with no address in it is shown |
 | Home page counts are kept for 15 minutes, read only when someone opens the page | visitors do not keep the database awake | the numbers can be 15 minutes old |
 | The timeline shows only events that were recorded | nothing shown is guessed | chats from before this change have fewer lines |
 | Free tiers (Render, Neon, Groq) | costs nothing | cold start about 45 s without the pinger; 100 model calls a day per model |
