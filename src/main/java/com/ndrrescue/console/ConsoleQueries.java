@@ -164,12 +164,13 @@ public class ConsoleQueries {
     /** source is empty for every chat, or EVAL, WEB or FEED. */
     Metrics metrics(String source) {
         return db.sql("WITH s AS (SELECT c.source, c.created_at, c.attempted_at, c.last_in_at, " + STATUS
-                        + " AS status, " + DONE + " AS done, (SELECT min(d.updated_at) FROM decisions d WHERE d.conversation_id = c.id "
+                        + " AS status, c.needs_human, " + DONE + " AS done, (SELECT min(d.updated_at) FROM decisions d WHERE d.conversation_id = c.id "
                         + " AND d.status = 'SUCCEEDED' AND d.kind <> 'OPT_OUT') AS resolved_at FROM conversations c "
                         + "WHERE (? = '' OR c.source = ?)) "
                         + "SELECT count(*) AS contacted, count(last_in_at) AS replied, "
-                        + "count(*) FILTER (WHERE done IN ('REATTEMPT', 'ADDRESS', 'PAYMENT')) AS rescued, "
-                        + "count(*) FILTER (WHERE done = 'RTO') AS returning, "
+                        + "count(*) FILTER (WHERE status = 'RESCUED' OR (status = 'OPTED_OUT' AND NOT needs_human "
+                        + "AND done IN ('REATTEMPT', 'ADDRESS', 'PAYMENT'))) AS rescued, "
+                        + "count(*) FILTER (WHERE status = 'RETURNING' OR (status = 'OPTED_OUT' AND done = 'RTO')) AS returning, "
                         + "count(*) FILTER (WHERE status = 'OPTED_OUT') AS opted_out, "
                         + "count(*) FILTER (WHERE status = 'NEEDS_HUMAN') AS needs_human, "
                         + "(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM resolved_at - created_at)) "

@@ -124,6 +124,18 @@ class DashboardTest {
     }
 
     @Test
+    void aBookedParcelThatLaterNeedsAPersonIsNotCountedAsRescued() {
+        UUID id = start("EVAL");
+        say(id, "tomorrow morning");
+        db.sql("UPDATE conversations SET needs_human = true WHERE id = ?").param(id).update();
+
+        assertThat(page("/console")).containsPattern("Rescued</dt>\\s*<dd>0 \\(").contains("0 rescued + 0 returning");
+
+        say(id, "please stop messaging me");
+        assertThat(page("/console")).containsPattern("Rescued</dt>\\s*<dd>0 \\(");
+    }
+
+    @Test
     void anOptOutWithNothingSavedSaysOnlyThat() {
         UUID id = start("EVAL");
         say(id, "please stop messaging me");
