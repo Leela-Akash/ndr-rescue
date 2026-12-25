@@ -143,8 +143,19 @@ class ExampleButtonsTest {
                 case "hi" -> "परेशानी के लिए माफ़";
                 default -> "தொந்தரவுக்கு";
             };
+            case "Talk to a person" -> switch (language) {
+                case "en" -> "our team can see this chat";
+                case "hinglish" -> "Hamari team ye chat dekh sakti hai";
+                case "hi" -> "हमारी टीम यह चैट देख सकती है";
+                default -> "எங்கள் குழு இந்த உரையாடலைப் பார்க்க முடியும்";
+            };
             default -> "";
         };
         assertThat(reply).contains(said);
+        if (label.equals("Talk to a person")) {
+            // It joins the console's "Needs a person" queue with its own reason.
+            assertThat(db.sql("SELECT needs_human AND asked_person_at IS NOT NULL FROM conversations WHERE id = ?")
+                    .param(id).query(Boolean.class).single()).isTrue();
+        }
     }
 }

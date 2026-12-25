@@ -64,11 +64,11 @@ class HomePageTest {
     void theStylesheetLinkIsVersionedAndPagesAreRevalidated() {
         for (String path : new String[] {"/", "/chat.html"}) {
             var page = http.getForEntity(path, String.class);
-            assertThat(page.getBody()).contains("href=\"/app.css?v=3\"").doesNotContain("href=\"/app.css\"");
+            assertThat(page.getBody()).contains("href=\"/app.css?v=4\"").doesNotContain("href=\"/app.css\"");
             assertThat(page.getHeaders().getCacheControl()).isEqualTo("no-cache");
         }
         assertThat(http.withBasicAuth("demo", "rescue-demo").getForObject("/console", String.class))
-                .contains("href=\"/app.css?v=3\"");
-        assertThat(http.getForEntity("/app.css?v=3", String.class).getHeaders().getCacheControl()).isEqualTo("no-cache");
+                .contains("href=\"/app.css?v=4\"");
+        assertThat(http.getForEntity("/app.css?v=4", String.class).getHeaders().getCacheControl()).isEqualTo("no-cache");
     }
 }

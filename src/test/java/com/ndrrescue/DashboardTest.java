@@ -144,6 +144,16 @@ class DashboardTest {
         assertThat(page("/console")).contains("0 rescued + 0 returning", "1 opted out");
     }
 
+    /** The sandbox may send a shipment with no brand, and the initials beside it must cope. */
+    @Test
+    void aShipmentWithNoBrandStillShowsOnTheConsole() {
+        UUID id = start("WEB");
+        db.sql("UPDATE conversations SET brand = '', needs_human = true WHERE id = ?").param(id).update();
+
+        assertThat(queue(page("/console"))).contains("AWB1");
+        assertThat(table(page("/console"))).contains("AWB1");
+    }
+
     @Test
     void theBrandSettingsAreShownAndCannotBeChangedFromThePage() {
         String page = http.withBasicAuth("demo", "rescue-demo").getForObject("/console/brands", String.class);

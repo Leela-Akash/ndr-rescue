@@ -2,14 +2,14 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <header class="top" th:fragment="top(demo, page)">
-  <a class="logo" href="/">NDR Rescue</a>
+  <a class="logo" href="/"><span class="mark"><svg class="i" aria-hidden="true"><use href="/icons.svg#truck"/></svg></span> NDR Rescue</a>
   <nav aria-label="Main">
-    <a href="/console" th:attr="aria-current=${page == 'console'} ? 'page'">Console</a>
-    <a href="/console/brands" th:attr="aria-current=${page == 'brands'} ? 'page'">Brands</a>
-    <a href="/chat.html">Customer chat</a>
-    <a href="/">Guide</a>
+    <a href="/console" th:attr="aria-current=${page == 'console'} ? 'page'"><svg class="i" aria-hidden="true"><use href="/icons.svg#desk"/></svg>Console</a>
+    <a href="/console/brands" th:attr="aria-current=${page == 'brands'} ? 'page'"><svg class="i" aria-hidden="true"><use href="/icons.svg#tag"/></svg>Brands</a>
+    <a href="/chat.html"><svg class="i" aria-hidden="true"><use href="/icons.svg#chat"/></svg>Customer chat</a>
+    <a href="/"><svg class="i" aria-hidden="true"><use href="/icons.svg#home"/></svg>Guide</a>
   </nav>
-  <span class="note" th:if="${demo}">Demo login: sandbox data, addresses and numbers hidden</span>
+  <span class="note" th:text="${demo} ? 'Demo data · demo login: addresses and numbers are hidden' : 'Demo data from the TMS sandbox'">Demo data</span>
 </header>
 
 <!-- Reloads the marked parts every 5 s, only while the tab is on screen and someone has touched it in the

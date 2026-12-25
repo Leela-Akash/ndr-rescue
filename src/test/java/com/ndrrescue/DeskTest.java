@@ -358,13 +358,13 @@ class DeskTest {
         for (int minutes : new int[] {4, 4, 6, 30}) {
             resolvedAfter("WEB", minutes);
         }
-        assertThat(page("/console")).containsPattern("Median time to resolve</dt>\\s*<dd[^>]*>not enough chats yet")
+        assertThat(page("/console")).containsPattern("Time to resolve</dt>\\s*<dd[^>]*>not enough chats yet")
                 .contains("Demo chats, answered in seconds. Real customers will take longer.");
 
         resolvedAfter("FEED", 6);
 
         // The median of 4, 4, 6, 6, 30 is 6; the average would be 10.
-        assertThat(page("/console")).containsPattern("Median time to resolve</dt>\\s*<dd[^>]*>6\\.0 min");
+        assertThat(page("/console")).containsPattern("Time to resolve</dt>\\s*<dd[^>]*>6\\.0 min");
     }
 
     @Test

@@ -5,60 +5,77 @@
 <meta name="description" content="Play the customer of a failed delivery and see what is saved in the courier system.">
 <title>NDR Rescue - demo chat</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/app.css?v=3">
+<link rel="stylesheet" href="/app.css?v=4">
 </head>
 <body>
 <header class="top">
-  <a class="logo" href="/">NDR Rescue</a>
+  <a class="logo" href="/"><span class="mark"><svg class="i" aria-hidden="true"><use href="/icons.svg#truck"/></svg></span> NDR Rescue</a>
   <nav aria-label="Main">
-    <a href="/console" target="_blank" rel="noopener">Console</a>
-    <a href="/console/brands">Brands</a>
-    <a href="/chat.html" aria-current="page">Customer chat</a>
-    <a href="/">Guide</a>
+    <a href="/console" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/icons.svg#desk"/></svg>Console</a>
+    <a href="/console/brands"><svg class="i" aria-hidden="true"><use href="/icons.svg#tag"/></svg>Brands</a>
+    <a href="/chat.html" aria-current="page"><svg class="i" aria-hidden="true"><use href="/icons.svg#chat"/></svg>Customer chat</a>
+    <a href="/"><svg class="i" aria-hidden="true"><use href="/icons.svg#home"/></svg>Guide</a>
   </nav>
   <span class="note">Demo data from the TMS sandbox: do not type real details</span>
 </header>
 <main class="page chat-page">
-  <section class="phone" aria-label="Chat as the customer">
-    <div class="phone-head">
-      <h1>Dellivery</h1>
-      <small id="awb">You are the customer whose delivery failed</small>
+  <section class="stage" aria-label="Chat as the customer">
+    <div class="device">
+      <div class="screen">
+        <div class="phead"><span class="avatar" aria-hidden="true">D</span>
+          <div><h1>Dellivery</h1><small>online</small><small id="awb">You are the customer whose delivery failed</small></div></div>
+        <div id="log" class="log wall" role="log" aria-label="Messages" tabindex="0"></div>
+        <div class="intro" id="intro">
+          <div class="start-card">
+            <h2>Your delivery just failed</h2>
+            <p>You are the customer. Start, then reply in your own words.</p>
+            <button id="start" class="xl" type="button">Start a failed delivery</button>
+          </div>
+        </div>
+        <p id="typing" class="typing" hidden><i></i><i></i><i></i><span class="visually-hidden">Agent is typing</span></p>
+        <form class="composer" id="send">
+          <input id="text" aria-label="Your message" placeholder="Type a message" maxlength="1000" autocomplete="off" disabled>
+          <button id="go" class="round" aria-label="Send" disabled><svg class="i" aria-hidden="true"><use href="/icons.svg#send"/></svg></button>
+        </form>
+      </div>
     </div>
-    <div class="setup">
-      <label>Why it failed <select id="reason">
-        <option value="CUSTOMER_NOT_REACHABLE">Customer not reachable</option>
-        <option value="ADDRESS_ISSUE">Address issue</option>
-        <option value="COD_NOT_READY">Cash not ready</option>
-        <option value="CUSTOMER_REFUSED">Customer refused</option>
-        <option value="FUTURE_DELIVERY_REQUESTED">Asked for a later date</option>
-      </select></label>
-      <label>Language <select id="language">
-        <option value="en">English</option><option value="hinglish">Hinglish (opens in English)</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option>
-      </select></label>
-      <button id="start">Start a failed delivery</button>
-    </div>
-    <div id="log" class="log wall" role="log" aria-label="Messages" tabindex="0"></div>
-    <p id="typing" class="typing" hidden><span></span><span></span><span></span> Agent is typing</p>
     <p id="status" class="status" role="status">Choose a reason and press start.</p>
-    <div class="examples" id="examples">
+  </section>
+
+  <div class="side">
+    <section class="panel" aria-labelledby="scene-title">
+      <h2 id="scene-title">Set the scene</h2>
+      <div class="setup">
+        <label>Why it failed <select id="reason">
+          <option value="CUSTOMER_NOT_REACHABLE">Customer not reachable</option>
+          <option value="ADDRESS_ISSUE">Address issue</option>
+          <option value="COD_NOT_READY">Cash not ready</option>
+          <option value="CUSTOMER_REFUSED">Customer refused</option>
+          <option value="FUTURE_DELIVERY_REQUESTED">Asked for a later date</option>
+        </select></label>
+        <label>Language <select id="language">
+          <option value="en">English</option><option value="hinglish">Hinglish (opens in English)</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option>
+        </select></label>
+        <button id="again" class="secondary" type="button" hidden>Start another delivery</button>
+      </div>
+    </section>
+
+    <section class="panel examples" id="examples" aria-labelledby="examples-title">
+      <h2 id="examples-title">Try a message</h2>
       <div class="tabs" id="tabs" role="group" aria-label="Language of the examples"></div>
       <div class="chips" id="chips"></div>
       <p class="muted">Or stay silent: one reminder comes after about 2 minutes, and about 3 minutes later the chat joins the console's "Needs a person" queue.</p>
-    </div>
-    <form class="send" id="send">
-      <input id="text" aria-label="Your message" placeholder="Reply in English, Hinglish, Hindi or Tamil" maxlength="1000" autocomplete="off" disabled>
-      <button id="go" disabled>Send</button>
-    </form>
-  </section>
+    </section>
 
-  <aside class="panel tms" aria-labelledby="tms-title">
-    <h2 id="tms-title">What happened in the TMS</h2>
-    <p class="muted">For your demo shipment only, from this app's records of the courier's system.</p>
-    <ol class="timeline" id="steps" aria-live="polite"></ol>
-    <p class="empty" id="no-steps">Nothing yet. Start a failed delivery.</p>
-    <p id="open" hidden><a class="button secondary" target="_blank" rel="noopener">Open this chat in the ops console</a><br>
-      <span class="muted">Login: <b>demo</b>, password <b>rescue-demo</b>. Take it over there and reply as the desk.</span></p>
-  </aside>
+    <section class="panel" aria-labelledby="tms-title">
+      <h2 id="tms-title">What happened in the TMS</h2>
+      <p class="muted">For your demo shipment only, from this app's records of the courier's system.</p>
+      <ol class="timeline" id="steps" aria-live="polite"></ol>
+      <p class="empty" id="no-steps">Nothing yet. Start a failed delivery.</p>
+      <p id="open" hidden><a class="button secondary" target="_blank" rel="noopener">Open this chat in the ops console</a><br>
+        <span class="muted">Login: <b>demo</b>, password <b>rescue-demo</b>. Take it over there and reply as the desk.</span></p>
+    </section>
+  </div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -82,8 +99,13 @@ function bubble(from, text, note) {
 
 function show(data) {
   chat = data;
-  $('log').replaceChildren(...data.messages.map(m =>
+  $('intro').hidden = true;
+  $('again').hidden = false;
+  $('log').replaceChildren(el('p', 'day', 'Today'), ...data.messages.map(m =>
       bubble(m.from, m.text, m.from === 'you' ? m.at + ' ✓ received' : m.at)));
+  // Only while the last confirmed change is a delivery day.
+  const confirmed = data.writes.filter(w => w.endsWith('SUCCEEDED')).pop();
+  if (confirmed && confirmed.startsWith('REATTEMPT')) $('log').append(el('p', 'booked', '✓ Delivery booked'));
   $('log').scrollTop = $('log').scrollHeight;
   $('awb').textContent = 'Shipment ' + data.awb;
   $('steps').replaceChildren(...data.steps.map(s => {
@@ -143,8 +165,8 @@ async function send(text) {
   return sent;
 }
 
-$('start').onclick = async () => {
-  $('start').disabled = true;
+async function begin() {
+  $('start').disabled = $('again').disabled = true;
   $('status').textContent = 'Creating a failed delivery in the sandbox…';
   const before = chat;
   try {
@@ -161,8 +183,9 @@ $('start').onclick = async () => {
     enable();
     $('status').textContent = e.message;
   }
-  $('start').disabled = false;
-};
+  $('start').disabled = $('again').disabled = false;
+}
+$('start').onclick = $('again').onclick = begin;
 
 $('send').onsubmit = async event => {
   event.preventDefault();
@@ -188,7 +211,8 @@ function choose(language) {
     const button = el('button', 'example');
     button.type = 'button';
     button.append(el('b', '', example.label), el('span', '', words));
-    button.onclick = () => send(words);
+    // On a phone the examples sit below the chat, so bring the chat back into view.
+    button.onclick = () => { $('log').scrollIntoView({block: 'nearest'}); send(words); };
     return button;
   }));
   enable();

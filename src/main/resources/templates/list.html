@@ -4,48 +4,66 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NDR Rescue - ops console</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/app.css?v=3">
+<link rel="stylesheet" href="/app.css?v=4">
 </head>
 <body th:with="L=${T(com.ndrrescue.console.Labels)}">
 <header th:replace="~{parts :: top(${demo}, 'console')}"></header>
 <main class="page">
 <h1>Ops console</h1>
 
-<section aria-labelledby="numbers-title" data-live="summary">
-  <h2 id="numbers-title">Results</h2>
-  <p class="muted" th:text="${source == ''} ? 'Counting every chat: the TMS feed, demo chats and test API chats.' : |Counting ${#strings.toLowerCase(L.source(source))}s only.|"></p>
-  <dl class="cards results">
-    <div class="card"><dt>Contacted</dt><dd th:text="${metrics.contacted()}">0</dd><dd class="hint" th:text="|${metrics.replied()} replied · ${metrics.optedOut()} opted out|"></dd></div>
-    <div class="card"><dt>Resolved</dt><dd th:text="${metrics.resolved()}">0</dd><dd class="hint" th:text="|${metrics.rescued()} rescued + ${metrics.returning()} returning|"></dd></div>
-    <div class="card good"><dt>Rescued</dt><dd th:text="|${metrics.rescued()} (${metrics.rescuedPercent()}%)|">0</dd><dd class="hint">TMS accepted a new day, address or prepaid</dd></div>
-    <div class="card"><dt>Median time to resolve</dt><dd th:classappend="${metrics.minutesToResolve() == null} ? 'small'" th:text="${metrics.minutesToResolve() == null} ? 'not enough chats yet' : (${metrics.minutesToResolve() < 1} ? |${#numbers.formatDecimal(metrics.minutesToResolve() * 60,1,0)} s| : |${#numbers.formatDecimal(metrics.minutesToResolve(),1,1)} min|)">—</dd><dd class="hint">Demo chats, answered in seconds. Real customers will take longer.</dd></div>
-    <div class="card"><dt>Reached within 30 min</dt><dd th:text="${metrics.reachedPercent() == null} ? '—' : |${metrics.reachedPercent()}%|">—</dd><dd class="hint" th:text="${metrics.feedContacts() == 0} ? 'No contacts from the TMS feed yet' : |${metrics.feedInTime()} of ${metrics.feedContacts()} new failures from the feed|"></dd></div>
-    <div class="card"><dt>Cost per rescue (estimate)</dt><dd th:text="${cost.perRescue() == null} ? '—' : '₹' + ${#numbers.formatDecimal(cost.perRescue(),1,2)}">—</dd><dd class="hint">Target: under ₹10, all chats</dd></div>
-    <div class="card"><dt>Return freight avoided</dt><dd class="small" th:text="${metrics.rescued() == 0} ? '—' : |up to ₹${#numbers.formatInteger(metrics.rescued() * 150, 1, 'COMMA')}–${#numbers.formatInteger(metrics.rescued() * 200, 1, 'COMMA')}|">—</dd><dd class="hint">₹150–200 per rescue, if delivered</dd></div>
-  </dl>
-  <p class="muted" th:classappend="${!modelKey or modelProblems > 0} ? 'warn'"
-     th:text="|${!modelKey ? 'Language model not connected: the rules answer alone' + (modelProblems == 0 ? '' : ' (' + modelProblems + ' message(s) in 24 h had no model answer)') : modelProblems == 0 ? 'Language model connected: no message went unanswered in 24 h' : 'Language model connected: ' + modelProblems + ' message(s) in 24 h got no answer from it, so the rules replied'} · cost at list prices: model ₹${#numbers.formatDecimal(cost.modelRupees(),1,2)} + ${cost.messagesSent()} messages as WhatsApp utility ₹${#numbers.formatDecimal(cost.messageRupees(),1,2)} (the demo runs on free tiers)|"></p>
+<section aria-labelledby="numbers-title">
+  <div data-live="summary">
+    <div class="results-head">
+      <h2 id="numbers-title" class="visually-hidden">Results</h2>
+      <span class="muted" th:text="${source == ''} ? 'Counting every chat: the TMS feed, demo chats and test API chats.' : |Counting ${#strings.toLowerCase(L.source(source))}s only.|"></span>
+    </div>
+    <dl class="big">
+      <div class="card"><dt><svg class="i" aria-hidden="true"><use href="/icons.svg#users"/></svg>Contacted</dt><dd th:text="${metrics.contacted()}">0</dd><dd class="hint" th:text="|${metrics.replied()} replied · ${metrics.optedOut()} opted out|"></dd></div>
+      <div class="card"><dt><svg class="i" aria-hidden="true"><use href="/icons.svg#check"/></svg>Rescued</dt><dd th:text="|${metrics.rescued()} (${metrics.rescuedPercent()}%)|">0</dd><dd class="hint">parcels, share of contacted</dd></div>
+      <div class="card"><dt><svg class="i" aria-hidden="true"><use href="/icons.svg#clock"/></svg>Reached within 30 min</dt><dd th:text="${metrics.reachedPercent() == null} ? '—' : |${metrics.reachedPercent()}%|">—</dd><dd class="hint" th:text="${metrics.feedContacts() == 0} ? 'No contacts from the TMS feed yet' : |${metrics.feedInTime()} of ${metrics.feedContacts()} new failures from the feed|"></dd></div>
+      <div class="card attention"><dt><svg class="i" aria-hidden="true"><use href="/icons.svg#alert"/></svg>Needs a person</dt><dd th:text="${metrics.needsHuman()}">0</dd><dd class="hint">waiting for the desk</dd></div>
+    </dl>
+    <dl class="strip">
+      <div class="card"><dt>Resolved</dt><dd th:text="${metrics.resolved()}">0</dd><dd class="hint" th:text="|${metrics.rescued()} rescued + ${metrics.returning()} returning|"></dd></div>
+      <div class="card"><dt>Time to resolve</dt><dd th:classappend="${metrics.minutesToResolve() == null} ? 'small'" th:text="${metrics.minutesToResolve() == null} ? 'not enough chats yet' : (${metrics.minutesToResolve() < 1} ? |${#numbers.formatDecimal(metrics.minutesToResolve() * 60,1,0)} s| : |${#numbers.formatDecimal(metrics.minutesToResolve(),1,1)} min|)">—</dd><dd class="hint">Median. Demo chats, answered in seconds. Real customers will take longer.</dd></div>
+      <div class="card"><dt>Cost per rescue (estimate)</dt><dd th:text="${cost.perRescue() == null} ? '—' : '₹' + ${#numbers.formatDecimal(cost.perRescue(),1,2)}">—</dd><dd class="hint">Target: under ₹10, all chats</dd></div>
+      <div class="card"><dt>Return freight avoided</dt><dd class="small" th:text="${metrics.rescued() == 0} ? '—' : |up to ₹${#numbers.formatInteger(metrics.rescued() * 150, 1, 'COMMA')}–${#numbers.formatInteger(metrics.rescued() * 200, 1, 'COMMA')}|">—</dd><dd class="hint">₹150–200 per rescue, if delivered</dd></div>
+    </dl>
+  </div>
 </section>
+
+<details class="how" th:attr="open=${!modelKey or modelProblems > 0} ? 'open'">
+  <summary>How this is counted</summary>
+  <div data-live="counting">
+    <p><b>Rescued</b> means the TMS accepted a new day, address or prepaid payment. It does not prove delivery: the sandbox reports none. <b>Resolved</b> adds returns. <b>Reached within 30 min</b> counts only new failures contacted by the TMS feed.</p>
+    <p th:classappend="${!modelKey or modelProblems > 0} ? 'warn'"
+       th:text="|${!modelKey ? 'Language model not connected: the rules answer alone' + (modelProblems == 0 ? '' : ' (' + modelProblems + ' message(s) in 24 h had no model answer)') : modelProblems == 0 ? 'Language model connected: no message went unanswered in 24 h' : 'Language model connected: ' + modelProblems + ' message(s) in 24 h got no answer from it, so the rules replied'} · cost at list prices: model ₹${#numbers.formatDecimal(cost.modelRupees(),1,2)} + ${cost.messagesSent()} messages as WhatsApp utility ₹${#numbers.formatDecimal(cost.messageRupees(),1,2)} (the demo runs on free tiers)|"></p>
+  </div>
+</details>
 
 <section class="panel" id="queue" data-live="queue" aria-labelledby="queue-title">
   <h2 id="queue-title">Needs a person <span class="count" th:text="${waiting}">0</span></h2>
   <p class="empty" th:if="${#lists.isEmpty(queue)}">Nothing is waiting. Chats appear here when a change is not confirmed, a parcel or brand rules one out, or a customer stays silent after the reminder.</p>
   <p class="muted" th:if="${waiting > 5}">Showing the newest 5. For the rest, filter the list below by status "Needs a person".</p>
-  <ul class="queue" th:unless="${#lists.isEmpty(queue)}">
-    <li th:each="w : ${queue}" th:class="${w.status() == 'WITH_PERSON'} ? 'with-person'">
-      <span><b th:text="${w.awb()}"></b> <span class="muted" th:text="|${w.brand()} · ${L.language(w.lang())} · ${L.source(w.source())}|"></span></span>
-      <span class="why" th:text="${w.why()}"></span>
-      <span class="muted" th:text="|started ${w.age()} ago|"></span>
-      <span class="actions">
-        <form method="post" th:if="${w.status() == 'NEEDS_HUMAN' and (!demo or w.source() == 'WEB')}" th:action="@{/console/chats/{id}/handled(id=${w.id()})}">
-          <input type="hidden" name="list" value="true">
-          <input type="hidden" name="seen" th:value="${seen}">
-          <button class="secondary" th:attr="aria-label=|Mark as handled: ${w.awb()}|">Mark as handled</button>
-        </form>
-        <a class="button" th:href="@{/console/chats/{id}(id=${w.id()})}" th:attr="aria-label=|Open ${w.awb()}|">Open</a>
-      </span>
-    </li>
-  </ul>
+  <table class="rows queue" th:unless="${#lists.isEmpty(queue)}">
+    <thead><tr><th scope="col">Shipment</th><th scope="col">Brand</th><th scope="col">Why</th><th scope="col">Waiting</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+      <tr th:each="w : ${queue}" th:class="${w.status() == 'WITH_PERSON'} ? 'with-person'">
+        <td data-label="Shipment"><b th:text="${w.awb()}"></b></td>
+        <td data-label="Brand"><span><span th:class="|brandmark b-${#strings.isEmpty(w.brand()) ? 'none' : #strings.substring(w.brand(), 0, 1)}|" aria-hidden="true" th:text="${#strings.length(w.brand()) > 2 ? #strings.substring(w.brand(), 0, 2) : w.brand()}"></span> <span th:text="${w.brand()}"></span> <span class="muted" th:text="|${L.language(w.lang())} · ${L.source(w.source())}|"></span></span></td>
+        <td data-label="Why"><span class="why" th:text="${w.why()}"></span></td>
+        <td data-label="Waiting" class="muted" th:text="|started ${w.age()} ago|"></td>
+        <td class="acts">
+          <form method="post" th:if="${w.status() == 'NEEDS_HUMAN' and (!demo or w.source() == 'WEB')}" th:action="@{/console/chats/{id}/handled(id=${w.id()})}">
+            <input type="hidden" name="list" value="true">
+            <input type="hidden" name="seen" th:value="${seen}">
+            <button class="secondary" th:attr="aria-label=|Mark as handled: ${w.awb()}|">Mark as handled</button>
+          </form>
+          <a class="button" th:href="@{/console/chats/{id}(id=${w.id()})}" th:attr="aria-label=|Open ${w.awb()}|">Open</a>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 </section>
 
 <section class="panel" id="all" aria-labelledby="all-title">
@@ -79,7 +97,7 @@
         <tr th:each="r : ${rows}">
           <td data-label="Shipment"><a th:href="@{/console/chats/{id}(id=${r.id()})}" th:text="${r.awb()}"></a></td>
           <td data-label="Status"><span th:class="|chip ${r.status()}|" th:text="${r.label()}"></span></td>
-          <td data-label="Brand" th:text="${r.brand()}"></td>
+          <td data-label="Brand"><span><span th:class="|brandmark b-${#strings.isEmpty(r.brand()) ? 'none' : #strings.substring(r.brand(), 0, 1)}|" aria-hidden="true" th:text="${#strings.length(r.brand()) > 2 ? #strings.substring(r.brand(), 0, 2) : r.brand()}"></span> <span th:text="${r.brand()}"></span></span></td>
           <td data-label="Reason" th:text="${L.reason(r.reasonCode())}"></td>
           <td data-label="Language" th:text="${L.language(r.lang())}"></td>
           <td data-label="Source"><span class="tag" th:text="${L.source(r.source())}"></span></td>

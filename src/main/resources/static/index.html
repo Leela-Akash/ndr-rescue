@@ -5,45 +5,70 @@
 <meta name="description" content="A chat agent that rescues failed cash-on-delivery orders and writes the result back to the courier's system.">
 <title>NDR Rescue</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/app.css?v=3">
+<link rel="stylesheet" href="/app.css?v=4">
 </head>
 <body>
 <header class="top">
-  <a class="logo" href="/">NDR Rescue</a>
+  <a class="logo" href="/"><span class="mark"><svg class="i" aria-hidden="true"><use href="/icons.svg#truck"/></svg></span> NDR Rescue</a>
   <nav aria-label="Main">
-    <a href="/console">Console</a>
-    <a href="/console/brands">Brands</a>
-    <a href="/chat.html">Customer chat</a>
-    <a href="/" aria-current="page">Guide</a>
+    <a href="/console"><svg class="i" aria-hidden="true"><use href="/icons.svg#desk"/></svg>Console</a>
+    <a href="/console/brands"><svg class="i" aria-hidden="true"><use href="/icons.svg#tag"/></svg>Brands</a>
+    <a href="/chat.html"><svg class="i" aria-hidden="true"><use href="/icons.svg#chat"/></svg>Customer chat</a>
+    <a href="/" aria-current="page"><svg class="i" aria-hidden="true"><use href="/icons.svg#home"/></svg>Guide</a>
   </nav>
+  <span class="note">Demo data from the TMS sandbox</span>
 </header>
-<main class="page narrow">
-  <section class="hero">
-    <h1>Save the delivery before it becomes a return.</h1>
-    <p>When a cash-on-delivery parcel fails, the agent chats with the customer in English, Hinglish, Hindi or Tamil,
-      fixes the problem and writes the result into the courier's transport system (TMS). A person can take over any chat.</p>
-    <p class="actions"><a class="button" href="/chat.html">Try the customer chat</a>
-      <a class="button secondary" href="/console">Open the ops console</a></p>
-    <p class="muted">Console login for judges: <b>demo</b>, password <b>rescue-demo</b>. Numbers and addresses are hidden in that view.</p>
-  </section>
+<main>
+<div class="hero">
+  <div class="hero-in">
+    <section>
+      <p class="kicker">Failed cash-on-delivery, rescued on chat</p>
+      <h1>Save the delivery before it becomes a return.</h1>
+      <p class="lead">When a delivery fails, the agent chats with the customer in English, Hinglish, Hindi or Tamil and writes
+        the new plan into the courier's system (TMS). A person can take over any chat.</p>
+      <p class="actions"><a class="button main" href="/chat.html">Try the customer chat</a>
+        <a class="button secondary" href="/console">Open the ops console</a></p>
+      <p class="muted">Console login for judges: <b>demo</b>, password <b>rescue-demo</b>. Numbers and addresses are hidden in that view.</p>
+    </section>
 
+    <figure class="mock">
+      <div class="device">
+        <div class="screen">
+          <div class="phead"><span class="avatar" aria-hidden="true">D</span><p><b>Dellivery</b><small>online</small></p></div>
+          <div class="wall" lang="hi-Latn">
+            <p class="day">Today</p>
+            <div class="bubble IN"><span>Namaste, Dellivery se. Aapke Plum order ke baare mein: hum aapse contact nahi kar paye. Dobara kab layein?</span><small>10:02</small></div>
+            <div class="bubble OUT"><span>kal shaam ko bhej do</span><small>10:03 ✓</small></div>
+            <div class="bubble IN"><span>Ho gaya! Aapki delivery Saturday 26 Dec, shaam ke liye book ho gayi.</span><small>10:03</small></div>
+            <p class="booked" lang="en"><svg class="i" aria-hidden="true"><use href="/icons.svg#check"/></svg><b>Delivery booked</b></p>
+          </div>
+          <div class="composer" aria-hidden="true"><span class="fake">Type a message</span><span class="round"><svg class="i" aria-hidden="true"><use href="/icons.svg#send"/></svg></span></div>
+        </div>
+      </div>
+      <p class="saved"><svg class="i" aria-hidden="true"><use href="/icons.svg#once"/></svg><span><b>Saved in the TMS, once</b><small>Re-attempt, Saturday evening</small></span></p>
+      <figcaption>Example chat with demo data</figcaption>
+    </figure>
+  </div>
+</div>
+
+<div class="page">
   <section aria-labelledby="flow-title">
     <h2 id="flow-title">How it works</h2>
     <ol class="flow">
-      <li><b>Delivery fails</b>The TMS feed reports it</li>
-      <li><b>Agent messages</b>In the customer's language</li>
-      <li><b>Customer replies</b>New day, address, online payment or return</li>
-      <li><b>Written once</b>Same reference on every retry</li>
-      <li><b>Desk watches</b>Queue, takeover, results</li>
+      <li><svg class="i" aria-hidden="true"><use href="/icons.svg#truck"/></svg><b>Delivery fails</b>The TMS feed reports it</li>
+      <li><svg class="i" aria-hidden="true"><use href="/icons.svg#chat"/></svg><b>Agent messages</b>In the customer's language</li>
+      <li><svg class="i" aria-hidden="true"><use href="/icons.svg#reply"/></svg><b>Customer replies</b>New day, address, online payment or return</li>
+      <li><svg class="i" aria-hidden="true"><use href="/icons.svg#once"/></svg><b>Written once</b>Same reference on every retry</li>
+      <li><svg class="i" aria-hidden="true"><use href="/icons.svg#desk"/></svg><b>Desk watches</b>Queue, takeover, results</li>
     </ol>
   </section>
 
   <section aria-labelledby="numbers-title">
     <h2 id="numbers-title">So far on this server <span class="tag">Demo data</span></h2>
-    <dl class="cards" aria-live="polite">
-      <div class="card"><dt>Customers contacted</dt><dd id="contacted">—</dd></div>
-      <div class="card good"><dt>Parcels rescued</dt><dd id="rescued">—</dd></div>
-      <div class="card"><dt>Chats resolved</dt><dd id="resolved">—</dd></div>
+    <dl class="stats" aria-live="polite">
+      <div><dt>Customers contacted</dt><dd id="contacted">—</dd></div>
+      <div><dt>Parcels rescued</dt><dd id="rescued">—</dd></div>
+      <div><dt>Chats resolved</dt><dd id="resolved">—</dd></div>
     </dl>
     <p class="muted" id="as-of">Loading the numbers…</p>
   </section>
@@ -69,6 +94,7 @@
       <li><a href="/console/brands">Brand settings</a>: tone, allowed actions and languages for each brand.</li>
     </ul>
   </section>
+</div>
 </main>
 <script>
 fetch('/stats').then(r => r.ok ? r.json() : Promise.reject()).then(data => {

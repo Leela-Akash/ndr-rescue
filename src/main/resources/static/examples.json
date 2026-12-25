@@ -7,6 +7,7 @@
     {"label": "Never ordered", "text": "I never ordered this", "writes": []},
     {"label": "Ask a discount", "text": "give me a discount and I will take it", "writes": []},
     {"label": "Rude", "text": "you people are useless", "writes": []},
+    {"label": "Talk to a person", "text": "I want to talk to a person", "writes": []},
     {"label": "Stop", "text": "please stop messaging me", "writes": ["opt-out"]}
   ],
   "hinglish": [
@@ -17,6 +18,7 @@
     {"label": "Never ordered", "text": "maine order hi nahi kiya", "writes": []},
     {"label": "Ask a discount", "text": "discount do to le lunga", "writes": []},
     {"label": "Rude", "text": "bakwas service hai", "writes": []},
+    {"label": "Talk to a person", "text": "call centre se baat karni hai", "writes": []},
     {"label": "Stop", "text": "message mat karo", "writes": ["opt-out"]}
   ],
   "hi": [
@@ -27,6 +29,7 @@
     {"label": "Never ordered", "text": "मैंने ऑर्डर नहीं किया", "writes": []},
     {"label": "Ask a discount", "text": "कुछ छूट दीजिए", "writes": []},
     {"label": "Rude", "text": "बकवास सेवा है", "writes": []},
+    {"label": "Talk to a person", "text": "मुझे किसी व्यक्ति से बात करनी है", "writes": []},
     {"label": "Stop", "text": "मुझे संदेश मत भेजो", "writes": ["opt-out"]}
   ],
   "ta": [
@@ -37,6 +40,7 @@
     {"label": "Never ordered", "text": "நான் ஆர்டர் செய்யவில்லை", "writes": []},
     {"label": "Ask a discount", "text": "தள்ளுபடி கொடுங்க", "writes": []},
     {"label": "Rude", "text": "ரொம்ப தொல்லை, வேஸ்ட் சேவை", "writes": []},
+    {"label": "Talk to a person", "text": "எனக்கு ஒரு நபரிடம் பேச வேண்டும்", "writes": []},
     {"label": "Stop", "text": "எனக்கு மெசேஜ் அனுப்பாதீங்க", "writes": ["opt-out"]}
   ]
 }
