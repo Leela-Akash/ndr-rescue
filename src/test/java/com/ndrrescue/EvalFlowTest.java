@@ -402,6 +402,44 @@ class EvalFlowTest {
         assertThat(TMS.writes).doesNotContain("opt-out");
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Don't call me, just message me | continue here",
+        "please don't call me. text me instead | continue here",
+        "call mat karo message karo | yahin chat par",
+        "कॉल मत करो मैसेज करो | यहीं चैट पर",
+        "கால் பண்ணாதீங்க, மெசேஜ் பண்ணுங்க | இங்கேயே"})
+    void askedToWriteInsteadOfCallingWeCarryOnHere(String text, String promise) {
+        llm.answer = new Label(List.of(Label.Intent.STOP_MESSAGES), null, null, null); // a model may misread it
+        String id = start("AWB1");
+
+        assertThat(say(id, text)).contains(promise);
+
+        assertThat(TMS.writes).isEmpty();
+        assertThat(say(id, "tomorrow morning")).contains("booked");
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
+
+    @Test
+    void theDayBesideThatRequestIsBooked() {
+        assertThat(say(start("AWB1"), "don't call me, just message me, tomorrow morning"))
+                .contains("continue here", "booked");
+
+        assertThat(TMS.writes).containsExactly("reattempt");
+    }
+
+    @Test
+    void anOpenReturnQuestionIsPutAgainNotAnsweredByThatRequest() {
+        String id = start("AWB1");
+        say(id, "cancel it");
+
+        assertThat(say(id, "don't call me, just message me")).contains("continue here", "return this parcel");
+        assertThat(TMS.writes).isEmpty();
+
+        say(id, "yes");
+        assertThat(TMS.writes).containsExactly("rto");
+    }
+
     @Test
     void beingToldToStopWastingTimeIsNotAnOptOut() {
         String id = start("AWB1");

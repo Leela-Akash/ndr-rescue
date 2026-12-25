@@ -47,6 +47,19 @@ record Templates(Lang lang) {
                         + ". மீண்டும் எப்போது கொண்டு வரலாம்? எந்த நாள், காலை, மதியம் அல்லது மாலை என்று சொல்லுங்கள்.");
     }
 
+    /** Said to "don't call, just message me". */
+    String continueHere() {
+        return t("Okay, we will continue here.", "Theek hai, hum yahin chat par baat karenge.",
+                "ठीक है, हम यहीं चैट पर बात करेंगे।", "சரி, இங்கேயே சாட்டில் தொடர்வோம்.");
+    }
+
+    String askDayAndTime() {
+        return t("Which day should we deliver, and morning, afternoon or evening?",
+                "Kis din layein: subah, dopahar ya shaam?",
+                "किस दिन लाएँ: सुबह, दोपहर या शाम?",
+                "எந்த நாள் கொண்டு வரலாம்: காலை, மதியம் அல்லது மாலை?");
+    }
+
     String askSlot() {
         return t("What time is good: morning, afternoon or evening?",
                 "Kaunsa time accha rahega: subah, dopahar ya shaam?",

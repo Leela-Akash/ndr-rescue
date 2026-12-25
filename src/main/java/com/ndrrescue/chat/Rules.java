@@ -59,6 +59,8 @@ final class Rules {
             "ஸ்டாப் பண்ணு|^\\W*बंद करो( ये| यह)?( सब)?\\W*$",
             "\\b(don'?t|do not)( send( me)?)?( (call|phone|ring|msg|message|text|whats ?app) or)?( any( more)?| your| these)? (messag\\w*|msgs?|sms|te?xt(s|ing)?|whats ?app|contact|ping|disturb)\\b( me| us| this| my| again| any ?more|$)",
             "(^(please )?never|\\bnever(?=.{0,40}\\bagain\\b)) (send (me )?)?(messag\\w*|msg\\w*|sms|te?xt|whats ?app|contact|ping)",
+            // "don't message or call me", the other order of "don't call or message me"
+            "\\b(don'?t|do not|never) (message|msg|te?xt|whats ?app|contact) (or|nor) (call|phone|ring)( me| us| this| again| any ?more|$)",
             "\\bno more (messages?|msgs?|sms|te?xts?)\\b",
             "\\b(don'?t|do not) (want|need)\\b.{0,15}\\b(messages?|msgs?|sms|te?xts?)\\b",
             "\\b(msg|message|messages|messege|sms|whatsapp)( (aur|ab|bhi|mujhe|aage|se|please|dobara|bilkul|kabhi))*+ (mat|mt|nahi|nahin|na)( (aur|ab|bhi))? (karo|karna|kijiye|karein|karen|bhejo|bhejna|bhejiye|bhejein|chahiye)\\b",
@@ -193,12 +195,89 @@ final class Rules {
 
     static boolean stop(String text) {
         String said = normalise(text);
-        if (any(KEEP_WRITING, said)) {
+        return !any(KEEP_WRITING, said) && !writesInstead(said) && asksToStop(said);
+    }
+
+    private static boolean asksToStop(String said) {
+        boolean callsMatter = !any(DELIVERY_ASKED, said);
+        return any(STOP, said) || clauses(said).map(String::strip).anyMatch(part -> any(NO_MESSAGES, part)
+                || any(NO_MORE_CALLS, part) || (callsMatter && any(NO_CALLS, part)));
+    }
+
+    /*
+     * "Don't call me, just message me" picks a channel; it is not a STOP. It counts only when the refusal is
+     * of phone calls alone, writing is asked for in so many words, and nothing else in the message refuses or
+     * stops anything. Any doubt leaves the message to the STOP rules above.
+     */
+    private static final int CASELESS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+            | Pattern.UNICODE_CHARACTER_CLASS;
+    private static final Pattern NO_PHONE = Pattern.compile(
+            "\\b(please |pls |plz |kindly )?(don't|dont|do not|never|stop|quit|no need to|no)( more)?"
+                    + " (calls?|calling|phone|phoning|phone calls?|ring|ringing)\\b( me| us)?"
+                    + "( on (my |the )?(phone|mobile|number))?( again| any ?more)?( please| pls)?"
+                    + "|\\b(mujhe )?(call|phone) (mat|mt|nahi|nahin|na) (karo|karna|kar|kijiye|kijiyega|karein|karen|kariye"
+                    + "|chahiye)\\b|\\b(mat|mt) (call|phone) (karo|karna|kijiye|karein)\\b"
+                    + "|\\b(call|phone) band (karo|kar do|kardo|kijiye|karein)\\b"
+                    + "|(फोन|फ़ोन|कॉल) (मत|न|ना|बंद) ?(करो|करें|करिए|करिये|कीजिए|कीजिये|करना|कर)(?![\\p{L}\\p{M}])"
+                    + "|(கால்|போன்|ஃபோன்) (பண்ணாதீங்க|பண்ணாதீங்கள்|பண்ணாதீர்கள்|பண்ணாதே|செய்யாதீங்க|செய்யாதீர்கள்"
+                    + "|(பண்ண|செய்ய) (வேண்டாம்|வேணாம்))(?![\\p{L}\\p{M}])", CASELESS);
+    private static final Pattern WRITE_TO_ME = Pattern.compile(
+            "\\b((and )?(just|only|instead|rather|please|pls|plz|kindly) )*"
+                    + "(message|msg|text|whats ?app|ping|chat)( with)? (me|us)\\b"
+                    + "( (here|instead|only|please|pls|on (whats ?app|chat|here)))*"
+                    + "|\\b((and )?(just|only|instead|rather) )(send( (me|us))?( a| the)? )?"
+                    + "(message|msg|text|sms|whats ?app)s?\\b( (me|us|here|instead|only|please|pls))*"
+                    + "|\\b(message|msg|text|whats ?app|chat)(ing|s)? (here |me )?(instead|only)\\b"
+                    + "|\\b((please|pls|just) )?send( (me|us))? (a |the |your )?(message|msg|text|sms|whats ?app)s?\\b"
+                    + "( (here|instead|only|please|pls))*"
+                    + "|\\b(message|msg|messag(es|ing)|text(s|ing)?|whats ?app(ing)?|chat(ting)?) (is |are )?"
+                    + "(fine|ok|okay|better)\\b( with me)?"
+                    + "|\\b((aur )?(sirf|bas) )?(message|messages|msg|sms|whats ?app)( (pe|par|me|mein))?( hi)? "
+                    + "(karo|karna|kar do|kardo|kar dena|kijiye|kijiyega|karein|karen|kariye|bhejo|bhej do|bhejdo|bhejna"
+                    + "|bhej dena|bhejiye|bhejein|batao|bata do|bata dena|kar)\\b( (na|please|pls|plz))?"
+                    + "|((और )?(सिर्फ़|सिर्फ|बस) )?(मैसेज|मेसेज|संदेश|एसएमएस|व्हाट्सऐप|व्हाट्सएप|वॉट्सऐप|वॉट्सएप|व्हाट्सअप)"
+                    + "( (पर|पे))?( ही)? (करो|करें|करिए|करिये|कीजिए|कीजिये|कर दो|कर दीजिए|कर दें|कर देना|करना|कर|भेजो|भेजें"
+                    + "|भेजिए|भेजिये|भेज दो|भेज दीजिए|भेज देना|भेजना)(?![\\p{L}\\p{M}])( (ना|प्लीज|प्लीज़))?"
+                    + "|(மட்டும் )?(மெசேஜ்|மெஸேஜ்|செய்தி|எஸ்எம்எஸ்|வாட்ஸ்அப்|வாட்ஸ்ஆப்|வாட்சப்)(ல|லே|ில்| மட்டும்)? "
+                    + "(பண்ணுங்க|பண்ணுங்கள்|பண்ணுங்கோ|பண்ணு|அனுப்புங்க|அனுப்புங்கள்|அனுப்பு|செய்யுங்க|செய்யுங்கள்)"
+                    + "(?![\\p{L}\\p{M}])", CASELESS);
+    /** "Don't call and message me" may well mean neither, so it is not read as a choice of channel. */
+    private static final Pattern NEITHER = Pattern.compile(
+            "\\b(don't|dont|do not|never|stop|no) (call|calling|phone|ring)( me| us)? (and|&) "
+                    + "(message|msg|te?xt|whats ?app)", CASELESS);
+    /** Anywhere else in the message, one of these means something more is being refused. */
+    private static final Pattern REFUSING = Pattern.compile(
+            "\\b(no|not|don'?t|didn'?t|never|nope|nahi|nahin|mat|mt|na|or|nor|either|neither|stop|stp|quit|unsubscribe"
+                    + "|opt|remove|delete|enough|band|bandh)\\b|(?<![\\p{L}\\p{M}])(या|बंद|रोक|हटा|न|ना|मत)(?![\\p{L}\\p{M}])"
+                    + "|नहीं|அல்லது|நிறுத்|ஸ்டாப்|வேண்டாம்|வேணாம்|இல்லை|பண்ணாத|செய்யாத|அனுப்பாத", CASELESS);
+    /** All that may stand in the same clause as the request. */
+    private static final Set<String> CHANNEL_WORDS = Set.of(("please pls plz kindly just only instead here sir madam "
+            + "bhai ji ok okay thanks thank you but on whatsapp chat me us rather am is fine hi yahan yahin idhar pe par "
+            + "bas sirf mujhe aap प्लीज प्लीज़ कृपया जी भाई सर मुझे आप बस सिर्फ़ सिर्फ ही यहाँ यहीं यहां इधर தயவுசெய்து "
+            + "ப்ளீஸ் சார் அண்ணா மட்டும் இங்க இங்கே எனக்கு").split(" "));
+
+    static boolean writesInstead(String text) {
+        String said = normalise(text);
+        if (!NO_PHONE.matcher(said).find() || !WRITE_TO_ME.matcher(said).find() || NEITHER.matcher(said).find()) {
             return false;
         }
-        boolean callsMatter = !any(DELIVERY_ASKED, said);
-        return any(STOP, said) || clauses(text).map(String::strip).anyMatch(part -> any(NO_MESSAGES, part)
-                || any(NO_MORE_CALLS, part) || (callsMatter && any(NO_CALLS, part)));
+        String rest = withoutChannelWords(said);
+        return !REFUSING.matcher(rest).find() && !asksToStop(rest)
+                && PIECE.splitAsStream(said)
+                        .filter(part -> NO_PHONE.matcher(part).find() || WRITE_TO_ME.matcher(part).find())
+                        .allMatch(part -> only(withoutChannelWords(part), CHANNEL_WORDS, Set.of()));
+    }
+
+    private static String withoutChannelWords(String text) {
+        return WRITE_TO_ME.matcher(NO_PHONE.matcher(text).replaceAll(" , ")).replaceAll(" , ");
+    }
+
+    /** What else such a message says, as typed, or an empty string. */
+    static String withoutWritesInstead(String text) {
+        String rest = withoutChannelWords(text.replace('’', '\'')).strip()
+                .replaceAll("^[\\s,.;!?।]+|[\\s,;]+$", "")
+                .replaceAll("(\\s*,){2,}", ",");
+        return only(normalise(rest), CHANNEL_WORDS, Set.of()) ? "" : rest;
     }
 
     private static final Pattern PIECE = Pattern.compile(

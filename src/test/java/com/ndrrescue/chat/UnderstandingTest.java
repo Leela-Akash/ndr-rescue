@@ -228,4 +228,31 @@ class UnderstandingTest {
     void stopsThatMustNotBeLost(String text) {
         assertThat(Rules.stop(text)).isTrue();
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Don't call me, just message me", "please don't call me. text me instead",
+        "call mat karo message karo", "कॉल मत करो मैसेज करो", "கால் பண்ணாதீங்க, மெசேஜ் பண்ணுங்க",
+        "don’t call me just message me", "please do not call. whatsapp is fine",
+        "stop calling me, send a message here", "no calls please, only message me", "don't call, msg me on whatsapp",
+        "do not call me again, just text me", "phone mat karna, whatsapp pe message kar dena",
+        "message karo, call mat karo", "फोन मत कीजिए, सिर्फ़ मैसेज भेजिए", "போன் பண்ண வேண்டாம், வாட்ஸ்அப்ல அனுப்புங்க",
+        "Don't call me, just message me, I am at work"})
+    void writeToMeInsteadOfCallingIsNotAnOptOut(String text) {
+        assertThat(Rules.writesInstead(text)).isTrue();
+        assertThat(Rules.stop(text)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"don't call or message me", "don't message or call me", "do not text or call me again",
+        "call mat karo aur message mat karo", "call ya message mat karo", "कॉल या मैसेज मत करो",
+        "कॉल मत करो और मैसेज भी मत करो", "கால் அல்லது மெசேஜ் பண்ணாதீங்க", "கால் பண்ணாதீங்க, மெசேஜும் பண்ணாதீங்க",
+        "don't call me", "don't call me, don't message me", "don't call me, and don't text me either",
+        "don't call me, just message me. STOP", "STOP. don't call me, just message me",
+        "don't call me, message me. unsubscribe", "don't call me, message me never",
+        "don't call me, i don't want you to message me either", "call mat karo, message karna band karo",
+        "call mat karo na message karo", "कॉल मत करो, मैसेज भी बंद करो"})
+    void aRefusalOfBothOrAStopBesideItStillOptsOut(String text) {
+        assertThat(Rules.writesInstead(text)).isFalse();
+        assertThat(Rules.stop(text)).isTrue();
+    }
 }

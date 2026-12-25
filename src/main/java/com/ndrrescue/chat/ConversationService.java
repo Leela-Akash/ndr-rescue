@@ -229,6 +229,8 @@ public class ConversationService {
             } else {
                 if (Rules.wantsPerson(stored(text))) {
                     reply = forAPerson(chat, stored(text));
+                } else if (Rules.writesInstead(stored(text))) {
+                    reply = continueHere(chat, stored(text));
                 } else {
                     reply = decisions.closed(chat.keyHash(), chat.awb()) ? closed(chat, stored(text))
                             : reply(chat, stored(text));
@@ -361,7 +363,7 @@ public class ConversationService {
                 .update();
         String rest = Rules.withoutPersonRequest(text);
         // A STOP in words only the model can read must not be lost beside the request.
-        if (Rules.mentionsContact(CALL_CENTRE.matcher(text).replaceAll(" "))
+        if (!Rules.writesInstead(rest) && Rules.mentionsContact(CALL_CENTRE.matcher(text).replaceAll(" "))
                 && label(chat, text).map(Label::intents).orElse(List.of()).contains(Label.Intent.STOP_MESSAGES)) {
             optOut(chat);
             return chat.say().optedOut();
@@ -386,6 +388,44 @@ public class ConversationService {
             return done.equals(chat.say().optedOut()) ? done : chat.say().askedPerson(false) + " " + done;
         }
         return chat.say().askedPerson(true);
+    }
+
+    /**
+     * "Don't call me, just message me": no opt-out and no model, which could read it as one. Whatever else was
+     * said is handled as usual; on its own, the question that was open is put again.
+     */
+    private String continueHere(Conversation chat, String text) {
+        String here = chat.say().continueHere();
+        String rest = Rules.withoutWritesInstead(text);
+        if (decisions.closed(chat.keyHash(), chat.awb())) {
+            return here + " " + closed(chat, rest);
+        }
+        if (!rest.isEmpty()) {
+            return here + " " + reply(chat, rest);
+        }
+        String open = chat.askKind() == null ? "" : chat.askKind();
+        String again = switch (open) {
+            case "RETURN" -> chat.say().askReturn();
+            case "PAY" -> chat.say().askPay();
+            case "GUESS" -> chat.say().confirmGuess(chat.draftDate(), chat.draftSlot());
+            case "ADDRESS" -> chat.say().askAddress(missing(draft(chat)));
+            default -> chat.bookedDate() == null && chat.doneKind() == null ? chat.say().askDayAndTime() : "";
+        };
+        return again.isEmpty() ? here : here + " " + again;
+    }
+
+    private static List<Templates.Part> missing(AddressDraft draft) {
+        List<Templates.Part> missing = new ArrayList<>();
+        if (draft.line1() == null) {
+            missing.add(Templates.Part.HOUSE);
+        }
+        if (draft.landmark() == null) {
+            missing.add(Templates.Part.LANDMARK);
+        }
+        if (draft.pincode() == null) {
+            missing.add(Templates.Part.PINCODE);
+        }
+        return missing;
     }
 
     /** "Call centre" names who is wanted; it is not about calls to the customer. */
@@ -866,17 +906,7 @@ public class ConversationService {
             if (refused != null) {
                 return refused;
             }
-            List<Templates.Part> missing = new ArrayList<>();
-            if (line1 == null) {
-                missing.add(Templates.Part.HOUSE);
-            }
-            if (landmark == null) {
-                missing.add(Templates.Part.LANDMARK);
-            }
-            if (pincode == null) {
-                missing.add(Templates.Part.PINCODE);
-            }
-            return chat.say().askAddress(missing);
+            return chat.say().askAddress(missing(new AddressDraft(line1, landmark, pincode, payAsked)));
         }
         // The city as it is now; the one read at the start stands in only when TMS calls are running short.
         String stored = db.sql("SELECT coalesce(city, '') FROM conversations WHERE id = ?").param(chat.id())
