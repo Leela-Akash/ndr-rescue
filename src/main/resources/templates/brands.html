@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brand settings - NDR Rescue</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header th:replace="~{parts :: top(${demo}, 'brands')}"></header>
+<main class="page narrow">
+  <section class="panel">
+    <h1>Brand settings</h1>
+    <p class="muted">What the agent may do for each brand, and how it speaks. Read only here: it is set in the app's configuration. "Stop" always works, for every brand.</p>
+      <table class="rows">
+        <thead><tr><th scope="col">Brand</th><th scope="col">Tone</th><th scope="col">The agent may</th><th scope="col">Languages</th></tr></thead>
+        <tbody>
+          <tr th:each="row : ${rows}">
+            <td data-label="Brand"><b th:text="${row.name}">Plum</b></td>
+            <td data-label="Tone" th:text="${row.tone}">Friendly</td>
+            <td data-label="The agent may" th:text="${row.actions}">Change the delivery day</td>
+            <td data-label="Languages" th:text="${row.languages}">English</td>
+          </tr>
+        </tbody>
+      </table>
+  </section>
+</main>
+</body>
+</html>

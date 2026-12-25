@@ -75,6 +75,14 @@ class DashboardTest {
     }
 
     @Test
+    void theBrandSettingsAreShownAndCannotBeChangedFromThePage() {
+        String page = http.withBasicAuth("demo", "rescue-demo").getForObject("/console/brands", String.class);
+
+        assertThat(page).contains("Brand settings", "Any other brand", "Change the delivery day")
+                .doesNotContain("<form", "<input");
+    }
+
+    @Test
     void chatsThatNeedAPersonAreQueuedAtTheTopWithTheReason() {
         UUID id = start("EVAL");
         assertThat(queue(page("/console"))).contains("Nothing is waiting");

@@ -38,6 +38,11 @@ public class Brands {
         this.brands = Binder.get(environment).bind("app.brands", Bindable.listOf(Brand.class)).orElse(List.of());
     }
 
+    /** The brands with their own settings, for the console's read-only view. */
+    public List<Brand> listed() {
+        return brands;
+    }
+
     public Brand of(String name) {
         return brands.stream()
                 .filter(brand -> brand.name().equalsIgnoreCase(name))
