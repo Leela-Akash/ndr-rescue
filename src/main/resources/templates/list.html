@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NDR Rescue - ops console</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body th:with="L=${T(com.ndrrescue.console.Labels)}">
@@ -27,13 +28,13 @@
   <h2 id="numbers-title">Results</h2>
   <p class="muted" th:text="${source == ''} ? 'Counting every chat: the TMS feed, demo chats and test API chats.' : |Counting ${#strings.toLowerCase(L.source(source))}s only.|"></p>
   <dl class="cards">
-    <div class="card"><dt>Contacted</dt><dd th:text="${metrics.contacted()}">0</dd><small th:text="|${metrics.replied()} replied|"></small></div>
-    <div class="card"><dt>Resolved</dt><dd th:text="${metrics.resolved()}">0</dd><small th:text="|${metrics.returning()} returning · ${metrics.optedOut()} opted out|"></small></div>
-    <div class="card good"><dt>Rescued</dt><dd th:text="|${metrics.rescued()} (${metrics.rescuedPercent()}%)|">0</dd><small>TMS accepted a new day, address or prepaid</small></div>
-    <div class="card"><dt>Median time to resolve</dt><dd th:text="${metrics.minutesToResolve() == null} ? '—' : (${metrics.minutesToResolve() < 1} ? |${#numbers.formatDecimal(metrics.minutesToResolve() * 60,1,0)} s| : |${#numbers.formatDecimal(metrics.minutesToResolve(),1,1)} min|)">—</dd><small>Target: under 2 h</small></div>
-    <div class="card"><dt>Reached within 30 min</dt><dd th:text="${metrics.reachedPercent() == null} ? '—' : |${metrics.reachedPercent()}%|">—</dd><small th:text="${metrics.feedContacts() == 0} ? 'No contacts from the TMS feed yet' : |${metrics.feedInTime()} of ${metrics.feedContacts()} new failures from the feed|"></small></div>
-    <div class="card"><dt>Cost per rescue (estimate)</dt><dd th:text="${cost.perRescue() == null} ? '—' : '₹' + ${#numbers.formatDecimal(cost.perRescue(),1,2)}">—</dd><small>Target: under ₹10, all chats</small></div>
-    <div class="card"><dt>Return freight avoided</dt><dd class="small" th:text="${metrics.rescued() == 0} ? '—' : |up to ₹${metrics.rescued() * 150}–${metrics.rescued() * 200}|">—</dd><small>₹150–200 per rescue, if delivered</small></div>
+    <div class="card"><dt>Contacted</dt><dd th:text="${metrics.contacted()}">0</dd><dd class="hint" th:text="|${metrics.replied()} replied|"></dd></div>
+    <div class="card"><dt>Resolved</dt><dd th:text="${metrics.resolved()}">0</dd><dd class="hint" th:text="|${metrics.returning()} returning · ${metrics.optedOut()} opted out|"></dd></div>
+    <div class="card good"><dt>Rescued</dt><dd th:text="|${metrics.rescued()} (${metrics.rescuedPercent()}%)|">0</dd><dd class="hint">TMS accepted a new day, address or prepaid</dd></div>
+    <div class="card"><dt>Median time to resolve</dt><dd th:text="${metrics.minutesToResolve() == null} ? '—' : (${metrics.minutesToResolve() < 1} ? |${#numbers.formatDecimal(metrics.minutesToResolve() * 60,1,0)} s| : |${#numbers.formatDecimal(metrics.minutesToResolve(),1,1)} min|)">—</dd><dd class="hint">Target: under 2 h</dd></div>
+    <div class="card"><dt>Reached within 30 min</dt><dd th:text="${metrics.reachedPercent() == null} ? '—' : |${metrics.reachedPercent()}%|">—</dd><dd class="hint" th:text="${metrics.feedContacts() == 0} ? 'No contacts from the TMS feed yet' : |${metrics.feedInTime()} of ${metrics.feedContacts()} new failures from the feed|"></dd></div>
+    <div class="card"><dt>Cost per rescue (estimate)</dt><dd th:text="${cost.perRescue() == null} ? '—' : '₹' + ${#numbers.formatDecimal(cost.perRescue(),1,2)}">—</dd><dd class="hint">Target: under ₹10, all chats</dd></div>
+    <div class="card"><dt>Return freight avoided</dt><dd class="small" th:text="${metrics.rescued() == 0} ? '—' : |up to ₹${metrics.rescued() * 150}–${metrics.rescued() * 200}|">—</dd><dd class="hint">₹150–200 per rescue, if delivered</dd></div>
   </dl>
   <p class="muted" th:classappend="${!modelKey or modelProblems > 0} ? 'warn'"
      th:text="|Model key ${modelKey ? 'set' : 'missing'} · ${modelProblems} message${modelProblems == 1 ? '' : 's'} with no model answer in 24 h · cost at list prices: model ₹${#numbers.formatDecimal(cost.modelRupees(),1,2)} + ${cost.messagesSent()} messages as WhatsApp utility ₹${#numbers.formatDecimal(cost.messageRupees(),1,2)} (the demo runs on free tiers)|"></p>
